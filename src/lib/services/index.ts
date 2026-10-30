@@ -9,6 +9,8 @@ import { API, HISTORY_WINDOW, LIMIT, type HistoryWindow } from "@/lib/constants"
 import { Capacitor } from "@capacitor/core";
 import { CATALOG_PLATFORMS, PLATFORM_ADAPTERS } from "@/lib/adapters";
 import { appLocalStore } from "@/lib/appLocalStore";
+import { resolvePublicDirectLink } from "@/lib/publicChannels";
+import { toMusicInfo } from "@/lib/platforms";
 import { ERROR_CODE, toAppError, type AppError } from "@/lib/errors";
 import { adminHeaders } from "@/lib/adminToken";
 import type {
@@ -276,6 +278,13 @@ export interface ResolvePayload {
 export const resolveService = {
   /** 解析可播放直链 */
   async resolve(payload: ResolvePayload): Promise<ServiceResult<ResolvedAudioResult | null>> {
+    if (APP_INTERNAL) {
+      try {
+        const direct = await resolvePublicDirectLink(payload.musicInfo, payload.quality, { expectedDuration: payload.musicInfo.duration });
+        if (direct.result) return ok({ url: direct.result.url, quality: direct.result.quality, requestedQuality: payload.quality, sourceName: direct.result.channel, engine: "public-direct", probed: direct.result.probed, candidates: direct.candidates.map((item) => ({ url: item.url, channel: item.channel, quality: item.quality })) });
+        return fail(null, direct.trace.map((item) => `${item.channel}: ${item.detail || "失败"}`).join("；"));
+      } catch (e) { return fail(null, e); }
+    }
     try {
       const json = await post<{
         success: boolean;

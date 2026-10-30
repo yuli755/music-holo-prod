@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isAppRuntime } from "@/lib/appRuntime";
+import { appLocalStore } from "@/lib/appLocalStore";
 import type { LyricLine, MusicInfo, RawPlatformTrack, ResolvedAudioResult } from "@/types/music";
 import { toMusicInfo, trackKey, type PlayMode, type QualityKey } from "@/lib/platforms";
 import { catalogService, libraryService, resolveService } from "@/lib/services";
@@ -166,6 +168,10 @@ export function usePlayer(deps: PlayerDeps) {
   /** 最近一次记录过播放的曲目：用于「真正播出声音后」刷新最近播放列表 */
   const playedKeyRef = useRef<string | null>(null);
   const historyReloadRef = useRef(deps.onHistoryRecorded);
+
+  useEffect(() => {
+    if (isAppRuntime) { try { setQueue((current) => current.length ? current : appLocalStore.queue()); } catch {} }
+  }, []);
 
   useEffect(() => {
     playbackRateRef.current = playbackRate;
@@ -736,9 +742,11 @@ export function usePlayer(deps: PlayerDeps) {
       setDuration(info.duration);
 
       if (opts.addToQueue !== false) {
-        setQueue((prev) =>
-          prev.some((t) => t.id === raw.id && t.platformId === raw.platformId) ? prev : [...prev, raw]
-        );
+        setQueue((prev) => {
+          const next = prev.some((t) => t.id === raw.id && t.platformId === raw.platformId) ? prev : [...prev, raw];
+          if (isAppRuntime) appLocalStore.setQueue(next);
+          return next;
+        });
       }
 
       const sourceId = d.getSourceId();

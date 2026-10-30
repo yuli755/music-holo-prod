@@ -352,8 +352,11 @@ export const resolveService = {
 
 /* ============================ 音源服务 ============================ */
 
+const LOCAL_SOURCES_KEY = "music-holo-app-sources";
+function localSources(): CustomSourceScript[] { try { const current = JSON.parse(localStorage.getItem(LOCAL_SOURCES_KEY) || "null"); return current || [{ id: 0, name: "Holo 多通道高可用直链源", code: "", description: "App 内置公开直链通道", enabled: true, supportedPlatforms: ["netease"], createdAt: Date.now(), updatedAt: Date.now() }]; } catch { return []; } }
 export const sourceService = {
   async list(): Promise<ServiceResult<CustomSourceScript[]>> {
+    if (APP_INTERNAL) return ok(localSources());
     try {
       const json = await request<{ success: boolean; data?: CustomSourceScript[]; error?: string }>(
         API.sources,
@@ -366,6 +369,7 @@ export const sourceService = {
   },
 
   async enable(id: number): Promise<ServiceResult<CustomSourceScript | null>> {
+    if (APP_INTERNAL) { const item = localSources().find((source) => source.id === id) || null; return ok(item); }
     try {
       const json = await request<{ success: boolean; data?: CustomSourceScript; error?: string }>(
         API.sources,

@@ -1358,8 +1358,8 @@ export default function MusicHoloApp() {
                   }}
                   onQuickPlay={async (plId) => {
                     try {
-                      const res = await fetch(`/api/music/playlists?id=${plId}`);
-                      const json = await res.json();
+                      const result = await catalogService.playlistDetail(String(plId));
+                      const json = result.ok ? { success: true, data: result.data } : { success: false };
                       if (json.success && json.data?.tracks?.length > 0) {
                         player.setQueue(json.data.tracks);
                         void player.play(json.data.tracks[0], { addToQueue: false });
@@ -1424,8 +1424,8 @@ export default function MusicHoloApp() {
                   }}
                   onQuickPlay={async (plId) => {
                     try {
-                      const res = await fetch(`/api/music/playlists?id=${plId}`);
-                      const json = await res.json();
+                      const result = await catalogService.playlistDetail(String(plId));
+                      const json = result.ok ? { success: true, data: result.data } : { success: false };
                       if (json.success && json.data?.tracks?.length > 0) {
                         player.setQueue(json.data.tracks);
                         void player.play(json.data.tracks[0], { addToQueue: false });

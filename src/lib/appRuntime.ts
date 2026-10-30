@@ -35,5 +35,14 @@ export async function appFetch(input: RequestInfo | URL, init?: RequestInit): Pr
     const result = await catalogService.playlistDetail(new URL(url, "https://app.local").searchParams.get("id") || "");
     return Response.json(result.ok ? { success: true, data: result.data } : { success: false, error: result.error?.detail }, { status: result.ok ? 200 : 500 });
   }
+  if (url.startsWith("/api/sources")) {
+    const { sourceService } = await import("@/lib/services");
+    if (url.includes("/import")) return Response.json({ success: false, error: "请使用 App 内部导入流程" }, { status: 501 });
+    const parsed = body || {};
+    if ((init?.method || "GET").toUpperCase() === "GET") { const result = await sourceService.list(); return Response.json(result.ok ? { success: true, data: result.data } : { success: false, error: result.error?.detail }, { status: result.ok ? 200 : 500 }); }
+    if ((init?.method || "GET").toUpperCase() === "POST") { const result = await sourceService.importScript(parsed.code || "", parsed.name || "自定义音源", parsed.description || ""); return Response.json(result.ok ? { success: true, data: result.data } : { success: false, error: result.error?.detail }, { status: result.ok ? 200 : 500 }); }
+    if ((init?.method || "GET").toUpperCase() === "PUT") { const result = parsed.enabled ? await sourceService.enable(Number(parsed.id)) : await sourceService.update(Number(parsed.id), parsed.code || "", parsed.name || "", parsed.description || ""); return Response.json(result.ok ? { success: true, data: result.data } : { success: false, error: result.error?.detail }, { status: result.ok ? 200 : 500 }); }
+    if ((init?.method || "GET").toUpperCase() === "DELETE") { const result = await sourceService.remove(Number(new URL(url, "https://app.local").searchParams.get("id"))); return Response.json(result.ok ? { success: true } : { success: false, error: result.error?.detail }, { status: result.ok ? 200 : 500 }); }
+  }
   return Response.json({ success: false, error: "该功能已迁移到 App 内部服务" }, { status: 501 });
 }

@@ -14,6 +14,7 @@
 import Image from "next/image";
 import React, { useState } from "react";
 import { secureImageUrl } from "@/lib/platforms";
+import { isAppRuntime } from "@/lib/appRuntime";
 
 /** 标题哈希 → 稳定 HSL 占位配色（同一内容永远同一占位色，形成品牌记忆） */
 function hueOf(text: string): number {
@@ -29,7 +30,7 @@ export function gradientOf(text: string): string {
 /** 外部图床 → 本站代理（域名白名单校验 + 强缓存），使优化器可处理跨域封面 */
 export function proxiedCover(url?: string | null): string {
   const secure = secureImageUrl(url);
-  return `/api/img?u=${encodeURIComponent(secure)}`;
+  return isAppRuntime ? secure : `/api/img?u=${encodeURIComponent(secure)}`;
 }
 
 interface HoloImageProps {

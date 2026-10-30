@@ -313,6 +313,10 @@ export const resolveService = {
     exclude: string[]
   ): Promise<ServiceResult<Array<{ url: string; channel: string }>>> {
     try {
+      if (APP_INTERNAL) {
+        const direct = await resolvePublicDirectLink(musicInfo, quality, { expectedDuration: musicInfo.duration, maxCandidates: 5 });
+        return ok(direct.candidates.filter((item) => !exclude.includes(item.channel)).map((item) => ({ url: item.url, channel: item.channel })));
+      }
       const json = await post<{
         success: boolean;
         candidates?: Array<{ url: string; channel: string }>;

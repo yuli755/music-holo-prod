@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 /**
  * Music Holo · 应用编排层
@@ -11,6 +11,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Disc3, Eraser, Heart, History, ListPlus, Play, PlayCircle, Users, ChevronDown } from "lucide-react";
 import BackToTop from "@/components/BackToTop";
 import HoloImage from "@/components/netease/HoloImage";
+import { isAppRuntime, readLocalAuth, clearLocalAuth } from "@/lib/appRuntime";
+import { catalogService, libraryService, playlistImportService } from "@/lib/services";
 
 import type { CustomSourceScript, RawPlatformTrack } from "@/types/music";
 import { PLATFORM_MAP, toMusicInfo, trackKey, type PlatformId, type QualityKey } from "@/lib/platforms";
@@ -308,19 +310,12 @@ export default function MusicHoloApp() {
   } | null>(null);
 
   useEffect(() => {
-    fetch("/api/auth")
-      .then((r) => r.json())
-      .then((j) => {
-        if (j.success && j.data) {
-          setAuthUser(j.data);
-          const name = j.data.displayName || j.data.username;
-          if (name) {
-            // 写进设置仓即可，nickname 由 appSettings 派生，无需再单独 setState
-            saveSettings({ nickname: name });
-          }
-        }
-      })
-      .catch(() => {});
+    if (isAppRuntime) {
+      const local = readLocalAuth();
+      if (local.authenticated && local.user) { setAuthUser(local.user); saveSettings({ nickname: local.user.displayName || local.user.username }); }
+      return;
+    }
+    fetch("/api/auth").then((r) => r.json()).then((j) => { if (j.success && j.data) { setAuthUser(j.data); const name = j.data.displayName || j.data.username; if (name) saveSettings({ nickname: name }); } }).catch(() => {});
   }, []);
 
   const handleAuthSuccess = useCallback((u: { id: number; username: string; displayName?: string | null; isAdmin?: boolean }) => {
@@ -337,11 +332,8 @@ export default function MusicHoloApp() {
   }, [library, notify]);
 
   const handleLogout = useCallback(async () => {
-    await fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "logout" }),
-    });
+    if (isAppRuntime) clearLocalAuth();
+    else await fetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout" }) });
     setAuthUser(null);
     notify("info", "已退出登录");
     void library.loadFavorites();

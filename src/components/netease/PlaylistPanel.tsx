@@ -7,7 +7,7 @@ import { secureImageUrl } from "@/lib/platforms";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import { EmptyState } from "@/components/ui";
 import HoloImage from "./HoloImage";
-import { libraryService } from "@/lib/services";
+import { libraryService, playlistImportService } from "@/lib/services";
 
 interface PlaylistSummary {
   id: number;
@@ -76,19 +76,9 @@ export function PlaylistListPanel({ onOpenPlaylist, onRefresh }: PlaylistPanelPr
     setImporting(true);
     setImportMsg(null);
     try {
-      const res = await fetch("/api/music/playlist-import", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: v }),
-      });
-      const json = await res.json();
-      if (!json.success) {
-        if (res.status === 401 || json.code === "AUTH_REQUIRED") {
-          throw new Error("导入歌单需先登录，请点击右上角头像登录后再试");
-        }
-        throw new Error(json.error || "导入失败");
-      }
-      setImportMsg({ ok: true, text: `已导入「${json.data.name}」${json.data.imported} 首` });
+      const result = await playlistImportService.import(v);
+      if (!result.ok) throw new Error(result.error?.detail || "导入失败");
+      setImportMsg({ ok: true, text: `已导入「${result.data.name}」${result.data.imported} 首` });
       setImportValue("");
       await load();
       onRefresh();

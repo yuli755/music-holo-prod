@@ -10,6 +10,7 @@ import { Capacitor } from "@capacitor/core";
 import { CATALOG_PLATFORMS, PLATFORM_ADAPTERS } from "@/lib/adapters";
 import { appLocalStore } from "@/lib/appLocalStore";
 import { resolvePublicDirectLink } from "@/lib/publicChannels";
+import { resolveNeteasePlaylistId, fetchNeteasePlaylistMeta, fetchNeteasePlaylistTracks } from "@/lib/neteasePlaylist";
 import { toMusicInfo } from "@/lib/platforms";
 import { ERROR_CODE, toAppError, type AppError } from "@/lib/errors";
 import { adminHeaders } from "@/lib/adminToken";
@@ -383,6 +384,12 @@ export const sourceService = {
 };
 
 /* ============================ 曲库服务 ============================ */
+
+export const playlistImportService = {
+  async import(raw: string): Promise<ServiceResult<any | null>> {
+    try { const idValue = await resolveNeteasePlaylistId(raw); const meta = await fetchNeteasePlaylistMeta(idValue); if (!meta) return fail(null, "无法获取歌单"); const tracks = await fetchNeteasePlaylistTracks(meta, 200); return meta ? ok({ ...meta, tracks, imported: tracks.length }) : fail(null, "无法获取歌单"); } catch (e) { return fail(null, e); }
+  },
+};
 
 export const libraryService = {
   async favorites(): Promise<ServiceResult<unknown[]>> {

@@ -30,6 +30,7 @@ import type { CustomSourceScript } from "@/types/music";
 import { PLATFORMS, PLATFORM_MAP, type QualityKey } from "@/lib/platforms";
 import { safeJsonFetch } from "@/lib/apiClient";
 import { resolveService, sourceService } from "@/lib/services";
+import { isAppRuntime } from "@/lib/appRuntime";
 import { adminHeaders, getAdminToken, isAdminAuthError, setAdminToken } from "@/lib/adminToken";
 
 interface SourceHubDrawerProps {
@@ -205,6 +206,7 @@ export default function SourceHubDrawer({
   /** 带管理员令牌的 fetch：合并 x-admin-token 头 */
   const authedFetch = (url: string, init: RequestInit = {}) =>
     fetch(url, { ...init, headers: { ...(init.headers ?? {}), ...adminHeaders() } });
+  const appSaveSource = async (code: string, name: string, description: string) => sourceService.importScript(code, name, description);
   const handleSaveToken = () => {
     setAdminToken(adminTokenInput);
     setShowTokenInput(false);
@@ -293,6 +295,7 @@ export default function SourceHubDrawer({
   // ---------- 新建 ----------
   const handleCreateNew = async () => {
     try {
+      if (isAppRuntime) { const result = await appSaveSource(NEW_SCRIPT_TEMPLATE, `新建音源 ${new Date().toLocaleTimeString("zh-CN", { hour12: false })}`, "App 内置自定义音源"); if (!result.ok || !result.data) throw new Error(result.error?.detail || "创建失败"); setSections((p) => ({ ...p, editor: true })); await onSourcesChanged(); selectScript(result.data); return; }
       const res = await authedFetch("/api/sources", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -329,7 +332,8 @@ export default function SourceHubDrawer({
 
   // ---------- 删除 ----------
   const handleDelete = async (s: CustomSourceScript) => {
-    if (s.isBuiltin) return flash("err", "内置音源不可删除");
+    if (s.isBuiltin || s.id === 0) return flash("err", "内置音源不可删除");
+    if (isAppRuntime) { if (!confirm(`确认删除音源「${s.name}」？`)) return; const result = await sourceService.remove(s.id); if (!result.ok) return flash("err", result.error?.detail || "删除失败"); flash("ok", "已删除"); await onSourcesChanged(); return; }
     if (!confirm(`确认删除音源「${s.name}」？`)) return;
     try {
       await authedFetch(`/api/sources?id=${s.id}`, { method: "DELETE" }).catch(guard);

@@ -368,6 +368,14 @@ export const sourceService = {
     }
   },
 
+  async importScript(code: string, name: string, description = ""): Promise<ServiceResult<CustomSourceScript | null>> {
+    if (APP_INTERNAL) { const item: CustomSourceScript = { id: Date.now(), name, code, description, enabled: true, supportedPlatforms: ["netease"], version: "1.0.0", author: "本机用户", isBuiltin: false }; const list = localSources().filter((source) => source.id !== 0); localStorage.setItem(LOCAL_SOURCES_KEY, JSON.stringify([item, ...list])); return ok(item); }
+    try { const json = await request<{ success: boolean; data?: CustomSourceScript; error?: string }>(API.sources, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, name, description }), timeoutMs: 20_000 }); return json.success ? ok(json.data ?? null) : fail(null, json.error); } catch (e) { return fail(null, e); }
+  },
+  async remove(id: number): Promise<ServiceResult<null>> {
+    if (APP_INTERNAL) { localStorage.setItem(LOCAL_SOURCES_KEY, JSON.stringify(localSources().filter((source) => source.id !== id))); return ok(null); }
+    try { const json = await request<{ success: boolean; error?: string }>(`${API.sources}?id=${id}`, { method: "DELETE", timeoutMs: 20_000 }); return json.success ? ok(null) : fail(null, json.error); } catch (e) { return fail(null, e); }
+  },
   async enable(id: number): Promise<ServiceResult<CustomSourceScript | null>> {
     if (APP_INTERNAL) { const item = localSources().find((source) => source.id === id) || null; return ok(item); }
     try {

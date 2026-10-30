@@ -232,6 +232,16 @@ export default function SourceHubDrawer({
     if (!url) return flash("err", "请输入远程脚本 URL");
     setIsImporting(true);
     try {
+      if (isAppRuntime) {
+        const remote = await fetch(url);
+        if (!remote.ok) throw new Error(`远程拉取失败（${remote.status}）`);
+        const code = await remote.text();
+        if (!code.trim()) throw new Error("远程脚本为空");
+        const result = await appSaveSource(code, url.split("/").pop() || "远程音源", `从 URL 导入：${url}`);
+        if (!result.ok || !result.data) throw new Error(result.error?.detail || "入库失败");
+        flash("ok", `已导入并自动授权生效：${result.data.name}`);
+        setImportUrl(""); setSections((p) => ({ ...p, import: false })); await onSourcesChanged(); selectScript(result.data); return;
+      }
       const res = await authedFetch("/api/sources/import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

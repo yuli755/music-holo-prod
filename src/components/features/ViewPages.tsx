@@ -56,7 +56,7 @@ import type { HoloThemeOption } from "@/components/netease/HoloThemeSwitch";
 import { QUALITY_OPTIONS, type PlayMode, type QualityKey } from "@/lib/platforms";
 import { DATA_FLOW_STEPS, HISTORY_MODE, PLAY_MODE, RESOLVE_STRATEGY, type HistoryMode } from "@/lib/constants";
 import { errMsg } from "@/lib/errors";
-import { isAppRuntime, clearLocalAuth } from "@/lib/appRuntime";
+import { isAppRuntime, clearLocalAuth, appFetch } from "@/lib/appRuntime";
 import { useLocalHour } from "@/hooks/useLocalTime";
 import type { ViewId } from "@/components/netease/NeteaseHeader";
 
@@ -136,7 +136,7 @@ export function MeView({
 
         const saveAvatar = isAppRuntime
           ? Promise.resolve({ success: true })
-          : fetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "updateAvatar", avatar: compressedBase64 }) }).then((r) => r.json());
+          : appFetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "updateAvatar", avatar: compressedBase64 }) }).then((r) => r.json());
         saveAvatar.then((data) => {
             if (data.success && onAvatarChange) onAvatarChange(compressedBase64);
           })
@@ -571,7 +571,7 @@ export function SettingsPage({
     setDeleteMsg(null);
     try {
       if (isAppRuntime) { clearLocalAuth(); alert("本机账号及数据已清除"); window.location.reload(); return; }
-      const res = await fetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "deleteAccount", password: deletePassword }) });
+      const res = await appFetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "deleteAccount", password: deletePassword }) });
       const data = await res.json();
       if (!res.ok || !data.success) {
         setDeleteMsg(errMsg(data.error) || "注销失败");
@@ -600,7 +600,7 @@ export function SettingsPage({
     setPwdMsg(null);
     try {
       if (isAppRuntime) { setPwdMsg({ type: "ok", text: "本地模式无需服务器密码，设置已保留在本机" }); setOldPassword(""); setNewPassword(""); return; }
-      const res = await fetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "changePassword", oldPassword, newPassword }) });
+      const res = await appFetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "changePassword", oldPassword, newPassword }) });
       const data = await res.json();
       if (!res.ok || !data.success) {
         setPwdMsg({ type: "err", text: errMsg(data.error) || "修改失败" });

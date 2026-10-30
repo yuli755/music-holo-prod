@@ -8,6 +8,7 @@
 import { API, HISTORY_WINDOW, LIMIT, type HistoryWindow } from "@/lib/constants";
 import { Capacitor } from "@capacitor/core";
 import { CATALOG_PLATFORMS, PLATFORM_ADAPTERS } from "@/lib/adapters";
+import { appLocalStore } from "@/lib/appLocalStore";
 import { ERROR_CODE, toAppError, type AppError } from "@/lib/errors";
 import { adminHeaders } from "@/lib/adminToken";
 import type {
@@ -351,6 +352,7 @@ export const sourceService = {
 
 export const libraryService = {
   async favorites(): Promise<ServiceResult<unknown[]>> {
+    if (APP_INTERNAL) return ok(appLocalStore.favorites());
     try {
       const json = await request<{ success: boolean; data?: unknown[] }>(
         `${API.user}?type=favorites`,
@@ -382,6 +384,7 @@ export const libraryService = {
     window: HistoryWindow = HISTORY_WINDOW.week
   ): Promise<ServiceResult<HistoryPage>> {
     const empty: HistoryPage = { rows: [], page: 1, pageSize, total: 0, totalPages: 1, totalPlays: 0 };
+    if (APP_INTERNAL) { const rows = appLocalStore.history(); return ok({ rows, page: 1, pageSize, total: rows.length, totalPages: Math.max(1, Math.ceil(rows.length / pageSize)), totalPlays: rows.reduce((sum, item) => sum + (item.playCount || 1), 0) }); }
     try {
       const json = await request<{
         success: boolean;
@@ -440,6 +443,7 @@ export const libraryService = {
   async toggleFavorite(
     track: RawPlatformTrack
   ): Promise<ServiceResult<{ favorited: boolean } | null>> {
+    if (APP_INTERNAL) return ok({ favorited: appLocalStore.toggleFavorite(track) });
     try {
       const json = await post<{ success: boolean; favorited?: boolean; error?: string; code?: string }>(
         API.user,
@@ -460,6 +464,7 @@ export const libraryService = {
   },
 
   async clearHistory(): Promise<ServiceResult<null>> {
+    if (APP_INTERNAL) { appLocalStore.clearHistory(); return ok(null); }
     try {
       await post(API.user, { action: "clear_history" }, 15_000);
       return ok(null);
@@ -471,7 +476,7 @@ export const libraryService = {
   /** 记录播放（静默失败，不打断播放流程）；
    *  同一首歌在合并窗口内重复播放只会累加计数，故把响应交回调用方，用于同步列表里的次数 */
   recordPlay(track: RawPlatformTrack) {
-    return recordPlayRequest(track.platformId, track);
+    return APP_INTERNAL ? Promise.resolve(appLocalStore.recordPlay(track)) : recordPlayRequest(track.platformId, track);
   },
 
   /** 收藏的榜单歌单列表 */

@@ -30,7 +30,7 @@ import type { CustomSourceScript } from "@/types/music";
 import { PLATFORMS, PLATFORM_MAP, type QualityKey } from "@/lib/platforms";
 import { safeJsonFetch } from "@/lib/apiClient";
 import { resolveService, sourceService } from "@/lib/services";
-import { isAppRuntime } from "@/lib/appRuntime";
+import { isAppRuntime, appFetch } from "@/lib/appRuntime";
 import { adminHeaders, getAdminToken, isAdminAuthError, setAdminToken } from "@/lib/adminToken";
 
 interface SourceHubDrawerProps {
@@ -205,7 +205,7 @@ export default function SourceHubDrawer({
   };
   /** 带管理员令牌的 fetch：合并 x-admin-token 头 */
   const authedFetch = (url: string, init: RequestInit = {}) =>
-    fetch(url, { ...init, headers: { ...(init.headers ?? {}), ...adminHeaders() } });
+    isAppRuntime ? appFetch(url, init) : fetch(url, { ...init, headers: { ...(init.headers ?? {}), ...adminHeaders() } });
   const appSaveSource = async (code: string, name: string, description: string) => sourceService.importScript(code, name, description);
   const handleSaveToken = () => {
     setAdminToken(adminTokenInput);

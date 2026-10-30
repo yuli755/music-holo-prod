@@ -273,6 +273,7 @@ export default function SourceHubDrawer({
     if (file.size > 512 * 1024) return flash("err", "脚本超过 512KB");
     try {
       const code = await file.text();
+      if (isAppRuntime) { const result = await appSaveSource(code, file.name.replace(/\.(js|mjs|cjs|txt)$/i, ""), `从本地文件 ${file.name} 导入`); if (!result.ok || !result.data) throw new Error(result.error?.detail || "文件导入失败"); flash("ok", `已导入并自动授权生效：${result.data.name}`); await onSourcesChanged(); selectScript(result.data); return; }
       const res = await authedFetch("/api/sources", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -315,6 +316,7 @@ export default function SourceHubDrawer({
   // ---------- 启用（授权） ----------
   const handleActivate = async (s: CustomSourceScript) => {
     try {
+      if (isAppRuntime) { const result = await sourceService.enable(s.id); if (!result.ok) throw new Error(result.error?.detail || "启用失败"); onSelectActiveSource({ ...s, enabled: true }); flash("ok", `已授权生效：${s.name}`); await onSourcesChanged(); return; }
       const res = await authedFetch("/api/sources", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -349,6 +351,7 @@ export default function SourceHubDrawer({
     if (!selectedScriptId) return;
     setIsSaving(true);
     try {
+      if (isAppRuntime) { const result = await sourceService.update(selectedScriptId, editingCode, scriptName, scriptDesc); if (!result.ok) throw new Error(result.error?.detail || "保存失败"); flash("ok", "已保存"); await onSourcesChanged(); return; }
       const res = await authedFetch("/api/sources", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },

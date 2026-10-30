@@ -11,7 +11,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Disc3, Eraser, Heart, History, ListPlus, Play, PlayCircle, Users, ChevronDown } from "lucide-react";
 import BackToTop from "@/components/BackToTop";
 import HoloImage from "@/components/netease/HoloImage";
-import { isAppRuntime, readLocalAuth, clearLocalAuth } from "@/lib/appRuntime";
+import { isAppRuntime, readLocalAuth, clearLocalAuth, appFetch } from "@/lib/appRuntime";
 import { catalogService, libraryService, playlistImportService } from "@/lib/services";
 
 import type { CustomSourceScript, RawPlatformTrack } from "@/types/music";
@@ -1331,7 +1331,7 @@ export default function MusicHoloApp() {
                   isPlaying={player.isPlaying}
                   onImport={async (plId) => {
                     try {
-                      const res = await fetch("/api/music/playlist-import", {
+                      const res = await appFetch("/api/music/playlist-import", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({ playlistId: plId }),
@@ -1397,7 +1397,7 @@ export default function MusicHoloApp() {
                   isPlaying={player.isPlaying}
                   onImport={async (plId) => {
                     try {
-                      const res = await fetch("/api/music/playlist-import", {
+                      const res = await appFetch("/api/music/playlist-import", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({ playlistId: plId }),

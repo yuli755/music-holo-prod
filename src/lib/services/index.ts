@@ -388,7 +388,7 @@ export const sourceService = {
     try { const json = await request<{ success: boolean; error?: string }>(`${API.sources}?id=${id}`, { method: "DELETE", timeoutMs: 20_000 }); return json.success ? ok(null) : fail(null, json.error); } catch (e) { return fail(null, e); }
   },
   async enable(id: number): Promise<ServiceResult<CustomSourceScript | null>> {
-    if (APP_INTERNAL) { const item = localSources().find((source) => source.id === id) || null; return ok(item); }
+    if (APP_INTERNAL) { const list = localSources(); const item = list.find((source) => source.id === id) || null; if (!item) return fail(null, "音源不存在"); list.forEach((source) => { source.enabled = source.id === id; }); localStorage.setItem(LOCAL_SOURCES_KEY, JSON.stringify(list)); return ok(item); }
     try {
       const json = await request<{ success: boolean; data?: CustomSourceScript; error?: string }>(
         API.sources,

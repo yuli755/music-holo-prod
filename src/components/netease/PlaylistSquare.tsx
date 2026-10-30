@@ -18,6 +18,7 @@ import {
 import type { RawPlatformTrack } from "@/types/music";
 import HoloImage from "./HoloImage";
 import TrackList from "./TrackList";
+import { catalogService } from "@/lib/services";
 
 export interface SquarePlaylist {
   id: string;
@@ -335,14 +336,10 @@ export function PublicPlaylistDetail({
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch(`/api/music/playlists?id=${playlistId}`);
-        const json = await res.json();
+        const result = await catalogService.playlistDetail(playlistId);
         if (!cancelled) {
-          if (json.success && json.data) {
-            setDetail(json.data);
-          } else {
-            throw new Error(json.error || "获取歌单详情失败");
-          }
+          if (result.ok && result.data) setDetail(result.data);
+          else throw new Error(result.error?.detail || "获取歌单详情失败");
         }
       } catch (err: unknown) {
         if (!cancelled) setError(err instanceof Error ? err.message : "获取歌单详情失败");

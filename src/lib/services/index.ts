@@ -223,6 +223,17 @@ export const catalogService = {
   },
 
   /** 专辑曲目（歌手页「专辑」页签用，真实数据） */
+  async playlistDetail(playlistId: string): Promise<ServiceResult<any | null>> {
+    if (APP_INTERNAL) {
+      try {
+        const adapter = PLATFORM_ADAPTERS.netease;
+        const tracks = await adapter.getTopList(playlistId);
+        return ok({ id: playlistId, name: "网易云歌单", description: "在线歌单", cover: tracks[0]?.picUrl || "", playCount: 0, trackCount: tracks.length, tags: [], tracks });
+      } catch (e) { return fail(null, e); }
+    }
+    try { const json = await request<{ success: boolean; data?: any; error?: string }>(`/api/music/playlists?id=${encodeURIComponent(playlistId)}`, { timeoutMs: 20_000 }); return json.success ? ok(json.data ?? null) : fail(null, json.error); } catch (e) { return fail(null, e); }
+  },
+
   async albumTracks(albumId: string): Promise<ServiceResult<RawPlatformTrack[]>> {
     const empty: RawPlatformTrack[] = [];
     try {

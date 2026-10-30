@@ -6,6 +6,8 @@
  */
 
 import { API, HISTORY_WINDOW, LIMIT, type HistoryWindow } from "@/lib/constants";
+import { Capacitor } from "@capacitor/core";
+import { CATALOG_PLATFORMS, PLATFORM_ADAPTERS } from "@/lib/adapters";
 import { ERROR_CODE, toAppError, type AppError } from "@/lib/errors";
 import { adminHeaders } from "@/lib/adminToken";
 import type {
@@ -18,6 +20,15 @@ import type { PlatformId, QualityKey } from "@/lib/platforms";
 
 /* ============================ 传输层 ============================ */
 const GET_CACHE = new Map<string,{expires:number,data:unknown}>();
+const APP_INTERNAL = Capacitor.isNativePlatform();
+
+async function appCatalogSearch(keyword: string, scope: "all" | PlatformId): Promise<any> {
+  const targets = scope === "all" ? CATALOG_PLATFORMS : [scope];
+  const settled = await Promise.allSettled(targets.map(async (id) => ({ id, tracks: await PLATFORM_ADAPTERS[id].search(keyword, 1, LIMIT.searchPageSize) })));
+  const data: RawPlatformTrack[] = [], counts: Record<string, number> = {}, errors: Record<string, string> = {};
+  settled.forEach((result, index) => { const id = targets[index]; if (result.status === "fulfilled") { counts[id] = result.value.tracks.length; data.push(...result.value.tracks); } else { counts[id] = 0; errors[id] = String(result.reason); } });
+  return { success: true, data, counts, errors };
+}
 
 async function request<T>(
   url: string,
@@ -119,6 +130,11 @@ export const catalogService = {
   /** 平台官方榜单列表 */
   async charts(platform: PlatformId): Promise<ServiceResult<ChartMeta[]>> {
     try {
+      if (APP_INTERNAL) {
+        const adapter = PLATFORM_ADAPTERS[platform];
+        if (!adapter?.catalog) return fail([], "该平台暂未接入在线目录", ERROR_CODE.CATALOG_UNAVAILABLE);
+        return ok(await adapter.getCharts());
+      }
       const json = await request<{ success: boolean; charts?: ChartMeta[]; error?: string }>(
         `${API.charts}?platform=${platform}&list=1`,
         { timeoutMs: 15_000 }
@@ -136,6 +152,11 @@ export const catalogService = {
   ): Promise<ServiceResult<RawPlatformTrack[]>> {
     try {
       const qs = chartId ? `&chartId=${encodeURIComponent(chartId)}` : "";
+      if (APP_INTERNAL) {
+        const adapter = PLATFORM_ADAPTERS[platform];
+        if (!adapter?.catalog) return fail([], "该平台暂未接入在线目录", ERROR_CODE.CATALOG_UNAVAILABLE);
+        return ok(await adapter.getTopList(chartId ?? undefined));
+      }
       const json = await request<{ success: boolean; data?: RawPlatformTrack[]; error?: string }>(
         `${API.charts}?platform=${platform}${qs}`,
         { timeoutMs: 20_000 }
@@ -161,16 +182,18 @@ export const catalogService = {
   > {
     const empty = { tracks: [], counts: {}, errors: {} };
     try {
-      const json = await request<{
-        success: boolean;
-        data?: RawPlatformTrack[];
-        counts?: Record<string, number>;
-        errors?: Record<string, string>;
-        error?: string;
-      }>(
-        `${API.search}?keyword=${encodeURIComponent(keyword)}&platform=${scope}&pageSize=${LIMIT.searchPageSize}`,
-        { timeoutMs: 25_000 }
-      );
+      const json = APP_INTERNAL
+        ? await appCatalogSearch(keyword, scope)
+        : await request<{
+            success: boolean;
+            data?: RawPlatformTrack[];
+            counts?: Record<string, number>;
+            errors?: Record<string, string>;
+            error?: string;
+          }>(
+            `${API.search}?keyword=${encodeURIComponent(keyword)}&platform=${scope}&pageSize=${LIMIT.searchPageSize}`,
+            { timeoutMs: 25_000 }
+          );
       return json.success
         ? ok({ tracks: json.data ?? [], counts: json.counts ?? {}, errors: json.errors ?? {} })
         : fail(empty, json.error);
@@ -182,6 +205,10 @@ export const catalogService = {
   /** 歌手主页 */
   async artist(name: string): Promise<ServiceResult<unknown | null>> {
     try {
+      if (APP_INTERNAL) {
+        const data = await PLATFORM_ADAPTERS.netease.getArtist?.(name);
+        return ok(data ?? null);
+      }
       const json = await request<{ success: boolean; data?: unknown; error?: string }>(
         `${API.artist}?name=${encodeURIComponent(name)}`,
         { timeoutMs: 20_000 }
@@ -196,6 +223,7 @@ export const catalogService = {
   async albumTracks(albumId: string): Promise<ServiceResult<RawPlatformTrack[]>> {
     const empty: RawPlatformTrack[] = [];
     try {
+      if (APP_INTERNAL) return ok((await PLATFORM_ADAPTERS.netease.getAlbumTracks?.(albumId)) ?? empty);
       const json = await request<{ success: boolean; data?: RawPlatformTrack[]; error?: string }>(
         `${API.album}?id=${encodeURIComponent(albumId)}`,
         { timeoutMs: 20_000 }
@@ -213,6 +241,11 @@ export const catalogService = {
   ): Promise<ServiceResult<{ lyric: string; tlyric: string; yrc: string }>> {
     const empty = { lyric: "", tlyric: "", yrc: "" };
     try {
+      if (APP_INTERNAL) {
+        const adapter = PLATFORM_ADAPTERS[musicInfo.platform];
+        const lyric = await adapter?.getLyric?.(musicInfo.id);
+        return ok({ lyric: lyric?.lyric ?? "", tlyric: lyric?.tlyric ?? "", yrc: lyric?.yrc ?? "" });
+      }
       const json = await post<{
         success: boolean;
         lyric?: string;

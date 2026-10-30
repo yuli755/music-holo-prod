@@ -1,7 +1,7 @@
 {
   "appId": "com.musicholo.app",
   "appName": "Music Holo",
-  "webDir": "shared-web-app/public",
+  "webDir": "public",
   "server": {
     "url": "https://92f0a37.r2.cpolar.top",
     "cleartext": true,

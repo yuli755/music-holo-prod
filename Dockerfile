@@ -20,8 +20,6 @@ FROM node:22-alpine AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-# Next.js 构建入口仍按标准根目录解析；源码真实归档在 shared-web-app/。
-RUN rm -rf ./src ./public && cp -a shared-web-app/src ./src && cp -a shared-web-app/public ./public
 
 # 生产环境编译，关闭 Next.js 遥测
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -46,8 +44,7 @@ RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nextjs
 
 # 拷贝静态资源与构建产物
-COPY --from=builder /app/shared-web-app/public ./public
-COPY --from=builder /app/shared-web-app/src ./shared-web-app/src
+COPY --from=builder /app/public ./public
 
 # 当配置了 output: "standalone" 时支持独立包；未开启时拷贝完整生产产物与 node_modules
 COPY --from=builder --chown=nextjs:nodejs /app/.next ./.next

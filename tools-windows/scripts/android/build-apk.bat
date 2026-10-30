@@ -51,22 +51,24 @@ echo [build-apk] using JDK: %HOLO_JDK%
 set "JAVA_HOME=%HOLO_JDK%"
 set "PATH=%JAVA_HOME%\bin;%PATH%"
 
-echo [build-apk] syncing web assets to android ...
-call npx --no-install capacitor copy android
-if errorlevel 1 (
-    echo [build-apk] capacitor copy failed, aborting
+echo [build-apk] syncing web assets to platform-android\android ...
+if not exist "platform-android\android\app\src\main\assets\public" mkdir "platform-android\android\app\src\main\assets\public"
+robocopy "public" "platform-android\android\app\src\main\assets\public" /MIR /NFL /NDL /NJH /NJS /NP >nul
+copy /y "capacitor.config.json" "platform-android\android\app\src\main\assets\capacitor.config.json" >nul
+if errorlevel 8 (
+    echo [build-apk] web asset copy failed, aborting
     exit /b 1
 )
 
 echo [build-apk] gradle assembleDebug ...
-cd android
-call gradlew.bat assembleDebug --no-daemon > ..\.tmp-gradle.log 2>&1
+cd platform-android\android
+call gradlew.bat assembleDebug --no-daemon > ..\..\.tmp-gradle.log 2>&1
 echo GRADLE_EXIT=%errorlevel%
-cd ..
+cd ..\..
 
 powershell -NoProfile -Command "Get-Content '.tmp-gradle.log' -Tail 15 | ForEach-Object { '    ' + $_ }"
 
-if not exist "android\app\build\outputs\apk\debug\app-debug.apk" (
+if not exist "platform-android\android\app\build\outputs\apk\debug\app-debug.apk" (
     echo [build-apk] app-debug.apk not found, build failed
     exit /b 1
 )

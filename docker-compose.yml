@@ -60,10 +60,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-music_holo}
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # 卷首次初始化直接挂「幂等基线迁移」本体（schema 唯一事实源的派生物）。
-      # 2026-10-23：原 docker/init.sql 与基线是同一份 DDL 的两份手抄，已删除收敛为此一处。
-      # 之后 migrate / initdb 两条路径跑的是同一个文件，永不可能漂移。
-      - ./database-migrations/drizzle/0000_baseline.sql:/docker-entrypoint-initdb.d/00_baseline.sql:ro
+      # 首次创建空数据库时自动执行唯一初始化脚本；无需手工 migrate。
+      - ./database-migrations/db-init.sql:/docker-entrypoint-initdb.d/00_db_init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d music_holo"]
       interval: 5s

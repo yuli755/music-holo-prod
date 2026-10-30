@@ -5,7 +5,7 @@ import { db } from "@/db";
  * 运行时自愈建表（幂等 DDL）
  * ------------------------------------------------------------------
  * 为什么需要它：
- *   1) 数据卷若从未跑过 initdb（compose 现挂载 drizzle/0000_baseline.sql）
+ *   1) 数据卷若从未跑过 initdb（Compose 首次部署会挂载 database-migrations/db-init.sql）
  *      也没有人执行过 migrate，数据库是空库，登录会直接报
  *      relation "users" does not exist；
  *   2) 旧数据卷是「以前建的表」，缺少后来新增的列（例如 users.avatar），

@@ -16,7 +16,7 @@
 | `overlay-config-device.mjs` + `overlay-config-analyze.py` / `overlay-panel-probe.py` / `overlay-palette-scan.py` | 真机悬浮窗工具链 | 配合 adb |
 | `probe-phone-webview.mjs` | **真机 App 内 WebView** 端到端（页面水合/同源探活/搜索/起播进度/原生桥/渲染异常） | 7/7 |
 | `phone-set-server-url.mjs` | 真机「启动地址」切换/复位（免重打包切开发环境；`--reset` 回内置） | 配合 adb |
-| ↳ `baseline-verify.mjs` | 数据库基线迁移三场景：空库 migrate / init.sql 后 migrate / 双跑（幂等+台账） | 三行全 `tables=8` |
+| ↳ `baseline-verify.mjs` | 数据库首次初始化验证：执行 `database-migrations/db-init.sql` 后检查 8 张表 | `tables=8` |
 
 ## 一次性准备
 

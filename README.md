@@ -12,7 +12,7 @@
 
 - **框架**：Next.js 16（App Router + Turbopack）· React 19 · TypeScript 5.9
 - **样式**：Tailwind CSS 4 · lucide-react · three.js（3D 可视化）
-- **数据**：PostgreSQL + drizzle-orm（迁移管理）· pg 8
+- **数据**：PostgreSQL + drizzle-orm（首次部署自动初始化）· pg 8
 - **运行时**：Node.js 20+ · pnpm
 
 ## 快速开始
@@ -24,10 +24,10 @@ pnpm install
 #    DATABASE_URL=postgresql://用户:密码@主机:5432/music_holo
 #    ADMIN_TOKEN=（可选：公网部署时必须设置，用于音源管理接口鉴权）
 
-# 2. 建表（迁移）
-node node_modules/drizzle-kit/bin.cjs migrate
+# 2. 启动（首次创建空数据库时自动执行 db-init.sql）
+docker compose up -d --build
 
-# 3. 启动
+# 3. 本地开发（非 Docker）
 pnpm dev        # 开发：http://localhost:3000
 pnpm build && pnpm start   # 生产
 ```
@@ -49,25 +49,22 @@ pnpm build && pnpm start   # 生产
 - `/api/img`：图床域名白名单。
 - 曲目身份校验：ID↔标题、体积↔时长双重验证，音源返回错链时自动换源而非错播。
 
-## 数据库迁移
+## 数据库初始化
+
+首次部署使用：
 
 ```bash
-node node_modules/drizzle-kit/bin.cjs generate   # 由 schema 生成迁移 SQL（database-migrations/drizzle/ 目录）
-node node_modules/drizzle-kit/bin.cjs migrate    # 应用迁移（自动记录台账）
+docker compose up -d --build
 ```
 
-> 现仓库只有一份**幂等基线** `drizzle/0000_baseline.sql`（squash 自原 0000~0002 三级链；
-> 旧链存在 `users.avatar` 缺失且非幂等的缺陷，已废弃）。全部语句均为
-> `IF NOT EXISTS`，它同时是 compose 里 DB 卷 initdb 的挂载脚本（原 `docker/init.sql`
-> 是同一份 DDL 的第二份手抄，已删除收敛）；`src/lib/ensureSchema.ts` 保留为旧卷运行时自愈。
-> 空库、initdb 后、已建表旧库上跑 migrate 都不会报错。
-> 改了 `schema.ts` 后 `generate` 出增量，请保持同样的幂等写法再提交（生成器只产非幂等 SQL）。
-> 回归验证：`node verify/baseline-verify.mjs`（三场景：空库 / initdb 后 / 双跑）。
+PostgreSQL 首次创建空数据卷时，会自动执行 `database-migrations/db-init.sql`；无需手工执行 migrate。应用启动时 `src/lib/ensureSchema.ts` 仍保留幂等自愈，避免空库或异常数据卷导致首次认证失败。
+
+> 当前极简方案不保留迁移台账。以后如果数据库结构变化且必须保留旧数据，需要重新设计升级方案；默认方式是备份后重建数据库卷。
 
 ## 部署上线清单
 
 1. **安全**：设置强随机 `ADMIN_TOKEN`；使用独立数据库账号（最小权限）；全站 HTTPS
-2. **数据**：独立 PostgreSQL 实例；`DATABASE_URL` 从环境注入；首次部署执行 `drizzle-kit migrate`
+2. **数据**：独立 PostgreSQL 实例；`DATABASE_URL` 从环境注入；首次部署执行 `docker compose up -d --build` 自动初始化
 3. **工程**：`git init` 并提交（`.gitignore` 已排除 `.env.local`）
 4. **形态**：
    - Vercel：直接导入仓库，配置环境变量即可（注意 serverless 冷启动）
@@ -77,12 +74,12 @@ node node_modules/drizzle-kit/bin.cjs migrate    # 应用迁移（自动记录�
 ## 目录结构
 
 ```
-shared-web-app/src/app/            # 页面与 API 路由
-shared-web-app/src/components/     # UI 组件
-shared-web-app/src/hooks/          # 播放、目录、收藏等 Hooks
-shared-web-app/src/lib/            # services / adapters / LX 运行时 / 平台与错误隔离
-shared-web-app/src/db/             # drizzle schema
-database-migrations/drizzle/       # 幂等基线迁移
+src/app/                          # 页面与 API 路由
+src/components/                   # UI 组件
+src/hooks/                        # 播放、目录、收藏等 Hooks
+src/lib/                          # services / adapters / LX 运行时 / 平台与错误隔离
+src/db/                           # drizzle schema
+database-migrations/db-init.sql  # 首次部署数据库初始化
 operations-deployment/deploy/tests/ # 纯函数单测（npm test）
 quality-verification/verify/       # 可复跑验收探针
 project-documentation/docs/        # 架构、部署、排障和跨端文档

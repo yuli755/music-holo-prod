@@ -1,1 +1,5 @@
-# database-migrations`n`n数据库迁移实际位于 `database-migrations/drizzle/`。`n
+# database-migrations
+
+生产首次部署只使用 `db-init.sql` 初始化空数据库，不执行手工迁移。
+
+> 后续数据库结构发生变化且需要保留旧数据时，必须重新评估升级方案；当前极简方案默认允许重建数据库。

@@ -40,15 +40,9 @@ platform-android/android/app/build/
 platform-android/android/build/
 platform-android/android/.gradle/
 
-# 迁移后根目录兼容 Junction：真实源码以职责目录为准
-/src/
-/public/
-/android/
-/deploy/
-/verify/
-/docs/
-/design/
-/ref-design-source/
-/drizzle/
-/scripts/
+# 本地构建与工具产物
+.tmp-*
+*.out
+*.trace
+*.har
 

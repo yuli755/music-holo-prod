@@ -130,6 +130,13 @@ export interface ChartMeta {
   updateFrequency?: string;
 }
 
+export const localMusicService = {
+  async scan(): Promise<ServiceResult<Array<{ id: string; title: string; artist: string; album: string; duration: number; uri: string; mimeType?: string }>>> {
+    if (!APP_INTERNAL) return ok([]);
+    try { const { registerPlugin } = await import("@capacitor/core"); const bridge = registerPlugin<any>("LocalMusic"); const permission = await bridge.requestPermission(); if (!permission?.granted) return fail([], "请允许访问设备音乐文件"); const result = await bridge.scan(); return ok(result?.tracks ?? []); } catch (e) { return fail([], e); }
+  },
+};
+
 export const catalogService = {
   /** 平台官方榜单列表 */
   async charts(platform: PlatformId): Promise<ServiceResult<ChartMeta[]>> {

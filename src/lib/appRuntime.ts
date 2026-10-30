@@ -10,6 +10,9 @@ export function readLocalAuth(): LocalAuth {
 }
 export function writeLocalAuth(value: LocalAuth): void { try { localStorage.setItem(AUTH_KEY, JSON.stringify(value)); } catch {} }
 export function clearLocalAuth(): void { try { localStorage.removeItem(AUTH_KEY); } catch {} }
+const AVATAR_KEY = "music-holo-app-avatar";
+export function readLocalAvatar(): string { try { return localStorage.getItem(AVATAR_KEY) || ""; } catch { return ""; } }
+export function writeLocalAvatar(value: string): void { try { localStorage.setItem(AVATAR_KEY, value); } catch {} }
 export function appImageUrl(url: string): string {
   if (!url) return "";
   return isAppRuntime ? url : `/api/img?u=${encodeURIComponent(url)}`;

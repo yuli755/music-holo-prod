@@ -56,7 +56,7 @@ import type { HoloThemeOption } from "@/components/netease/HoloThemeSwitch";
 import { QUALITY_OPTIONS, type PlayMode, type QualityKey } from "@/lib/platforms";
 import { DATA_FLOW_STEPS, HISTORY_MODE, PLAY_MODE, RESOLVE_STRATEGY, type HistoryMode } from "@/lib/constants";
 import { errMsg } from "@/lib/errors";
-import { isAppRuntime, clearLocalAuth, appFetch } from "@/lib/appRuntime";
+import { isAppRuntime, clearLocalAuth, appFetch, readLocalAvatar, writeLocalAvatar } from "@/lib/appRuntime";
 import { useLocalHour } from "@/hooks/useLocalTime";
 import type { ViewId } from "@/components/netease/NeteaseHeader";
 
@@ -100,7 +100,9 @@ export function MeView({
   onTab: (tab: "history" | "ranking" | "favorites" | "playlists") => void;
 }) {
   const [uploading, setUploading] = useState(false);
+  const [localAvatar, setLocalAvatar] = useState(() => isAppRuntime ? readLocalAvatar() : "");
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const effectiveAvatar = avatar || localAvatar;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -135,10 +137,10 @@ export function MeView({
         const compressedBase64 = canvas.toDataURL("image/webp", 0.85);
 
         const saveAvatar = isAppRuntime
-          ? Promise.resolve({ success: true })
+          ? Promise.resolve({ success: true, local: true })
           : appFetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "updateAvatar", avatar: compressedBase64 }) }).then((r) => r.json());
         saveAvatar.then((data) => {
-            if (data.success && onAvatarChange) onAvatarChange(compressedBase64);
+            if (data.success) { if (isAppRuntime) { writeLocalAvatar(compressedBase64); setLocalAvatar(compressedBase64); } if (onAvatarChange) onAvatarChange(compressedBase64); }
           })
           .catch(() => {})
           .finally(() => {
@@ -186,12 +188,12 @@ export function MeView({
           <div className="flex items-center gap-3">
             {/* 头像区域：支持点击唤起本地图片上传与压缩 */}
             <div className="relative group cursor-pointer" onClick={() => fileInputRef.current?.click()} title="点击更换个性头像">
-              {avatar ? (
+              {effectiveAvatar ? (
                 /* 本地上传并压缩后的 base64 头像：next/image 优化器不吃 data URL，
                    且 48/64px 头像非 LCP 元素（CommentsPanel 同取舍） */
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={avatar}
+                  src={effectiveAvatar}
                   alt={nickname}
                   className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-white shadow-md transition duration-200 group-hover:brightness-90 sm:h-16 sm:w-16 sm:ring-4 sm:shadow-[0_10px_24px_rgba(0,0,0,0.12)]"
                 />

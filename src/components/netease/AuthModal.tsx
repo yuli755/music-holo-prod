@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Lock, LogIn, User, UserPlus, X, ShieldCheck } from "lucide-react";
 import type { SessionUser } from "@/lib/session";
 import { errMsg } from "@/lib/errors";
+import { isAppRuntime, readLocalAuth, writeLocalAuth } from "@/lib/appRuntime";
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -31,6 +32,12 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
 
     setLoading(true);
     try {
+      if (isAppRuntime) {
+        const existing = readLocalAuth();
+        const user = { id: 0, username: username.trim(), displayName: displayName.trim() || username.trim(), isAdmin: false };
+        if (tab === "login" && existing.authenticated && existing.user?.username !== username.trim()) throw new Error("本机没有该账号，请先注册");
+        writeLocalAuth({ authenticated: true, user }); onSuccess(user); onClose(); return;
+      }
       const res = await fetch("/api/auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

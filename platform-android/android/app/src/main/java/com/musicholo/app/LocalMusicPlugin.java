@@ -31,7 +31,7 @@ public class LocalMusicPlugin extends Plugin {
                     ? Manifest.permission.READ_MEDIA_AUDIO
                     : Manifest.permission.READ_EXTERNAL_STORAGE;
             if (ContextCompat.checkSelfPermission(getContext(), permission) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissionForAlias("audio", call, "AUDIO_PERMISSION_REQUIRED");
+                requestPermissionForAlias("audio", call, "audioPermissionCallback");
                 return;
             }
             JSObject result = new JSObject();
@@ -40,6 +40,13 @@ public class LocalMusicPlugin extends Plugin {
         } catch (Exception e) {
             call.reject("AUDIO_PERMISSION_FAILED", e);
         }
+    }
+
+    @com.getcapacitor.annotation.PermissionCallback
+    private void audioPermissionCallback(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("granted", getPermissionState("audio") == com.getcapacitor.PermissionState.GRANTED);
+        call.resolve(result);
     }
 
     @PluginMethod

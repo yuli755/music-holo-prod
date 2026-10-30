@@ -60,7 +60,8 @@ public class MainActivity extends BridgeActivity {
          */
         try {
             initialPlugins.add(BackgroundAudioPlugin.class);
-            android.util.Log.i(TAG, "已加入 initialPlugins: BackgroundAudioPlugin");
+            initialPlugins.add(LocalMusicPlugin.class);
+            android.util.Log.i(TAG, "已加入 initialPlugins: BackgroundAudioPlugin + LocalMusicPlugin");
         } catch (Throwable t) {
             android.util.Log.e(TAG, "加入 initialPlugins 失败：" + t);
         }

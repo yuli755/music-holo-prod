@@ -11,6 +11,10 @@
     -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 本地播放器：Android 13+ 读取 MediaStore 音频 -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <!-- Android 12 及以下读取本地音乐 -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <!-- 前台服务：保持后台音频不被系统中断（Android 9+ 必需） -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- Android 14+ 要求按类型声明，媒体播放用 mediaPlayback -->

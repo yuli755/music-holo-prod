@@ -6,7 +6,7 @@
  *  B. 载荷是索引敏感的 "|" 分隔格式，liked 只能追加在末位、
  *     旧 5 段载荷不得错位读出 liked。
  */
-import { NATIVE_SYNC_THROTTLE_MS, buildMediaPayload, decideMediaSync } from "../../../shared-web-app/src/lib/mediaSync.ts";
+import { NATIVE_SYNC_THROTTLE_MS, buildMediaPayload, decideMediaSync } from "../../../src/lib/mediaSync.ts";
 import { check, finish } from "./harness.mjs";
 
 const S = (o = {}) => ({ title: "A", subtitle: "B", artwork: "", playing: true, duration: 200, liked: false, ...o });

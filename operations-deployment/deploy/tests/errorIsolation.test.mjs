@@ -8,9 +8,9 @@
  *     标记按路径隔离；重载标记过期后允许再次自愈
  */
 import { check, finish } from "./harness.mjs";
-import { classifyTransportError, ERROR_CLASS_HINT, shouldReloadOnChunkFailure } from "../../../shared-web-app/src/lib/errorClassify.ts";
-import { createTracker, MAX_ENTRIES } from "../../../shared-web-app/src/lib/errorTracker.ts";
-import { decideChunkRecovery, clearReloadMark, reloadMarkKey, RELOAD_MARK_TTL_MS } from "../../../shared-web-app/src/lib/chunkLoad.ts";
+import { classifyTransportError, ERROR_CLASS_HINT, shouldReloadOnChunkFailure } from "../../../src/lib/errorClassify.ts";
+import { createTracker, MAX_ENTRIES } from "../../../src/lib/errorTracker.ts";
+import { decideChunkRecovery, clearReloadMark, reloadMarkKey, RELOAD_MARK_TTL_MS } from "../../../src/lib/chunkLoad.ts";
 
 /* ==================== A. 归类 ==================== */
 check("归类-timeout", classifyTransportError(new Error("请求超时（15s）")), "timeout");

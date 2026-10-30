@@ -4,8 +4,8 @@
  * 钉住「两端钳位同宽」约定（docs 12.x）：alpha 20~100、fontSize 10~40、
  * 色键必须在 FLOATING_COLOR_STYLES 表内；lock 键**刻意**不回写。
  */
-import { DEFAULT_FLOATING_SETTINGS } from "../../../shared-web-app/src/lib/floatingLyric.ts";
-import { applyOverlayWriteback, parseOverlaySetCommand } from "../../../shared-web-app/src/lib/overlayWriteback.ts";
+import { DEFAULT_FLOATING_SETTINGS } from "../../../src/lib/floatingLyric.ts";
+import { applyOverlayWriteback, parseOverlaySetCommand } from "../../../src/lib/overlayWriteback.ts";
 import { check, finish } from "./harness.mjs";
 
 console.log("applyOverlayWriteback —— 小窗→网页写回\n");

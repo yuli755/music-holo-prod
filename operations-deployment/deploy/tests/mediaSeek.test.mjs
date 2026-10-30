@@ -16,7 +16,7 @@
  * 这份测试只针对「决策函数」——给定媒体当前状态，判断该做什么。
  * 纯函数，不需要浏览器，因此可以在 CI/本地直接跑。
  */
-import { decideResumeAction } from "../../../shared-web-app/src/lib/mediaSeek.ts";
+import { decideResumeAction } from "../../../src/lib/mediaSeek.ts";
 
 let passed = 0;
 let failed = 0;

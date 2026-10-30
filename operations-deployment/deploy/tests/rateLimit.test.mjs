@@ -9,7 +9,7 @@
  *  5. 不同 key 互不影响（IP 维度隔离）。
  */
 import { check, finish } from "./harness.mjs";
-import { rateLimit } from "../../../shared-web-app/src/lib/rateLimit.ts";
+import { rateLimit } from "../../../src/lib/rateLimit.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 

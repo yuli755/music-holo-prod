@@ -7,6 +7,7 @@ import { secureImageUrl } from "@/lib/platforms";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import { EmptyState } from "@/components/ui";
 import HoloImage from "./HoloImage";
+import { libraryService } from "@/lib/services";
 
 interface PlaylistSummary {
   id: number;
@@ -21,7 +22,6 @@ interface PlaylistPanelProps {
   onRefresh: () => void;
 }
 
-const api = "/api/user";
 
 /** 我的歌单：创建 + 列表（网易云侧栏式） */
 export function PlaylistListPanel({ onOpenPlaylist, onRefresh }: PlaylistPanelProps) {
@@ -38,10 +38,9 @@ export function PlaylistListPanel({ onOpenPlaylist, onRefresh }: PlaylistPanelPr
    * effect 同步段只发起请求，不与 React 状态交互（react-hooks/set-state-in-effect）。
    */
   const load = useCallback(() => {
-    return fetch(`${api}?type=playlists`)
-      .then((res) => res.json())
-      .then((json) => {
-        if (json.success) setPlaylists(json.data ?? []);
+    return libraryService.playlists()
+      .then((result) => {
+        if (result.ok) setPlaylists(result.data as PlaylistSummary[]);
       })
       .catch(() => {
         /* silent */
@@ -55,11 +54,7 @@ export function PlaylistListPanel({ onOpenPlaylist, onRefresh }: PlaylistPanelPr
   const create = async () => {
     const n = name.trim();
     if (!n) return;
-    await fetch(api, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "create_playlist", name: n, description: "Music Holo 歌单" }),
-    });
+    await libraryService.createPlaylist(n, "Music Holo 歌单");
     setName("");
     setCreating(false);
     await load();
@@ -69,11 +64,7 @@ export function PlaylistListPanel({ onOpenPlaylist, onRefresh }: PlaylistPanelPr
   const remove = async (e: React.MouseEvent, id: number) => {
     e.stopPropagation();
     if (!confirm("确认删除该歌单及其所有曲目？")) return;
-    await fetch(api, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "delete_playlist", playlistId: id }),
-    });
+    await libraryService.deletePlaylist(id);
     await load();
     onRefresh();
   };
@@ -241,9 +232,8 @@ export function PlaylistDetail({ playlistId, onBack, onPlay, onAddToQueue }: Pla
     (async () => {
       setLoading(true);
       try {
-        const res = await fetch(`${api}?type=playlistDetail&playlistId=${playlistId}`);
-        const json = await res.json();
-        if (!cancelled && json.success) setData(json.data);
+        const result = await libraryService.playlistDetail(playlistId);
+        if (!cancelled && result.ok) setData(result.data);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -254,11 +244,7 @@ export function PlaylistDetail({ playlistId, onBack, onPlay, onAddToQueue }: Pla
   }, [playlistId]);
 
   const removeTrack = async (trackId: string) => {
-    await fetch(api, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "remove_from_playlist", playlistId, trackId }),
-    });
+    await libraryService.removeFromPlaylist(playlistId, trackId);
     setData((d) => (d ? { ...d, tracks: d.tracks.filter((t) => t.id !== trackId) } : d));
   };
 

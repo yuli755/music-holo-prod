@@ -389,6 +389,7 @@ export const libraryService = {
 
   /** 歌单数量（侧栏计数） */
   async playlistCount(): Promise<number> {
+    if (APP_INTERNAL) return appLocalStore.playlists().length;
     try {
       const json = await request<{ success: boolean; data?: unknown[] }>(
         `${API.user}?type=playlists`,
@@ -500,6 +501,32 @@ export const libraryService = {
    *  同一首歌在合并窗口内重复播放只会累加计数，故把响应交回调用方，用于同步列表里的次数 */
   recordPlay(track: RawPlatformTrack) {
     return APP_INTERNAL ? Promise.resolve(appLocalStore.recordPlay(track)) : recordPlayRequest(track.platformId, track);
+  },
+
+  /** 本机歌单列表，统一返回服务端兼容结构 */
+  async playlists(): Promise<ServiceResult<any[]>> {
+    if (APP_INTERNAL) return ok(appLocalStore.playlists().map((item) => ({ id: item.id, name: item.name, description: item.description, trackCount: item.tracks.length, cover: item.tracks[0]?.picUrl || null })));
+    try { const json = await request<{ success: boolean; data?: any[] }>(`${API.user}?type=playlists`, { timeoutMs: 15_000 }); return ok(json.data ?? []); } catch (e) { return fail([], e); }
+  },
+  async createPlaylist(name: string, description?: string): Promise<ServiceResult<any>> {
+    if (APP_INTERNAL) return ok(appLocalStore.createPlaylist(name, description));
+    try { const json = await post<{ success: boolean; data?: any; error?: string }>(API.user, { action: "create_playlist", name, description }, 15_000); return json.success ? ok(json.data) : fail(null, json.error); } catch (e) { return fail(null, e); }
+  },
+  async deletePlaylist(idValue: number): Promise<ServiceResult<null>> {
+    if (APP_INTERNAL) { appLocalStore.deletePlaylist(idValue); return ok(null); }
+    try { const json = await post<{ success: boolean; error?: string }>(API.user, { action: "delete_playlist", playlistId: idValue }, 15_000); return json.success ? ok(null) : fail(null, json.error); } catch (e) { return fail(null, e); }
+  },
+  async playlistDetail(idValue: number): Promise<ServiceResult<any | null>> {
+    if (APP_INTERNAL) { const item = appLocalStore.playlist(idValue); return ok(item ? { ...item, trackCount: item.tracks.length } : null); }
+    try { const json = await request<{ success: boolean; data?: any }>(`${API.user}?type=playlistDetail&playlistId=${idValue}`, { timeoutMs: 15_000 }); return ok(json.data ?? null); } catch (e) { return fail(null, e); }
+  },
+  async removeFromPlaylist(idValue: number, trackId: string): Promise<ServiceResult<null>> {
+    if (APP_INTERNAL) { appLocalStore.removeFromPlaylist(idValue, trackId); return ok(null); }
+    try { const json = await post<{ success: boolean; error?: string }>(API.user, { action: "remove_from_playlist", playlistId: idValue, trackId }, 15_000); return json.success ? ok(null) : fail(null, json.error); } catch (e) { return fail(null, e); }
+  },
+  async addToPlaylist(idValue: number, track: RawPlatformTrack): Promise<ServiceResult<{ added: boolean }>> {
+    if (APP_INTERNAL) return ok({ added: appLocalStore.addToPlaylist(idValue, track) });
+    try { const json = await post<{ success: boolean; added?: boolean; error?: string }>(API.user, { action: "add_to_playlist", playlistId: idValue, track }, 15_000); return json.success ? ok({ added: json.added !== false }) : fail({ added: false }, json.error); } catch (e) { return fail({ added: false }, e); }
   },
 
   /** 收藏的榜单歌单列表 */

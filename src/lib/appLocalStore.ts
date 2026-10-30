@@ -6,6 +6,7 @@ const keys = {
   queue: "music-holo-app-queue",
   playlists: "music-holo-app-playlists",
 };
+export interface LocalPlaylist { id: number; name: string; description: string | null; tracks: RawPlatformTrack[]; createdAt: number; }
 
 function read<T>(key: string, fallback: T): T {
   try { const value = JSON.parse(localStorage.getItem(key) || "null"); return value == null ? fallback : value as T; } catch { return fallback; }
@@ -28,4 +29,10 @@ export const appLocalStore = {
   clearHistory(): void { write(keys.history, []); },
   queue(): RawPlatformTrack[] { return read<RawPlatformTrack[]>(keys.queue, []); },
   setQueue(value: RawPlatformTrack[]): void { write(keys.queue, value); },
+  playlists(): LocalPlaylist[] { return read<LocalPlaylist[]>(keys.playlists, []); },
+  createPlaylist(name: string, description = "Music Holo 歌单"): LocalPlaylist { const list = this.playlists(); const item = { id: Date.now(), name, description, tracks: [], createdAt: Date.now() }; write(keys.playlists, [item, ...list]); return item; },
+  deletePlaylist(idValue: number): void { write(keys.playlists, this.playlists().filter((item) => item.id !== idValue)); },
+  addToPlaylist(idValue: number, track: RawPlatformTrack): boolean { const list = this.playlists(); const item = list.find((playlist) => playlist.id === idValue); if (!item) return false; if (item.tracks.some((entry) => id(entry) === id(track))) return false; item.tracks.push(track); write(keys.playlists, list); return true; },
+  playlist(idValue: number): LocalPlaylist | null { return this.playlists().find((item) => item.id === idValue) || null; },
+  removeFromPlaylist(idValue: number, trackId: string): void { const list = this.playlists(); const item = list.find((playlist) => playlist.id === idValue); if (!item) return; item.tracks = item.tracks.filter((track) => track.id !== trackId); write(keys.playlists, list); },
 };

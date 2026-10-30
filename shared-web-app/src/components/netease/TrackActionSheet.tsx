@@ -1,0 +1,251 @@
+"use client";
+
+import React, { useState } from "react";
+import {
+  Check,
+  ChevronRight,
+  Clock,
+  Heart,
+  Link2,
+  ListPlus,
+  MessageSquare,
+  Settings,
+  Signal,
+  X,
+} from "lucide-react";
+import type { MusicInfo } from "@/types/music";
+import { PLATFORM_MAP } from "@/lib/platforms";
+import { cx } from "@/components/ui";
+
+/**
+ * 歌曲操作面板（对标网易云「更多菜单」+ QQ 歌曲操作面板的结构）
+ * ------------------------------------------------------------------
+ * 结构参照两家实测抓取：
+ *   头部（歌名 + 歌手 · 专辑 + 平台徽标）
+ *   → 快捷图标行（网易云 4 图标范式：收藏 / 下载 / 分享 / 一起听；
+ *     这里替换为 MusicHolo 真实拥有的动作：收藏 / 加入队列 / 分享 / 定时）
+ *   → 列表行（歌手 / 专辑 / 评论 / 音质与音源 / 播放设置……只列真实能力）
+ */
+
+const SLEEP_PRESETS = [15, 30, 60, 90];
+
+interface TrackActionSheetProps {
+  track: MusicInfo;
+  isFav: boolean;
+  onToggleFav: () => void;
+  /** 加入播放队列（队尾追加）；不传则不显示该快捷图标（如歌词页当前曲目已在队列） */
+  onAddToQueue?: () => void;
+  /** 复制分享文案（曲目 + 平台，小程序/App 内分享） */
+  onCopyLink: () => void;
+  /** 打开音质与音源切换面板 */
+  onOpenQualitySource: () => void;
+  /** 打开设置中心 */
+  onOpenSettings?: () => void;
+  /** 查看评论（调用方打开评论区） */
+  onOpenComments?: () => void;
+  commentCount?: number | null;
+  onArtistClick?: (name: string) => void;
+  /** 定时关闭当前剩余分钟（0 = 关闭）；传入即渲染快捷档（对标 QQ 面板的定时快捷行） */
+  sleepMinutes?: number;
+  onSleepMinutes?: (n: number) => void;
+  onClose: () => void;
+}
+
+export default function TrackActionSheet(props: TrackActionSheetProps) {
+  const {
+    track,
+    isFav,
+    onToggleFav,
+    onAddToQueue,
+    onCopyLink,
+    onOpenQualitySource,
+    onOpenSettings,
+    onOpenComments,
+    commentCount,
+    onArtistClick,
+    sleepMinutes,
+    onSleepMinutes,
+    onClose,
+  } = props;
+
+  const [copied, setCopied] = useState(false);
+  const platform = PLATFORM_MAP[track.platform];
+
+  const copyLink = () => {
+    onCopyLink();
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+  };
+
+  const quickActions: Array<{
+    id: string;
+    label: string;
+    Icon: React.ElementType;
+    onClick: () => void;
+    active?: boolean;
+  }> = [
+    { id: "fav", label: isFav ? "已收藏" : "收藏", Icon: Heart, active: isFav, onClick: onToggleFav },
+    ...(onAddToQueue ? [{ id: "queue", label: "加入队列", Icon: ListPlus, onClick: onAddToQueue }] : []),
+    { id: "share", label: copied ? "已复制" : "分享", Icon: copied ? Check : Link2, onClick: copyLink },
+    { id: "quality", label: "音质音源", Icon: Signal, onClick: onOpenQualitySource },
+  ];
+
+  const rows: Array<{ id: string; icon: React.ElementType; label: string; value?: string; onClick?: () => void; hint?: string }> = [
+    {
+      id: "artist",
+      icon: ChevronRight,
+      label: "歌手",
+      value: track.artist,
+      onClick: onArtistClick ? () => onArtistClick(track.artist) : undefined,
+    },
+    { id: "album", icon: ChevronRight, label: "专辑", value: track.album || "未知专辑" },
+  ];
+  if (onOpenComments) {
+    rows.push({
+      id: "comments",
+      icon: MessageSquare,
+      label: "评论",
+      value:
+        commentCount === null || commentCount === undefined
+          ? "网易云社区"
+          : commentCount > 0
+            ? `${commentCount.toLocaleString()} 条`
+            : "暂无评论",
+      onClick: onOpenComments,
+      hint: commentCount && commentCount > 0 ? commentCount.toLocaleString() : undefined,
+    });
+  }
+  rows.push(
+    { id: "quality", icon: Signal, label: "音质与音源", hint: "跨平台换源", onClick: onOpenQualitySource },
+    { id: "settings", icon: Settings, label: "播放设置", hint: "歌词 / 音质 / 动效", onClick: onOpenSettings }
+  );
+
+  return (
+    <div className="animate-fade-in fixed inset-0 z-[76] flex items-end justify-center sm:items-center">
+      <button
+        type="button"
+        aria-label="关闭"
+        onClick={onClose}
+        className="absolute inset-0 cursor-default bg-black/45 backdrop-blur-[2px]"
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="歌曲操作"
+        className="relative flex max-h-[82vh] w-full max-w-[420px] flex-col overflow-hidden rounded-t-3xl bg-white shadow-[0_-8px_40px_rgba(20,24,48,0.22)] sm:rounded-3xl"
+      >
+        {/* 头部：曲目身份 */}
+        <header className="shrink-0 border-b border-[#f0f1f6] px-5 pb-3 pt-4">
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate text-[15px] font-bold text-[#2a2c3e]">{track.name}</h2>
+              <p className="truncate text-xs text-[#8b8fa3]">
+                {track.artist} · {track.album || "单曲"}
+              </p>
+            </div>
+            <span
+              className="mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold"
+              style={{
+                background: `${platform?.color ?? "#888"}14`,
+                color: platform?.color ?? "#666",
+              }}
+            >
+              {platform?.short ?? track.platform}
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="关闭面板"
+              className="-mr-1 mt-0.5 shrink-0 rounded-full p-1 text-[#a3a6b6] transition hover:bg-[#f2f3f7] hover:text-[#55586d]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </header>
+
+        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto pb-5">
+          {/* 快捷图标行（网易云 4 图标范式） */}
+          <div className="grid grid-cols-4 gap-1 border-b border-[#f0f1f6] px-4 py-3">
+            {quickActions.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                onClick={() => {
+                  a.onClick();
+                  // 动作类快捷项执行后自动收起面板（收藏除外：允许连点确认状态）
+                  if (a.id !== "fav" && a.id !== "share") onClose();
+                }}
+                className={cx(
+                  "flex flex-col items-center gap-1.5 rounded-xl py-2 transition",
+                  a.active ? "text-[#c20c0c]" : "text-[#55586d] hover:bg-[#f6f7fb] hover:text-[#c20c0c]"
+                )}
+              >
+                <a.Icon className={cx("h-5 w-5", a.active && a.id === "fav" && "fill-current")} />
+                <span className="text-[11px] font-semibold">{a.label}</span>
+              </button>
+            ))}
+          </div>
+
+          {/* 定时关闭快捷档（对标 QQ 面板把「定时关闭」放进快捷行的做法） */}
+          {typeof sleepMinutes === "number" && onSleepMinutes && (
+            <div className="flex items-center gap-2 border-b border-[#f0f1f6] px-5 py-2.5">
+              <Clock className="h-4 w-4 shrink-0 text-[#b8bbca]" />
+              <span className="shrink-0 text-[13px] font-semibold text-[#55586d]">定时关闭</span>
+              <div className="ml-auto flex items-center gap-1">
+                {SLEEP_PRESETS.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => onSleepMinutes(m)}
+                    className={cx(
+                      "rounded-full px-2 py-1 text-[10px] font-bold transition",
+                      sleepMinutes === m
+                        ? "bg-[#fdf0f0] text-[#c20c0c]"
+                        : "bg-[#f4f5f9] text-[#7b7f93] hover:bg-[#e8eaf3]"
+                    )}
+                    aria-pressed={sleepMinutes === m}
+                  >
+                    {m}分
+                  </button>
+                ))}
+                {sleepMinutes > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onSleepMinutes(0)}
+                    className="rounded-full bg-[#f4f5f9] px-2 py-1 text-[10px] font-bold text-[#7b7f93] transition hover:bg-[#e8eaf3]"
+                  >
+                    关闭
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* 列表行 */}
+          <div className="px-4 pt-1">
+            {rows.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                onClick={r.onClick}
+                disabled={!r.onClick}
+                className={cx(
+                  "flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left transition",
+                  r.onClick ? "hover:bg-[#f6f7fb]" : "cursor-default"
+                )}
+              >
+                <r.icon className="h-4 w-4 shrink-0 text-[#b8bbca]" />
+                <span className="w-14 shrink-0 text-[13px] font-semibold text-[#55586d]">{r.label}</span>
+                <span className="min-w-0 flex-1 truncate text-[13px] text-[#2a2c3e]">{r.value ?? ""}</span>
+                {r.hint && r.id !== "comments" && (
+                  <span className="shrink-0 text-[10px] text-[#a3a6b6]">{r.hint}</span>
+                )}
+                {r.onClick && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#c2c5d4]" />}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

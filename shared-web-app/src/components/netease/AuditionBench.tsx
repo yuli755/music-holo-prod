@@ -1,0 +1,430 @@
+"use client";
+
+import React, { useMemo, useRef, useState } from "react";
+import {
+  Search,
+  Play,
+  Pause,
+  Loader2,
+  Braces,
+  CheckCircle2,
+  AlertCircle,
+  X,
+  Radio,
+  ShieldCheck,
+  Zap,
+  Send,
+  Music2,
+} from "lucide-react";
+import type { CustomSourceScript, RawPlatformTrack } from "@/types/music";
+import { PLATFORMS, QUALITY_OPTIONS, toLxMusicInfo, toMusicInfo, type QualityKey } from "@/lib/platforms";
+import { safeJsonFetch } from "@/lib/apiClient";
+import Dropdown from "@/components/ui/Dropdown";
+import HoloImage from "./HoloImage";
+
+interface AuditionBenchProps {
+  isOpen: boolean;
+  onClose: () => void;
+  sources: CustomSourceScript[];
+  activeSource: CustomSourceScript | null;
+  /** 试听成功后送入全局统一播放器 */
+  onSendToPlayer: (track: RawPlatformTrack) => void;
+  defaultPlatform?: string;
+  defaultSourceId?: number | null;
+}
+
+export default function AuditionBench({
+  isOpen,
+  onClose,
+  sources,
+  activeSource,
+  onSendToPlayer,
+  defaultPlatform = "netease",
+  defaultSourceId = null,
+}: AuditionBenchProps) {
+  const [platform, setPlatform] = useState(defaultPlatform);
+  const [keyword, setKeyword] = useState("");
+  const [results, setResults] = useState<RawPlatformTrack[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [selected, setSelected] = useState<RawPlatformTrack | null>(null);
+
+  const [sourceId, setSourceId] = useState<number | null>(defaultSourceId ?? activeSource?.id ?? null);
+  const [quality, setQuality] = useState<QualityKey>("320k");
+  const [publicFallback, setPublicFallback] = useState(true);
+
+  const [resolving, setResolving] = useState(false);
+  const [outcome, setOutcome] = useState<any>(null);
+  const [benchError, setBenchError] = useState<string | null>(null);
+
+  const [playing, setPlaying] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  /*
+   * 「开合边沿重置默认值」用 React 官方的**渲染期状态调整**模式：
+   * 与上一帧比较 isOpen，变了就在渲染内同步 setState（React 会立即重跑本组件，
+   * 不产生级联渲染）。effect 版会在挂载/依赖变化时多触发且被 lint 判为级联源头。
+   */
+  const [prevOpen, setPrevOpen] = useState(isOpen);
+  if (prevOpen !== isOpen) {
+    setPrevOpen(isOpen);
+    if (isOpen) {
+      setPlatform(defaultPlatform);
+      setSourceId(defaultSourceId ?? activeSource?.id ?? null);
+    }
+  }
+
+  const musicInfo = useMemo(() => (selected ? toMusicInfo(selected) : null), [selected]);
+  const lxJson = useMemo(
+    () => (musicInfo ? toLxMusicInfo(musicInfo, ["128k", "320k", "flac", "hires"]) : null),
+    [musicInfo]
+  );
+
+  const runSearch = async () => {
+    const q = keyword.trim();
+    if (!q) return;
+    setSearching(true);
+    setSelected(null);
+    setOutcome(null);
+    setBenchError(null);
+    try {
+      const res = await fetch(
+        `/api/music/search?keyword=${encodeURIComponent(q)}&platform=${platform}&pageSize=15`
+      );
+      const json = await res.json();
+      setResults(json.success ? json.data ?? [] : []);
+      if (!json.success) setBenchError(json.error || "平台目录搜索失败");
+    } catch (e: any) {
+      setBenchError(e?.message || "搜索失败");
+      setResults([]);
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const stopAudio = () => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.src = "";
+    }
+    setPlaying(false);
+  };
+
+  const runResolve = async () => {
+    if (!musicInfo) {
+      setBenchError("请先从平台搜索结果中选择一首曲目");
+      return;
+    }
+    stopAudio();
+    setResolving(true);
+    setOutcome(null);
+    setBenchError(null);
+    try {
+      const json = await safeJsonFetch("/api/sources/resolve", {
+        musicInfo,
+        sourceId,
+        sourceMode: sourceId ? "single" : "auto",
+        quality,
+        publicFallback,
+      });
+      setOutcome(json);
+      if (json.success && json.data?.url) {
+        // 试听台内联播放：与主播放器一致，所有外链一律走同源代理
+        const playable = `/api/music/proxy?url=${encodeURIComponent(json.data.url)}`;
+        const a = audioRef.current ?? new Audio();
+        audioRef.current = a;
+        a.src = playable;
+        a.onplay = () => setPlaying(true);
+        a.onpause = () => setPlaying(false);
+        a.onerror = () => {
+          setPlaying(false);
+          setBenchError("试听台无法解码该直链（可能已过期或被 CDN 拒绝）");
+        };
+        a.play().catch(() => setPlaying(false));
+      } else {
+        setBenchError(json.error || "未获得可播放直链");
+      }
+    } catch (e: any) {
+      setBenchError(e?.message || "解析失败");
+    } finally {
+      setResolving(false);
+    }
+  };
+
+  const toggleBenchPlay = () => {
+    const a = audioRef.current;
+    if (!a || !a.src) return;
+    if (a.paused) a.play().catch(() => {});
+    else a.pause();
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+      <div className="animate-fade-in flex max-h-[92vh] w-full max-w-[980px] flex-col overflow-hidden rounded-2xl bg-[#f7f7f7] shadow-2xl">
+        {/* 头部 */}
+        <header className="flex shrink-0 items-center gap-3 bg-gradient-to-r from-[#c20c0c] to-[#a00a0a] px-5 py-3.5 text-white">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15">
+            <Radio className="h-4.5 w-4.5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-base font-bold">兼容测试 · 隔离试听台</h2>
+            <p className="text-[11px] text-white/75">
+              平台适配器实时选歌 → 自动填充真实原生 ID → 指定音源解析 → 内联试听验证
+            </p>
+          </div>
+          <button onClick={onClose} className="rounded-full p-2 hover:bg-white/15" title="关闭">
+            <X className="h-5 w-5" />
+          </button>
+        </header>
+
+        <div className="no-scrollbar grid flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          {/* 左：平台搜索与选歌 */}
+          <div className="space-y-3">
+            <div className="rounded-xl border border-[#e5e5e5] bg-white p-3">
+              <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[#555]">
+                <Music2 className="h-3.5 w-3.5 text-[#c20c0c]" />
+                ① 选择平台目录（宿主适配器，与音源脚本解耦）
+              </div>
+              <div className="mb-2 flex flex-wrap gap-1">
+                {PLATFORMS.map((p) => (
+                  <button
+                    key={p.id}
+                    onClick={() => setPlatform(p.id)}
+                    className={`rounded-md px-2 py-1 text-[11px] transition ${
+                      platform === p.id
+                        ? "text-white"
+                        : "bg-[#f3f3f3] text-[#777] hover:bg-[#eaeaea]"
+                    }`}
+                    style={platform === p.id ? { background: p.color } : undefined}
+                  >
+                    {p.short}
+                  </button>
+                ))}
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void runSearch();
+                }}
+                className="flex gap-2"
+              >
+                <div className="relative flex-1">
+                  <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#bbb]" />
+                  <input
+                    value={keyword}
+                    onChange={(e) => setKeyword(e.target.value)}
+                    placeholder="歌名 / 歌手，例如：甲乙丙丁"
+                    className="h-9 w-full rounded-lg border border-[#ddd] pl-8 pr-2 text-xs outline-none focus:border-[#c20c0c]"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={searching}
+                  className="rounded-lg bg-[#c20c0c] px-3 text-xs font-semibold text-white hover:bg-[#d51717] disabled:opacity-50"
+                >
+                  {searching ? "检索中" : "搜索"}
+                </button>
+              </form>
+            </div>
+
+            <div className="max-h-[300px] overflow-y-auto rounded-xl border border-[#e5e5e5] bg-white no-scrollbar">
+              {results.length === 0 ? (
+                <p className="p-6 text-center text-xs text-[#999]">
+                  {searching ? "正在请求平台公开接口…" : "搜索后点击任意曲目，自动填入真实平台原生 ID"}
+                </p>
+              ) : (
+                <ul>
+                  {results.map((t, i) => {
+                    const active = selected?.id === t.id && selected?.platformId === t.platformId;
+                    return (
+                      <li
+                        key={`${t.platformId}-${t.id}-${i}`}
+                        onClick={() => {
+                          setSelected(t);
+                          setOutcome(null);
+                          setBenchError(null);
+                        }}
+                        className={`flex cursor-pointer items-center gap-2.5 border-b border-[#f2f2f2] px-3 py-2 text-xs transition ${
+                          active ? "bg-[#fff3f3]" : "hover:bg-[#fafafa]"
+                        }`}
+                      >
+                        <HoloImage
+                          src={t.picUrl || t.album?.picUrl}
+                          alt={t.name}
+                          wrapperClassName="relative h-9 w-9 shrink-0 overflow-hidden rounded"
+                          sizes="36px"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className={`truncate ${active ? "font-semibold text-[#c20c0c]" : "text-[#333]"}`}>
+                            {t.name}
+                          </p>
+                          <p className="truncate text-[10px] text-[#999]">
+                            {t.artists.map((a) => a.name).join(" / ")} · ID {t.id}
+                          </p>
+                        </div>
+                        {active && <CheckCircle2 className="h-4 w-4 shrink-0 text-[#c20c0c]" />}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </div>
+
+          {/* 右：解析配置 + musicInfo + 试听 */}
+          <div className="space-y-3">
+            <div className="rounded-xl border border-[#e5e5e5] bg-white p-3">
+              <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[#555]">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#c20c0c]" />
+                ② 授权音源与音质（默认自动信任，无需逐次确认）
+              </div>
+              <div className="space-y-2">
+                <Dropdown
+                  dropUp={false}
+                  className="w-full"
+                  value={sourceId === null ? "auto" : String(sourceId)}
+                  onChange={(v: string) => setSourceId(v === "auto" ? null : Number(v))}
+                  title="选择解析音源"
+                  ariaLabel="选择解析音源"
+                  options={[
+                    { value: "auto", label: "智能路由", hint: "自动兜底" },
+                    ...sources.map((s) => ({
+                      value: String(s.id),
+                      label: s.name,
+                      hint:
+                        selected && !s.supportedPlatforms?.includes(selected.platformId)
+                          ? "不支持"
+                          : undefined,
+                    })),
+                  ]}
+                />
+
+                <div className="flex flex-wrap gap-1">
+                  {QUALITY_OPTIONS.slice(0, 6).map((q) => (
+                    <button
+                      key={q.value}
+                      onClick={() => setQuality(q.value)}
+                      className={`rounded-md px-2 py-1 text-[11px] transition ${
+                        quality === q.value
+                          ? "bg-[#c20c0c] text-white"
+                          : "bg-[#f3f3f3] text-[#777] hover:bg-[#eaeaea]"
+                      }`}
+                    >
+                      {q.label}
+                    </button>
+                  ))}
+                </div>
+
+                <label className="flex cursor-pointer items-center gap-2 text-[11px] text-[#666]">
+                  <input
+                    type="checkbox"
+                    checked={publicFallback}
+                    onChange={(e) => setPublicFallback(e.target.checked)}
+                    className="accent-[#c20c0c]"
+                  />
+                  音源失败时自动启用平台公开直链兜底（含探针校验）
+                </label>
+              </div>
+            </div>
+
+            {/* musicInfo JSON 可视化 */}
+            <div className="overflow-hidden rounded-xl border border-[#292929] bg-[#171717] text-white">
+              <div className="flex items-center gap-1.5 border-b border-white/10 px-3 py-2 text-[11px] text-white/70">
+                <Braces className="h-3 w-3 text-[#ff6b6b]" />
+                ③ 实际传给音源脚本的 musicInfo（自动生成，可核对）
+              </div>
+              <pre className="no-scrollbar max-h-[150px] overflow-auto p-3 text-[10px] leading-relaxed text-[#d7e6f5]">
+                {lxJson ? JSON.stringify(lxJson, null, 2) : "// 请先在左侧选择一首曲目"}
+              </pre>
+            </div>
+
+            {/* 解析与试听 */}
+            <div className="rounded-xl border border-[#e5e5e5] bg-white p-3">
+              <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[#555]">
+                <Zap className="h-3.5 w-3.5 text-[#c20c0c]" />
+                ④ 解析并试听
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => void runResolve()}
+                  disabled={!musicInfo || resolving}
+                  className="flex items-center gap-1.5 rounded-lg bg-[#c20c0c] px-4 py-2 text-xs font-semibold text-white hover:bg-[#d51717] disabled:opacity-40"
+                >
+                  {resolving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
+                  {resolving ? "解析中…" : "解析并试听"}
+                </button>
+                {outcome?.success && (
+                  <>
+                    <button
+                      onClick={toggleBenchPlay}
+                      className="flex items-center gap-1.5 rounded-lg border border-[#ddd] px-3 py-2 text-xs text-[#555] hover:border-[#c20c0c] hover:text-[#c20c0c]"
+                    >
+                      {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                      {playing ? "暂停" : "播放"}
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (selected) onSendToPlayer(selected);
+                        onClose();
+                      }}
+                      className="flex items-center gap-1.5 rounded-lg border border-emerald-300 px-3 py-2 text-xs text-emerald-700 hover:bg-emerald-50"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      送入主播放器
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {benchError && (
+                <div className="mt-2 flex items-start gap-1.5 rounded-lg bg-rose-50 p-2.5 text-[11px] leading-relaxed text-rose-700">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>{benchError}</span>
+                </div>
+              )}
+
+              {outcome?.success && (
+                <div className="mt-2 space-y-1.5 rounded-lg bg-emerald-50 p-2.5 text-[11px] text-emerald-800">
+                  <p className="flex items-center gap-1.5 font-semibold">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    解析成功 · {outcome.data.quality} · 探针{outcome.data.probed ? "已通过" : "未启用"}
+                  </p>
+                  <p className="break-all text-emerald-700">通道：{outcome.data.sourceName}</p>
+                  <p className="break-all text-[10px] text-emerald-600">{outcome.data.url}</p>
+                  {outcome.data.contentLength > 0 && (
+                    <p className="text-[10px] text-emerald-600">
+                      音频体积：{(outcome.data.contentLength / 1048576).toFixed(2)} MB ·{" "}
+                      {outcome.data.contentType}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {!!outcome?.attempts?.length && (
+                <details className="mt-2 rounded-lg border border-[#eee] bg-[#fafafa] p-2 text-[11px]">
+                  <summary className="cursor-pointer font-semibold text-[#555]">
+                    解析尝试轨迹（{outcome.attempts.length}）
+                  </summary>
+                  <ul className="mt-1.5 space-y-1">
+                    {outcome.attempts.map((a: any, i: number) => (
+                      <li key={i} className="flex items-start gap-1.5 text-[#777]">
+                        <span className={a.success ? "text-emerald-600" : "text-[#c20c0c]"}>
+                          {a.success ? "✓" : "✗"}
+                        </span>
+                        <span className="min-w-0 break-words">
+                          {a.sourceName} · {a.quality || "-"}
+                          {a.error ? ` — ${a.error}` : ""}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

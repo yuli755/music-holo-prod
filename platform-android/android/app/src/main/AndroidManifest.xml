@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        Permissions —— 必须放在 <application> **之前**。
+
+        Lint 的 ManifestOrder 会抓这个顺序：历史上 <application> 出现在
+        权限/特性声明之前时出过"主题不生效"这类难查的怪 bug。
+        功能上 Android 一直容忍乱序，但既然声明了兼容各种机型/版本，
+        就没必要留这种没有收益的顺序风险。
+    -->
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 前台服务：保持后台音频不被系统中断（Android 9+ 必需） -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Android 14+ 要求按类型声明，媒体播放用 mediaPlayback -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Android 13+ 展示常驻播放通知需要通知权限 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 息屏后保持 CPU 运行，避免长时间锁屏时播放被挂起 -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- 网络状态变化时重连（移动网络切 WiFi 等场景） -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- 跨应用悬浮歌词：声明后用户才能在该 App 的设置里看到「显示在其他应用上层」开关 -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="true"
+        android:hardwareAccelerated="true"
+        android:theme="@style/AppTheme">
+
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:name=".MainActivity"
+            android:label="@string/title_activity_main"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:launchMode="singleTask"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+        </activity>
+
+        <!--
+            后台播放前台服务：本次打包的核心。
+            切到微信 / 返回桌面 / 锁屏后，系统不会冻结本 App，音乐与队列得以持续。
+        -->
+        <service
+            android:name=".BackgroundAudioService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <!--
+            跨应用悬浮歌词：显示在其它应用之上的系统级窗口。
+            权限由用户在「显示在其他应用上层」设置页手动授予。
+        -->
+        <service
+            android:name=".OverlayLyricService"
+            android:enabled="true"
+            android:exported="false" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths"></meta-data>
+        </provider>
+    </application>
+
+</manifest>

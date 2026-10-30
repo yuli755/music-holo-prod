@@ -1,0 +1,1 @@
+# project-config`n`n根目录保留 Next.js、Capacitor、Docker、Drizzle 和包管理入口配置，避免工具链失效。`n

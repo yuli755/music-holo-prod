@@ -1,0 +1,96 @@
+"use client";
+
+import React from "react";
+import { AlertTriangle, Disc3, FolderPlus, Heart, ListPlus, Loader2, MoreHorizontal, Play, Radio, Repeat } from "lucide-react";
+import type { RawPlatformTrack } from "@/types/music";
+import { formatTime } from "@/lib/lrcParser";
+import { getPlatform, trackKey } from "@/lib/platforms";
+import { HISTORY_TEXT } from "@/lib/constants";
+import TrackCover from "./TrackCover";
+
+interface TrackListProps {
+  tracks: RawPlatformTrack[];
+  currentKey?: string;
+  isPlaying: boolean;
+  favKeys: Set<string>;
+  failedKeys?: Set<string>;
+  isLoading?: boolean;
+  emptyText?: string;
+  showRank?: boolean;
+  /** 展示每条曲目的合并播放次数（播放历史视图使用） */
+  showPlayCount?: boolean;
+  onPlay: (track: RawPlatformTrack, index: number) => void;
+  onToggleFav: (track: RawPlatformTrack) => void;
+  onAddQueue: (track: RawPlatformTrack) => void;
+  onAddPlaylist?: (track: RawPlatformTrack) => void;
+  onArtistClick?: (name: string) => void;
+  /** 每行「更多」：打开统一歌曲操作面板（收藏/分享/音质音源），对标网易云与 QQ 列表行的 ⋮ 入口 */
+  onMore?: (track: RawPlatformTrack) => void;
+}
+
+function EqBars() {
+  return (
+    <span className="inline-flex h-4 items-end gap-[2px]" aria-label="正在播放">
+      {[0, 1, 2].map((i) => (
+        <span key={i} className="eq-bar h-full w-[3px] rounded-sm bg-[var(--holo-red)]" style={{ animationDelay: `${i * .13}s` }} />
+      ))}
+    </span>
+  );
+}
+
+function LoadingSkeleton() {
+  return (
+    <div className="holo-card rounded-2xl p-4">
+      <div className="mb-3 flex items-center gap-2 text-xs text-[#8d91a2]"><Loader2 className="h-4 w-4 animate-spin text-[var(--holo-red)]" />正在连接平台目录…</div>
+      {Array.from({ length: 6 }).map((_, i) => <div key={i} className="mb-2 flex gap-3"><span className="h-11 w-11 rounded-xl holo-skeleton" /><span className="flex-1 space-y-2 py-1"><span className="block h-3 w-2/5 holo-skeleton"/><span className="block h-2.5 w-1/3 holo-skeleton"/></span></div>)}
+    </div>
+  );
+}
+
+export default function TrackList({ tracks, currentKey, isPlaying, favKeys, failedKeys, isLoading, emptyText="暂无曲目", showRank=false, showPlayCount=false, onPlay, onToggleFav, onAddQueue, onAddPlaylist, onArtistClick, onMore }: TrackListProps) {
+  if (isLoading) return <LoadingSkeleton />;
+  if (!tracks.length) return <div className="holo-card flex min-h-[210px] flex-col items-center justify-center rounded-2xl px-6 text-center"><Disc3 className="mb-3 h-7 w-7 text-[#a5a8b8]"/><p className="text-sm font-semibold text-[#565a6d]">{emptyText}</p><p className="mt-1 text-xs text-[#a0a3b2]">目录与解析相互独立；系统只播放已校验的平台原生 ID。</p></div>;
+
+  /** 合并播放次数徽标（同一首歌连播 N 次时展示，单次播放不显示以保持列表清爽） */
+  const countBadge = (t: RawPlatformTrack) => {
+    const n = showPlayCount ? Number(t.playCount) || 0 : 0;
+    if (n < 2) return null;
+    return (
+      <em className="flex shrink-0 items-center gap-0.5 rounded-full bg-[color-mix(in_srgb,var(--holo-red)_10%,white)] px-1.5 py-0.5 font-mono text-[9px] not-italic font-bold text-[var(--holo-red)]" title={HISTORY_TEXT.playTimes(n)}>
+        <Repeat className="h-2.5 w-2.5" />
+        {n}
+      </em>
+    );
+  };
+
+  const row = (t: RawPlatformTrack, i: number, mobile: boolean) => {
+    const key=trackKey(t.platformId,t.id), active=key===currentKey, fav=favKeys.has(key), failed=!!failedKeys?.has(key), p=getPlatform(t.platformId);
+    const artists=t.artists.map(a=>a.name).join(" / ")||"未知歌手";
+    if (mobile) return (
+      /* 手机端行样式对标网易云「歌曲列表」实测结构：
+       * #(序号/播放动效) | 44px 圆角封面 | 歌名(常规字重) + 「歌手 · 专辑」一行灰字 | 时长 | ♥ ⋮
+       * 之前是 封面 | 三行文案（含平台徽标行 + 时长行）| 右侧 2~4 个竖排按钮，
+       * 一行里塞了两层信息密度，视觉上像三行表——正是用户反馈的"高度压缩、不美观"根源。
+       * 加入队列/加入歌单收进 ⋮ 面板（TrackActionSheet 已有对应动作），行内只留收藏。 */
+      <li key={`m-${key}-${i}`} onClick={()=>onPlay(t,i)} className={`group flex min-h-[58px] cursor-pointer items-center gap-3 border-b border-[#f0f1f5] px-3 py-2.5 last:border-0 ${active?"bg-[#fff5f6]":"bg-white"}`}>
+        <span className="w-6 shrink-0 text-center font-mono text-[11px] text-[#b0b3c2]">{active&&isPlaying?<EqBars/>:<b className={showRank&&i<3?"text-[var(--holo-red)]":"font-normal"}>{String(i+1).padStart(2,"0")}</b>}</span>
+        <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-md"><TrackCover src={t.picUrl||t.album?.picUrl} alt={t.name} className="h-full w-full"/><span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100"><Play className="h-4 w-4 fill-white text-white"/></span></span>
+        <span className="min-w-0 flex-1"><span className={`flex items-center gap-1 truncate text-[14px] leading-tight ${active?"font-semibold text-[var(--holo-red)]":"font-normal text-[#333546]"}`}><b className="shrink-0 rounded-[3px] px-1 py-px font-mono text-[8px] not-italic leading-none text-white" style={{background:p?.color}}>{p?.short}</b><span className="truncate">{t.name}</span>{countBadge(t)}{failed&&<AlertTriangle className="h-3 w-3 shrink-0 text-rose-500"/>}</span><span className="mt-1 block truncate text-[11px] leading-tight text-[#9a9dab]">{artists} · {t.album?.name||"未知专辑"}</span></span>
+        <em className="shrink-0 self-end pb-0.5 font-mono text-[10px] not-italic text-[#c3c6d4]">{formatTime(t.duration||0)}</em>
+        <span className="flex shrink-0 items-center gap-0.5"><button onClick={e=>{e.stopPropagation();onToggleFav(t)}} aria-label={fav?"取消收藏":"收藏"} className={`rounded-full p-1.5 ${fav?"text-[var(--holo-red)]":"text-[#b6b9c6]"}`}><Heart className={`h-[18px] w-[18px] ${fav?"fill-current":""}`}/></button>{onMore&&<button onClick={e=>{e.stopPropagation();onMore(t)}} aria-label={`更多操作：${t.name}`} className="rounded-full p-1.5 text-[#b6b9c6]"><MoreHorizontal className="h-[18px] w-[18px]"/></button>}</span>
+      </li>
+    );
+    return (
+      <li key={`${key}-${i}`} onClick={()=>onPlay(t,i)} tabIndex={0} className={`group grid min-h-[62px] cursor-pointer grid-cols-[34px_minmax(210px,2.4fr)_minmax(100px,1fr)_52px_82px] items-center gap-3 border-b border-[#f0f1f5] px-3 last:border-0 xl:grid-cols-[34px_minmax(220px,2.3fr)_minmax(110px,.9fr)_minmax(110px,1fr)_52px_82px] ${active?"bg-[#fff5f6]":"bg-white hover:bg-[#f8f9fc]"}`}>
+        <span className="text-center font-mono text-[11px] text-[#a5a8b5]">{active&&isPlaying?<EqBars/>:<b className={showRank&&i<3?"text-[var(--holo-red)]":"font-normal"}>{String(i+1).padStart(2,"0")}</b>}</span>
+        <span className="flex min-w-0 items-center gap-3"><span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg"><TrackCover src={t.picUrl||t.album?.picUrl} alt={t.name} className="h-full w-full"/></span><span className="min-w-0"><span className={`flex items-center gap-1 truncate text-[13px] font-semibold ${active?"text-[var(--holo-red)]":"text-[#34364a]"}`}><span className="truncate">{t.name}</span>{countBadge(t)}{failed&&<AlertTriangle className="h-3 w-3 shrink-0 text-rose-500"/>}</span><span className="mt-1 flex gap-1.5"><b className="rounded px-1 py-0.5 text-[9px] text-white" style={{background:p?.color}}>{p?.short}</b><em className="truncate font-mono text-[9px] not-italic text-[#b0b3c0]">ID {t.id}</em></span></span></span>
+        <span className="truncate text-[12px] text-[#707487]">{onArtistClick?<button onClick={e=>{e.stopPropagation();onArtistClick(t.artists[0]?.name||"")}} className="truncate hover:text-[var(--holo-red)] hover:underline">{artists}</button>:artists}</span>
+        <span className="hidden truncate text-[11px] text-[#9699a8] xl:block">{t.album?.name||"—"}</span>
+        <span className="text-right font-mono text-[11px] text-[#898d9e]">{formatTime(t.duration||0)}</span>
+        <span className={`flex justify-center gap-0.5 ${fav?"opacity-100":"opacity-0 group-hover:opacity-100"}`}><button onClick={e=>{e.stopPropagation();onToggleFav(t)}} className={`rounded-full p-1 ${fav?"text-[var(--holo-red)]":"text-[#aaa]"}`}><Heart className={`h-3.5 w-3.5 ${fav?"fill-current":""}`}/></button><button onClick={e=>{e.stopPropagation();onAddQueue(t)}} className="rounded-full p-1 text-[#aaa]" title="加入队列"><ListPlus className="h-3.5 w-3.5"/></button>{onMore&&<button onClick={e=>{e.stopPropagation();onMore(t)}} className="rounded-full p-1 text-[#aaa]" title="更多操作" aria-label={`更多操作：${t.name}`}><MoreHorizontal className="h-3.5 w-3.5"/></button>}{onAddPlaylist&&<button onClick={e=>{e.stopPropagation();onAddPlaylist(t)}} className="rounded-full p-1 text-[#aaa]" title="加入歌单"><FolderPlus className="h-3.5 w-3.5"/></button>}</span>
+      </li>
+    );
+  };
+
+  return <div className="holo-card overflow-hidden rounded-2xl"><div className="hidden md:block"><div className="grid h-10 grid-cols-[34px_minmax(210px,2.4fr)_minmax(100px,1fr)_52px_82px] items-center gap-3 border-b border-[#edf0f5] bg-[#fafbff] px-3 text-[10px] font-semibold text-[#999daf] xl:grid-cols-[34px_minmax(220px,2.3fr)_minmax(110px,.9fr)_minmax(110px,1fr)_52px_82px]"><span>#</span><span>歌曲 / 原生 ID</span><span>歌手</span><span className="hidden xl:block">专辑</span><span className="text-right">时长</span><span className="text-center">操作</span></div><ul>{tracks.map((t,i)=>row(t,i,false))}</ul></div><ul className="md:hidden">{tracks.map((t,i)=>row(t,i,true))}</ul><div className="flex justify-between bg-[#fafbff] px-4 py-2 text-[10px] text-[#a0a3b1]"><span className="flex items-center gap-1"><Radio className="h-3 w-3"/>平台目录直出 · ID 已保留</span><span>{tracks.length} 首</span></div></div>;
+}

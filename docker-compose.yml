@@ -1,0 +1,83 @@
+services:
+  # 1. 核心业务与全息音乐聚合前端/Node服务
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: music-aggregator-app
+    restart: always
+    ports:
+      - "${PORT:-3001}:3000"
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD:-postgres123}@postgres:5432/${POSTGRES_DB:-music_holo}
+      - ADMIN_TOKEN=${ADMIN_TOKEN:-change_this_to_a_secure_token}
+      - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-Admin_Holo_Music_2025!}
+      - ADMIN_DISPLAY_NAME=${ADMIN_DISPLAY_NAME:-超级管理员}
+      # 出网走「宿主机中继」（deploy/net-relay.cjs）。
+      # 原因：容器的桥接出口流量会被 Windows 上的代理客户端（TUN 模式）按
+      # 真实 IP 匹配并送到境外节点，网易云音乐随即重置/502，表现为榜单 502、
+      # 歌词 500、封面 504、音频直链 502（歌能搜到却播不了），且坏窗口可达
+      # 数分钟。宿主机的网络栈不存在这个问题（API 233ms / 音频 124ms 全绿），
+      # 于是把所有上游请求都经中继借道宿主机的网络栈出去。
+      # --use-env-proxy 让 Node 内置 fetch 自动读取下面的代理变量。
+      - NODE_OPTIONS=--use-env-proxy
+      - HTTP_PROXY=http://host.docker.internal:8890
+      - HTTPS_PROXY=http://host.docker.internal:8890
+      # 内网服务（数据库）与本地回环不走代理
+      - NO_PROXY=localhost,127.0.0.1,postgres
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      # 持久化 Next 缓存（图片优化结果 + fetch 缓存）：
+      # 不挂载时，每次 docker compose up --build 都会丢缓存，封面与页面二次加载明显变慢
+      - nextcache:/app/.next/cache
+    # 应用级健康检查：/api/health 内含 `select 1` DB 探活，
+    # 因此 healthy 同时代表「Web 起来 + DB 连通」。容器带 restart:always，
+    # healthcheck 让 docker compose ps / 外部编排能看到「进程活着但已不健康」，
+    # 而不再只能靠 HTTP 端口是否监听来判断。start_period 给冷启动（建表/种子）留时间。
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    networks:
+      - music-net
+
+  # 2. 生产级 PostgreSQL 数据库
+  postgres:
+    image: postgres:16-alpine
+    container_name: music-aggregator-db
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres123}
+      POSTGRES_DB: ${POSTGRES_DB:-music_holo}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # 卷首次初始化直接挂「幂等基线迁移」本体（schema 唯一事实源的派生物）。
+      # 2026-10-23：原 docker/init.sql 与基线是同一份 DDL 的两份手抄，已删除收敛为此一处。
+      # 之后 migrate / initdb 两条路径跑的是同一个文件，永不可能漂移。
+      - ./database-migrations/drizzle/0000_baseline.sql:/docker-entrypoint-initdb.d/00_baseline.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d music_holo"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - music-net
+
+volumes:
+  pgdata:
+    driver: local
+  nextcache:
+    driver: local
+
+networks:
+  music-net:
+    driver: bridge

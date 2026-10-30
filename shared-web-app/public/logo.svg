@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 220" width="100%" height="100%">
+  <defs>
+    <linearGradient id="brandHoloBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff1e42" />
+      <stop offset="42%" stop-color="#e6005c" />
+      <stop offset="78%" stop-color="#9d11cc" />
+      <stop offset="100%" stop-color="#6710db" />
+    </linearGradient>
+
+    <linearGradient id="brandOrbit" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="35%" stop-color="#00f5d4" />
+      <stop offset="70%" stop-color="#ffd166" />
+      <stop offset="100%" stop-color="#ffffff" />
+    </linearGradient>
+
+    <linearGradient id="titleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1e202e" />
+      <stop offset="60%" stop-color="#2a163a" />
+      <stop offset="100%" stop-color="#d90429" />
+    </linearGradient>
+
+    <linearGradient id="subGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ff1e42" />
+      <stop offset="50%" stop-color="#9d11cc" />
+      <stop offset="100%" stop-color="#00b4d8" />
+    </linearGradient>
+
+    <filter id="logoShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#c20c0c" flood-opacity="0.32" />
+    </filter>
+  </defs>
+
+  <!-- 左侧标志主体 (170x170, 居中放置在 x=24, y=25) -->
+  <g transform="translate(24, 25)" filter="url(#logoShadow)">
+    <rect width="170" height="170" rx="42" fill="url(#brandHoloBg)" />
+    <rect width="166" height="166" x="2" y="2" rx="40" fill="none" stroke="#ffffff" stroke-width="2" stroke-opacity="0.4" />
+
+    <!-- 顶部漫射 -->
+    <path d="M 2 46 C 2 20 20 2 46 2 L 124 2 C 150 2 168 20 168 46 C 120 60 48 64 2 46 Z" fill="#ffffff" fill-opacity="0.22" />
+
+    <!-- 音轨 -->
+    <circle cx="85" cy="85" r="58" fill="none" stroke="#ffffff" stroke-opacity="0.15" stroke-width="1.5" />
+    <circle cx="85" cy="85" r="44" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1.2" />
+
+    <!-- 轨道环 -->
+    <g transform="rotate(-28 85 85)">
+      <ellipse cx="85" cy="85" rx="68" ry="21" fill="none" stroke="url(#brandOrbit)" stroke-width="3" stroke-dasharray="48 10 28 8 90 8" opacity="0.95" />
+      <circle cx="21" cy="85" r="3" fill="#ffffff" />
+      <circle cx="149" cy="85" r="2.8" fill="#00f5d4" />
+      <circle cx="114" cy="66" r="2" fill="#ffd166" />
+    </g>
+
+    <!-- 核心 H 与播放三角 -->
+    <g fill="#ffffff">
+      <rect x="48" y="49" width="15" height="72" rx="7.5" />
+      <rect x="107" y="49" width="15" height="72" rx="7.5" />
+      <path d="M 63 78 L 91 65 L 91 105 L 63 92 Z" />
+      <path d="M 90 65 L 110 85 L 90 105 Z" />
+    </g>
+    <circle cx="85" cy="85" r="7" fill="#ff1e56" />
+    <circle cx="85" cy="85" r="4" fill="#ffffff" />
+    <circle cx="85" cy="85" r="1.8" fill="#00f5d4" />
+  </g>
+
+  <!-- 右侧品牌名称排版 -->
+  <g transform="translate(230, 60)">
+    <!-- 主标题 Music Holo -->
+    <text x="0" y="55" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', sans-serif" font-size="56" font-weight="900" fill="url(#titleGrad)" letter-spacing="1">Music Holo</text>
+    
+    <!-- 标语 / 副标题 -->
+    <text x="4" y="90" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="14" font-weight="800" fill="url(#subGrad)" letter-spacing="3.2">HOLOGRAPHIC MUSIC AGGREGATOR</text>
+    <text x="4" y="116" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="13" font-weight="500" fill="#7d8194" letter-spacing="0.8">多平台高音质聚合 · LX 自定义音源 · 3D 全息舞台</text>
+  </g>
+</svg>

@@ -1,0 +1,48 @@
+<!--
+  通知栏左侧的状态栏小图标（setSmallIcon）。
+
+  形状来源：Lucide `music`（ISC 许可）—— 双音符，一条连 곡 线串起两个符头。
+
+  状态栏小图标和其它七个图标同样取自 Lucide，所以也共享 24x24 网格与
+  2 单位线宽。这一点对小图标尤其要紧：系统会把它缩到很小再 tint，
+  线宽不合套的话，单独看还行、和通知栏按钮放一起就看得出尺寸跳跃。
+
+  上一版用的是 Material 的 music_note（也是实心音符），换成 Lucide
+  的双音符是为了和这套描边体系的其它图标保持同一种视觉语言。
+
+  Lucide Design Icons v1.56.0  -  ISC License
+  https://lucide.dev/license
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 符干与连接线 -->
+    <path
+        android:fillColor="#00000000"
+        android:fillType="nonZero"
+        android:pathData="M9,18V5l12,-2v13"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- 左符头：circle cx=6 cy=18 r=3 -->
+    <path
+        android:fillColor="#00000000"
+        android:fillType="nonZero"
+        android:pathData="M3,18a3,3 0 1 0 6,0a3,3 0 1 0 -6,0Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- 右符头：circle cx=18 cy=16 r=3 -->
+    <path
+        android:fillColor="#00000000"
+        android:fillType="nonZero"
+        android:pathData="M15,16a3,3 0 1 0 6,0a3,3 0 1 0 -6,0Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

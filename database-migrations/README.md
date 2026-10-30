@@ -1,0 +1,1 @@
+# database-migrations`n`n数据库迁移实际位于 `database-migrations/drizzle/`。`n

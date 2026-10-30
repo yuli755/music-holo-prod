@@ -1,0 +1,1 @@
+# platform-ios`n`niOS 原生工程目录。当前尚未创建 `ios/`，需要 Mac + Xcode 后执行 `npx cap add ios`。`n

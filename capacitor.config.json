@@ -1,0 +1,23 @@
+{
+  "appId": "com.musicholo.app",
+  "appName": "Music Holo",
+  "webDir": "shared-web-app/public",
+  "server": {
+    "url": "https://92f0a37.r2.cpolar.top",
+    "cleartext": true,
+    "androidScheme": "https",
+    "allowNavigation": ["*"]
+  },
+  "android": {
+    "allowMixedContent": true,
+    "webContentsDebuggingEnabled": true,
+    "backgroundColor": "#0b0d1a"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "backgroundColor": "#0b0d1a",
+      "showSpinner": false
+    }
+  }
+}

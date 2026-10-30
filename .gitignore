@@ -1,0 +1,54 @@
+# 依赖
+node_modules/
+.pnpm-store/
+
+# Next.js 构建产物
+.next/
+out/
+next-env.d.ts
+tsconfig.tsbuildinfo
+
+# 环境变量（含数据库凭据，严禁入库）
+.env
+.env.local
+.env*.local
+
+# 日志与系统文件
+*.log
+.DS_Store
+Thumbs.db
+
+# 探针可再生输出（探针脚本本体 quality-verification/verify/*.mjs 是要入库的资产）
+verify/shots/
+verify/node_modules/
+verify/*.png
+verify/*.xml
+verify/*.out.txt
+quality-verification/verify/node_modules/
+quality-verification/verify/shots/
+quality-verification/verify/*.png
+quality-verification/verify/*.xml
+quality-verification/verify/*.out.txt
+.tmp-mobile-shots/
+.tmp-shot/
+
+# 安卓构建产物
+android/app/build/
+android/build/
+android/.gradle/
+platform-android/android/app/build/
+platform-android/android/build/
+platform-android/android/.gradle/
+
+# 迁移后根目录兼容 Junction：真实源码以职责目录为准
+/src/
+/public/
+/android/
+/deploy/
+/verify/
+/docs/
+/design/
+/ref-design-source/
+/drizzle/
+/scripts/
+

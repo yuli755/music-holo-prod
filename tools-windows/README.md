@@ -1,0 +1,1 @@
+# tools-windows`n`nWindows 开发脚本实际位于 `tools-windows/scripts/`，分为 `android/`、`windows/`，以及根部的 `build-web.bat`。`n

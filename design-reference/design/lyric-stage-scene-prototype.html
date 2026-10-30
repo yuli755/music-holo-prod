@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>原型 · 歌词舞台「场景=总纲」</title>
+<!--
+  ┌────────────────────────────────────────────────────────────────────┐
+  │ 独立验收原型：双击打开即可，不依赖项目、不访问网络、不改任何源码      │
+  │ 验证目标：一个场景 = 整面舞台（背景层 + 左视觉 + 歌词性格 + 配色）    │
+  │ 性能契约：播放时装饰动效源 ≤ 1；暂停/静档 = 零循环动画               │
+  │ 操作：空格 播放/暂停 · 数字键 1-8 切场景 · Q/W/E 切动效档            │
+  └────────────────────────────────────────────────────────────────────┘
+-->
+<style>
+/* ============ 基础 ============ */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  background: #07080d; color: #e8eaf2; overflow: hidden;
+}
+
+/* ============ 原型控制条（不属于舞台） ============ */
+.proto-bar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 8px 14px; background: rgba(10, 12, 20, 0.92);
+  border-bottom: 1px solid rgba(255,255,255,0.08); backdrop-filter: blur(10px);
+  font-size: 12px;
+}
+.proto-bar .tag {
+  padding: 2px 8px; border-radius: 4px; font-weight: 700;
+  background: rgba(193,12,12,0.85); color: #fff;
+}
+.proto-bar .sep { width: 1px; height: 18px; background: rgba(255,255,255,0.15); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  padding: 4px 11px; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.05);
+  color: #cfd3e0; transition: all 0.18s; white-space: nowrap;
+}
+.chip:hover { background: rgba(255,255,255,0.12); color: #fff; }
+.chip.on { border-color: var(--acc, #c20c0c); background: color-mix(in srgb, var(--acc, #c20c0c) 24%, transparent); color: #fff; font-weight: 700; }
+.chip small { opacity: 0.65; font-weight: 400; margin-left: 3px; }
+.tier-group { display: flex; gap: 4px; margin-left: auto; }
+.tier-group .lbl { color: #7c8195; align-self: center; margin-right: 2px; }
+
+/* ============ 舞台根容器：场景/播放/动效档都挂在 data 属性上 ============ */
+.stage {
+  position: fixed; inset: 0; top: 44px;
+  --acc: #38e0c8; --from: #38e0c8; --to: #ffffff; --glow: #38e0c8;
+  display: flex; flex-direction: column;
+}
+/* 歌词性格（形态 = 场景自带，不再是独立选择器） */
+.stage .lyr-cur { color: transparent; background-image: linear-gradient(90deg, var(--from), var(--to), var(--from)); -webkit-background-clip: text; background-clip: text; }
+
+/* ============ 背景层：每场景恰好 1 层（伪元素 ≤ 2） ============ */
+.bg { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+
+/* holo · 全息声核：深空 + 极淡网格 */
+.stage[data-scene="holo"] .bg, .stage[data-scene="auto"][data-resolved="holo"] .bg {
+  background:
+    radial-gradient(ellipse 70% 55% at 30% 40%, rgba(35, 210, 200, 0.10), transparent 65%),
+    radial-gradient(ellipse 60% 50% at 75% 70%, rgba(90, 80, 240, 0.10), transparent 65%),
+    repeating-linear-gradient(0deg, transparent 0 47px, rgba(255,255,255,0.025) 47px 48px),
+    repeating-linear-gradient(90deg, transparent 0 47px, rgba(255,255,255,0.025) 47px 48px),
+    linear-gradient(180deg, #0b0c16, #0e1120 60%, #0a0c14);
+}
+
+/* galaxy · 星河云海：星云渐变 + 星点（全部画进一层渐变，零额外节点） */
+.stage[data-scene="galaxy"] .bg, .stage[data-scene="auto"][data-resolved="galaxy"] .bg {
+  background:
+    radial-gradient(2px 2px at 12% 22%, #fff8, transparent 60%),
+    radial-gradient(1.6px 1.6px at 28% 64%, #fff6, transparent 60%),
+    radial-gradient(2px 2px at 44% 18%, #ffe9c47a, transparent 60%),
+    radial-gradient(1.5px 1.5px at 61% 44%, #fff5, transparent 60%),
+    radial-gradient(2.2px 2.2px at 76% 72%, #cfd8ff8c, transparent 60%),
+    radial-gradient(1.4px 1.4px at 88% 28%, #fff6, transparent 60%),
+    radial-gradient(1.8px 1.8px at 8% 82%, #fff5, transparent 60%),
+    radial-gradient(ellipse 55% 45% at 70% 25%, rgba(124, 92, 255, 0.22), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 25% 65%, rgba(220, 110, 255, 0.14), transparent 70%),
+    linear-gradient(200deg, #0c0a1e 0%, #141033 45%, #090818 100%);
+}
+
+/* vinyl · 黑胶岁月：暖黑 + 左侧聚光 */
+.stage[data-scene="vinyl"] .bg, .stage[data-scene="auto"][data-resolved="vinyl"] .bg {
+  background:
+    radial-gradient(ellipse 52% 62% at 28% 46%, rgba(204, 148, 60, 0.14), transparent 70%),
+    radial-gradient(ellipse 40% 50% at 80% 80%, rgba(120, 60, 30, 0.10), transparent 70%),
+    linear-gradient(180deg, #16110d, #1a130e 55%, #100b08);
+}
+
+/* gallery · 极简画廊：素净深灰 + 顶光 */
+.stage[data-scene="gallery"] .bg, .stage[data-scene="auto"][data-resolved="gallery"] .bg {
+  background:
+    radial-gradient(ellipse 60% 40% at 50% -10%, rgba(255,255,255,0.06), transparent 70%),
+    linear-gradient(180deg, #16171d, #121318 55%, #0f1015);
+}
+
+/* pure · 纯歌词：近黑 + 当前句位置焦点微光 */
+.stage[data-scene="pure"] .bg, .stage[data-scene="auto"][data-resolved="pure"] .bg {
+  background:
+    radial-gradient(ellipse 46% 26% at 50% 52%, rgba(190, 190, 220, 0.05), transparent 75%),
+    linear-gradient(180deg, #0a0a0f, #0b0b11 60%, #08080c);
+}
+
+/* sea · 落日海岸：整片 Sunset（背景即海面） */
+.stage[data-scene="sea"] .bg, .stage[data-scene="auto"][data-resolved="sea"] .bg {
+  background:
+    radial-gradient(ellipse 34% 30% at 72% 58%, rgba(255, 190, 110, 0.28), transparent 70%),
+    linear-gradient(180deg,
+      #1c1233 0%, #3a1c4e 22%, #83344a 40%, #d86a3f 52%,
+      #e8934f 58%,      /* 地平线 */
+      #17263e 60%, #101d33 78%, #0b1524 100%   /* 海面 */
+    );
+}
+.stage[data-scene="sea"] .bg::after, .stage[data-scene="auto"][data-resolved="sea"] .bg::after {
+  /* 海平线光带 + 波光碎点：一层伪元素搞定 */
+  content: ""; position: absolute; inset: 55% 0 0;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 9px, rgba(255, 205, 140, 0.10) 9px 10px),
+    repeating-linear-gradient(90deg, transparent 0 34px, rgba(255, 200, 120, 0.05) 34px 35px);
+  mask-image: linear-gradient(180deg, rgba(255,205,140,0.9) 0%, transparent 85%);
+  -webkit-mask-image: linear-gradient(180deg, rgba(255,205,140,0.9) 0%, transparent 85%);
+}
+
+/* neon · 都市霓虹：午夜 + 双色光晕 */
+.stage[data-scene="neon"] .bg, .stage[data-scene="auto"][data-resolved="neon"] .bg {
+  background:
+    radial-gradient(ellipse 42% 36% at 82% 30%, rgba(255, 60, 170, 0.16), transparent 66%),
+    radial-gradient(ellipse 40% 34% at 18% 62%, rgba(0, 210, 255, 0.13), transparent 66%),
+    repeating-linear-gradient(0deg, transparent 0 3px, rgba(255,255,255,0.012) 3px 4px),
+    linear-gradient(180deg, #0a0c1c, #101228 55%, #090a14);
+}
+
+/* ============ 左视觉区（每场景一个实体；音乐标题字做成“封面”，免外网资源） ============ */
+.left-visual {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  min-height: 0; perspective: 900px;
+}
+.main-grid { flex: 1; display: grid; gap: 30px; padding: 18px 46px 8px; min-height: 0; }
+.stage[data-scene="pure"] .main-grid, .stage[data-scene="auto"][data-resolved="pure"] .main-grid {
+  grid-template-columns: minmax(0, 1fr); max-width: 860px; margin: 0 auto; width: 100%;
+}
+.main-grid[data-cols="2"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: center; }
+.lv-slot { display: none; }
+.stage[data-visual="holo"]    .lv-holo,
+.stage[data-visual="galaxy"]  .lv-galaxy,
+.stage[data-visual="vinyl"]   .lv-vinyl,
+.stage[data-visual="gallery"] .lv-gallery,
+.stage[data-visual="sea"]     .lv-sea,
+.stage[data-visual="neon"]    .lv-neon { display: flex; }
+
+.cover-art {
+  border-radius: 14px; display: flex; align-items: center; justify-content: center;
+  font-weight: 800; letter-spacing: 2px; text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+}
+
+/* --- holo：全息核（光锥 + 旋转环 + 底座辉光 = 1 个动画源：环旋转） --- */
+.lv-holo { flex-direction: column; align-items: center; gap: 0; }
+.holo-core { position: relative; width: 300px; height: 300px; display: flex; align-items: center; justify-content: center; }
+.holo-ring {
+  position: absolute; inset: 0; border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--acc) 55%, transparent);
+  box-shadow: 0 0 26px color-mix(in srgb, var(--acc) 30%, transparent), inset 0 0 40px color-mix(in srgb, var(--acc) 16%, transparent);
+}
+.holo-ring.r2 { inset: 26px; opacity: 0.6; }
+.holo-ring.r3 {
+  inset: 54px; border-style: dashed; opacity: 0.85;
+  border-color: color-mix(in srgb, var(--acc) 70%, transparent);
+}
+.stage[data-playing="true"][data-motion="on"] .holo-ring.r3 { animation: spin 9s linear infinite; }
+.stage[data-playing="true"][data-motion="lite"] .holo-ring.r3 { animation: spin 16s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.holo-cone {
+  position: absolute; bottom: 96%; width: 210px; height: 150px; pointer-events: none;
+  background: conic-gradient(from 180deg at 50% 100%, transparent 38%, color-mix(in srgb, var(--acc) 22%, transparent) 47%, color-mix(in srgb, #8b7bff 16%, transparent) 53%, color-mix(in srgb, var(--acc) 22%, transparent) 59%, transparent 68%);
+  filter: blur(9px); opacity: 0.75;
+  mask-image: linear-gradient(to top, black 8%, transparent 92%);
+  -webkit-mask-image: linear-gradient(to top, black 8%, transparent 92%);
+}
+.holo-base { width: 170px; height: 11px; margin-top: 26px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.22);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 20%, transparent), rgba(255,255,255,0.04)); }
+.holo-floor { width: 230px; height: 26px; margin-top: 6px; border-radius: 50%; filter: blur(12px);
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--acc) 34%, transparent), transparent 70%); }
+
+/* --- galaxy：星河漩涡（1 个动画源：漩涡极慢旋转；WebGL 只在此场景可候选） --- */
+.lv-galaxy { position: relative; width: min(400px, 100%); aspect-ratio: 1; }
+.galaxy-swirl {
+  position: absolute; inset: 0; border-radius: 50%;
+
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255,255,255,0.9) 0%, color-mix(in srgb, var(--acc) 70%, #fff) 7%, transparent 22%),
+    conic-gradient(from 0deg,
+      transparent 0deg, color-mix(in srgb, var(--acc) 34%, transparent) 40deg, transparent 85deg,
+      transparent 130deg, color-mix(in srgb, #b98bff 30%, transparent) 185deg, transparent 235deg,
+      transparent 280deg, color-mix(in srgb, #6ea8ff 26%, transparent) 330deg, transparent 360deg);
+  filter: blur(6px) saturate(1.15);
+  mask-image: radial-gradient(circle, black 30%, transparent 72%);
+  -webkit-mask-image: radial-gradient(circle, black 30%, transparent 72%);
+}
+.stage[data-playing="true"][data-motion="on"] .galaxy-swirl { animation: spin 44s linear infinite; }
+.stage[data-playing="true"][data-motion="lite"] .galaxy-swirl { animation: spin 90s linear infinite; }
+.lv-galaxy .cover-art {
+  position: absolute; inset: 34%; border-radius: 50%;
+  background: linear-gradient(135deg, #2c2a55, #171533);
+  box-shadow: 0 0 40px color-mix(in srgb, var(--acc) 45%, transparent), inset 0 0 18px rgba(0,0,0,0.6);
+  font-size: 15px;
+}
+
+/* --- vinyl：黑胶（1 个动画源：唱片旋转；唱片可点击播放/暂停） --- */
+.lv-vinyl { position: relative; }
+.vinyl-disc {
+  width: min(330px, 70vw); aspect-ratio: 1; border-radius: 50%; cursor: pointer;
+  background:
+    radial-gradient(circle, #101010 0 29%, transparent 29%),
+    repeating-radial-gradient(circle at center, #171717 0 2px, #0b0b0b 2px 4px);
+  box-shadow: 0 0 70px rgba(0,0,0,0.75), 0 0 24px color-mix(in srgb, var(--acc) 18%, transparent);
+  position: relative; display: flex; align-items: center; justify-content: center;
+}
+.vinyl-disc .cover-art { width: 39%; aspect-ratio: 1; border-radius: 50%; font-size: 17px;
+  box-shadow: 0 0 0 7px #0b0b0b, 0 0 26px rgba(0,0,0,0.6); }
+.stage[data-playing="true"][data-motion="on"] .vinyl-disc { animation: spin 3.2s linear infinite; }
+.stage[data-playing="true"][data-motion="lite"] .vinyl-disc { animation: spin 6.5s linear infinite; }
+.tone-arm { position: absolute; right: -6%; top: -9%; pointer-events: none; }
+
+/* --- gallery：极简封面卡（1 个动画源：悬浮微动） --- */
+.lv-gallery .cover-art {
+  width: min(300px, 68vw); aspect-ratio: 1;
+  background: linear-gradient(140deg, #3a3f52, #22263a 55%, #191c2c);
+  box-shadow: 0 30px 60px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.1);
+}
+.gal-card-wrap { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.gal-cap { font-size: 13px; color: rgba(255,255,255,0.55); letter-spacing: 1px; }
+.stage[data-playing="true"][data-motion="on"] .gal-card-wrap { animation: floaty 5.5s ease-in-out infinite; }
+.stage[data-playing="true"][data-motion="lite"] .gal-card-wrap { animation: floaty 9s ease-in-out infinite; }
+@keyframes floaty { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+
+/* --- sea：落日 + 倒影（1 个动画源：太阳辉光呼吸） --- */
+.lv-sea { flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 4%; }
+.sea-sun {
+  width: 130px; height: 130px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 42%, #fff3c9, #ffb45e 55%, #ff7d4d);
+  box-shadow: 0 0 70px rgba(255, 160, 80, 0.55), 0 0 160px rgba(255, 130, 60, 0.3);
+}
+.sea-mast { width: 120px; height: 60px; margin-top: 8px;
+  background: linear-gradient(180deg, rgba(255,200,130,0.5), transparent);
+  clip-path: polygon(35% 0, 65% 0, 100% 100%, 0 100%); filter: blur(3px); }
+.stage[data-playing="true"][data-motion="on"] .sea-sun { animation: breathe 4.5s ease-in-out infinite; }
+.stage[data-playing="true"][data-motion="lite"] .sea-sun { animation: breathe 8s ease-in-out infinite; }
+@keyframes breathe { 0%,100% { box-shadow: 0 0 70px rgba(255,160,80,0.55), 0 0 120px rgba(255,130,60,0.25); }
+  50% { box-shadow: 0 0 90px rgba(255,170,90,0.7), 0 0 170px rgba(255,140,70,0.38); } }
+
+/* --- neon：霓虹灯牌（1 个动画源：灯牌慢闪） --- */
+.lv-neon .cover-art {
+  width: min(280px, 66vw); aspect-ratio: 1; font-size: 34px;
+  background: linear-gradient(140deg, #1a1030, #0e0a20);
+  border: 2px solid color-mix(in srgb, var(--acc) 80%, #fff 10%);
+  box-shadow: 0 0 34px color-mix(in srgb, var(--acc) 55%, transparent), inset 0 0 30px color-mix(in srgb, var(--acc) 30%, transparent);
+}
+.stage[data-playing="true"][data-motion="on"] .lv-neon .cover-art { animation: neonpulse 3.6s ease-in-out infinite; }
+.stage[data-playing="true"][data-motion="lite"] .lv-neon .cover-art { animation: none; opacity: 0.92; }
+@keyframes neonpulse { 0%,100% { box-shadow: 0 0 30px color-mix(in srgb, var(--acc) 45%, transparent); }
+  50% { box-shadow: 0 0 52px color-mix(in srgb, var(--acc) 70%, transparent); } }
+
+/* ============ 歌词区（性格：字体/字距/字重/配色全部来自场景定义） ============ */
+.lyrics {
+  position: relative; overflow-y: auto; height: 100%; min-height: 0;
+  padding: 22vh 10px; text-align: center;
+  mask-image: linear-gradient(180deg, transparent, black 16%, black 84%, transparent);
+  -webkit-mask-image: linear-gradient(180deg, transparent, black 16%, black 84%, transparent);
+  scrollbar-width: none;
+}
+.lyrics::-webkit-scrollbar { display: none; }
+.lyr-line { padding: 10px 6px; cursor: default; transition: all 0.3s; }
+.lyr-line .t { display: inline-block; max-width: 100%; }
+
+.stage[data-visual="holo"]    .lyr { font-weight: 700; letter-spacing: 0.5px; }
+.stage[data-visual="galaxy"]  .lyr { font-weight: 300; letter-spacing: 4px; }
+.stage[data-visual="vinyl"]   .lyr { font-family: "KaiTi","STKaiti","Songti SC",serif; font-weight: 600; letter-spacing: 2px; }
+.stage[data-visual="gallery"] .lyr { font-family: ui-monospace,Consolas,monospace; font-weight: 500; letter-spacing: 1px; }
+.stage[data-visual="sea"]     .lyr { font-weight: 800; letter-spacing: 1.5px; }
+.stage[data-visual="neon"]    .lyr { font-family: ui-monospace,Consolas,monospace; font-weight: 700; letter-spacing: 3px; }
+.stage[data-visual="pure"]    .lyr { font-weight: 500; letter-spacing: 2px; }
+
+.lyr-cur { font-size: 24px; filter: drop-shadow(0 0 14px color-mix(in srgb, var(--glow) 60%, transparent)); }
+.lyr-idle { font-size: 17px; color: rgba(255,255,255,0.4); }
+.stage[data-visual="galaxy"] .lyr-cur { font-size: 21px; }
+
+/* ============ 顶栏 / 底栏（与正式版一致的极简结构） ============ */
+.topbar { position: relative; z-index: 10; display: flex; align-items: center; gap: 12px; padding: 12px 20px; }
+.topbar .meta { flex: 1; text-align: center; }
+.topbar .t1 { font-size: 15px; font-weight: 700; }
+.topbar .t2 { font-size: 11.5px; color: rgba(255,255,255,0.55); margin-top: 2px; }
+.pill { padding: 4px 10px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: 0.5px;
+  background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.75); text-transform: uppercase; }
+.pill.hl { background: color-mix(in srgb, var(--acc) 26%, transparent); color: #fff;
+  border: 1px solid color-mix(in srgb, var(--acc) 60%, transparent); }
+
+.botbar { position: relative; z-index: 10; padding: 10px 26px 16px; border-top: 1px solid rgba(255,255,255,0.08);
+  background: linear-gradient(180deg, transparent, rgba(0,0,0,0.35)); }
+.seek { height: 4px; border-radius: 99px; background: rgba(255,255,255,0.16); cursor: pointer; margin: 4px 0 12px; }
+.seek > i { display: block; height: 100%; width: 0%; border-radius: 99px;
+  background: linear-gradient(90deg, var(--acc), color-mix(in srgb, var(--acc) 50%, #fff)); }
+.row { display: flex; align-items: center; justify-content: center; gap: 26px; }
+.btn { width: 40px; height: 40px; border-radius: 50%; border: none; cursor: pointer; background: transparent;
+  color: rgba(255,255,255,0.72); font-size: 17px; display: flex; align-items: center; justify-content: center; }
+.btn:hover { background: rgba(255,255,255,0.1); color: #fff; }
+.btn.play { width: 54px; height: 54px; font-size: 21px; background: var(--acc); color: #08111d;
+  box-shadow: 0 8px 26px color-mix(in srgb, var(--acc) 45%, transparent); }
+.time { font-size: 11px; color: rgba(255,255,255,0.55); font-variant-numeric: tabular-nums; min-width: 38px; }
+
+/* ============ 动效档位开关 ============ */
+.stage[data-motion="off"] .bg *, .stage[data-motion="off"] .holo-ring, .stage[data-motion="off"] .galaxy-swirl,
+.stage[data-motion="off"] .vinyl-disc, .stage[data-motion="off"] .gal-card-wrap,
+.stage[data-motion="off"] .sea-sun, .stage[data-motion="off"] .lv-neon .cover-art { animation: none !important; }
+/* 静档时暂停态照旧零动画：playing=false 下本就没有 animation 声明 */
+
+/* ============ 性能 HUD（原型辅助件，不属于正式版） ============ */
+.hud {
+  position: fixed; right: 14px; bottom: 14px; z-index: 100;
+  background: rgba(8, 10, 18, 0.92); border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 10px; padding: 10px 12px; font-size: 11px; line-height: 1.8; color: #aab0c4;
+  backdrop-filter: blur(8px); min-width: 205px;
+}
+.hud b { color: #fff; }
+.hud .ok { color: #4ade80; } .hud .warn { color: #fbbf24; }
+.hud .ttl { font-weight: 700; color: #e8eaf2; letter-spacing: 1px; margin-bottom: 2px; }
+
+/* 响应式：窄屏自动隐藏左视觉（与正式版 lg 断点策略一致） */
+@media (max-width: 900px) {
+  .main-grid[data-cols="2"] { grid-template-columns: 1fr; }
+  .lv-slot { display: none !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════ 原型控制条（验收操作台） ═══════════ -->
+<div class="proto-bar">
+  <span class="tag">原型验收</span>
+  <span style="color:#7c8195">场景 = 总纲 · 一个场景换整面舞台</span>
+  <div class="sep"></div>
+  <div class="chips" id="sceneChips"></div>
+  <div class="sep"></div>
+  <div class="tier-group" id="tierGroup">
+    <span class="lbl">动效档</span>
+    <button class="chip on" data-tier="on">动</button>
+    <button class="chip" data-tier="lite">微</button>
+    <button class="chip" data-tier="off">静</button>
+  </div>
+</div>
+
+<!-- ═══════════ 舞台 ═══════════ -->
+<div class="stage" id="stage" data-scene="holo" data-playing="false" data-motion="on">
+
+  <!-- 背景层：每场景恰好 1 层 -->
+  <div class="bg"></div>
+
+  <!-- 顶栏 -->
+  <div class="topbar">
+    <button class="btn" title="收起（原型中无操作）">⌄</button>
+    <div class="meta">
+      <div class="t1">夜航星与海</div>
+      <div class="t2">样本歌手 · 专辑《原型样张》</div>
+    </div>
+    <span class="pill hl" id="qPill">SQ</span>
+    <button class="btn" title="歌词海报（原型中无操作）">🖼</button>
+    <button class="btn" title="设置（原型中无操作）">⚙</button>
+  </div>
+
+  <!-- 主区：左视觉 + 歌词 -->
+  <div class="main-grid" id="mainGrid" data-cols="2">
+    <div class="left-visual" id="leftVisual">
+
+      <div class="lv-slot lv-holo">
+        <div class="holo-core">
+          <div class="holo-cone"></div>
+          <div class="holo-ring r1"></div>
+          <div class="holo-ring r2"></div>
+          <div class="holo-ring r3"></div>
+          <div class="cover-art" style="position:relative;width:37%;aspect-ratio:1;border-radius:50%;font-size:15px;background:linear-gradient(135deg,#123a38,#0c1f30)">夜航</div>
+        </div>
+        <div class="holo-base"></div>
+        <div class="holo-floor"></div>
+      </div>
+
+      <div class="lv-slot lv-galaxy">
+        <div class="galaxy-swirl"></div>
+        <div class="cover-art">夜航</div>
+      </div>
+
+      <div class="lv-slot lv-vinyl" id="vinylSlot" title="点击唱片播放/暂停">
+        <div class="vinyl-disc" id="vinylDisc">
+          <div class="cover-art" style="background:linear-gradient(135deg,#c76b3f,#7a3b52)">夜航</div>
+        </div>
+        <svg class="tone-arm" width="74" height="118" viewBox="0 0 74 118">
+          <circle cx="56" cy="14" r="11" fill="#8b8f98" stroke="#d8dce2" stroke-width="2"/>
+          <circle cx="56" cy="14" r="4" fill="#26262b"/>
+          <path d="M56 14 L30 84" stroke="#cfd4db" stroke-width="5.5" stroke-linecap="round"/>
+          <rect x="16" y="78" width="20" height="30" rx="4" fill="#9aa1ab" transform="rotate(16 26 93)"/>
+        </svg>
+      </div>
+
+      <div class="lv-slot lv-gallery">
+        <div class="gal-card-wrap">
+          <div class="cover-art">夜航</div>
+          <div class="gal-cap">《夜航星与海》 · 2025</div>
+        </div>
+      </div>
+
+      <div class="lv-slot lv-sea">
+        <div class="sea-sun"></div>
+        <div class="sea-mast"></div>
+      </div>
+
+      <div class="lv-slot lv-neon">
+        <div class="cover-art">夜航</div>
+      </div>
+
+    </div>
+
+    <!-- 歌词列 -->
+    <div style="min-height:0; position:relative">
+      <div class="lyrics" id="lyricsBox"></div>
+    </div>
+  </div>
+
+  <!-- 底栏：进度 + 控制 -->
+  <div class="botbar">
+    <div style="display:flex;align-items:center;gap:10px">
+      <span class="time" id="tCur">0:00</span>
+      <div class="seek" id="seek" style="flex:1"><i id="seekFill"></i></div>
+      <span class="time" id="tTot">0:48</span>
+    </div>
+    <div class="row">
+      <button class="btn" title="播放模式">🔁</button>
+      <button class="btn" title="收藏">♡</button>
+      <button class="btn" title="上一首">⏮</button>
+      <button class="btn play" id="playBtn" title="播放/暂停（空格）">▶</button>
+      <button class="btn" title="下一首">⏭</button>
+      <button class="btn" title="播放列表">☰</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════ 性能 HUD ═══════════ -->
+<div class="hud">
+  <div class="ttl">性能面板（原型辅助件）</div>
+  <div>当前场景：<b id="hScene">holo · 全息声核</b></div>
+  <div>背景层：<b>1</b> · 左视觉节点：<b id="hNodes">6</b></div>
+  <div>装饰动效源：<b id="hMotion">1</b> / 上限 <b>1</b> <span id="hVerdict" class="ok">✓ 合规</span></div>
+  <div>当前状态：<b id="hState">已暂停 · 零循环动画</b></div>
+  <div style="margin-top:4px;color:#666c80">空格 播放/暂停 · 1-8 切场景 · Q/W/E 切动效档</div>
+</div>
+
+<script>
+/* ================================================================
+   场景注册表：场景 = 总纲
+   每个场景一次性声明：调色板 / 歌词性格 / 左视觉实体 / 动效预算 / 背景类
+   （正式实现里这份表放 src/lib/lyricScene.ts，替代 stageVisualMode
+     与 atmosphere lyricScene 两个正交维度）
+================================================================ */
+const SCENES = [
+  { id: "holo",    name: "全息声核", acc: "#38e0c8", from: "#38e0c8", to: "#d8fff6",
+    visual: "holo",    budget: 1, nodes: 7, hint: "WebGL 可选 · 光环旋转" },
+  { id: "galaxy",  name: "星河云海", acc: "#8f7bff", from: "#b9a8ff", to: "#e8f0ff",
+    visual: "galaxy",  budget: 1, nodes: 4, hint: "WebGL 可选 · 漩涡旋转" },
+  { id: "vinyl",   name: "黑胶岁月", acc: "#d99a4e", from: "#ffce8a", to: "#fff2dd",
+    visual: "vinyl",   budget: 1, nodes: 4, hint: "唱片旋转 · 可点击" },
+  { id: "gallery", name: "极简画廊", acc: "#9aa3b8", from: "#dfe6f5", to: "#ffffff",
+    visual: "gallery", budget: 1, nodes: 3, hint: "封面卡悬浮" },
+  { id: "pure",    name: "纯歌词",   acc: "#8b93a8", from: "#e8eaf2", to: "#ffffff",
+    visual: "pure",    budget: 0, nodes: 0, hint: "零动效 · 单栏居中" },
+  { id: "sea",     name: "落日海岸", acc: "#ff9d5c", from: "#ffc98a", to: "#fff3e2",
+    visual: "sea",     budget: 1, nodes: 4, hint: "落日辉光呼吸" },
+  { id: "neon",    name: "都市霓虹", acc: "#ff4daa", from: "#ff7ec8", to: "#7deaff",
+    visual: "neon",    budget: 1, nodes: 2, hint: "灯牌慢闪" },
+  { id: "auto",    name: "智能自动", acc: "#c20c0c", from: "#ffd6d6", to: "#ffffff",
+    visual: "holo",    budget: 1, nodes: 7, hint: "按曲名解析 → 派发到具体场景" },
+];
+
+/* 智能自动的解析规则（正式版沿用 lyricScene.guessScene 的思路） */
+function guessScene(title) {
+  if (/星|夜|河|月|云/.test(title)) return "galaxy";
+  if (/海|岸|日落|黄昏|晚/.test(title)) return "sea";
+  if (/城|街|霓虹|夜色/.test(title)) return "neon";
+  if (/黑胶|岁月|老/.test(title)) return "vinyl";
+  return "holo";
+}
+
+/* 歌词样张 */
+const LINES = [
+  "夜色漫过旧窗台 星光落进深海",
+  "你说的未来 在风里慢慢展开",
+  "我偶尔数着节拍 把思念调成静音存在",
+  "如果光会转弯 就替我向你告白",
+  "云层退开 谁在星河里等我回来",
+  "黑胶转了三百圈 岁月还没淌完",
+  "这条街的霓虹 替夜晚说晚安",
+  "未完的那句独白 留给黎明更改",
+];
+const LINE_SEC = 6, TOTAL = LINES.length * LINE_SEC; // 每句 6s，循环
+let sceneId = "holo", motion = "on", playing = false, pos = 2.5 * LINE_SEC + 2;
+
+/* ---------- 渲染 ---------- */
+const $ = (s) => document.querySelector(s);
+const stage = $("#stage");
+
+function sceneDef() { return SCENES.find((s) => s.id === sceneId); }
+function effective() {
+  const def = sceneDef();
+  if (def.id !== "auto") return { def, resolved: def.id };
+  const rid = guessScene("夜航星与海");
+  return { def: SCENES.find((s) => s.id === rid), resolved: rid, auto: true };
+}
+
+function renderSceneChips() {
+  $("#sceneChips").innerHTML = SCENES.map((s, i) =>
+    `<button class="chip ${s.id === sceneId ? "on" : ""}" data-id="${s.id}"
+       style="--acc:${s.id === "auto" ? "#c20c0c" : s.acc}">
+       ${i + 1}. ${s.name}${s.id === "auto" ? ` <small id="autoRes">→ ${SCENES.find(x=>x.id===guessScene("夜航星与海")).name}</small>` : ""}</button>`
+  ).join("");
+  document.querySelectorAll("#sceneChips .chip").forEach((c) =>
+    c.onclick = () => { sceneId = c.dataset.id; apply(); });
+}
+
+function apply() {
+  const { def, resolved, auto } = effective();
+  const eff = def.id === "auto" ? SCENES.find((s) => s.id === resolved) : def;
+  stage.dataset.scene = def.id;
+  stage.dataset.visual = eff.visual; /* auto 场景必须跟随解析结果，而不是 auto 条目的兜底值 */
+  stage.dataset.resolved = resolved;
+  stage.style.setProperty("--acc", eff.acc);
+  stage.style.setProperty("--from", eff.from);
+  stage.style.setProperty("--to", eff.to);
+  stage.style.setProperty("--glow", eff.acc);
+  $("#mainGrid").dataset.cols = eff.visual === "pure" ? "1" : "2";
+
+  renderSceneChips();
+  renderLyrics();
+
+  /* HUD */
+  $("#hScene").textContent = (auto ? `auto → ${eff.name}` : `${def.id} · ${def.name}`);
+  $("#hNodes").textContent = eff.nodes;
+  $("#hMotion").textContent = motion === "off" || !playing ? 0 : eff.budget;
+  $("#hVerdict").textContent = eff.budget <= 1 ? "✓ 合规" : "✗ 超限";
+  $("#hVerdict").className = eff.budget <= 1 ? "ok" : "warn";
+  $("#hState").textContent = !playing ? "已暂停 · 零循环动画"
+    : motion === "off" ? "播放中 · 静档（零循环动画）"
+    : `播放中 · ${motion === "lite" ? "微档 · 慢速动效" : "满档"} · ${def.budget} 个动效源`;
+}
+
+function renderLyrics() {
+  const idx = Math.floor(pos / LINE_SEC) % LINES.length;
+  $("#lyricsBox").innerHTML = LINES.map((t, i) =>
+    i === idx
+      ? `<div class="lyr-line lyr-cur"><span class="t">${t}</span></div>`
+      : `<div class="lyr-line lyr-idle"><span class="t">${t}</span></div>`
+  ).join("");
+  const cur = document.querySelector(".lyr-cur");
+  if (cur) cur.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+
+function tickUI() {
+  const s = Math.floor(pos % TOTAL);
+  $("#tCur").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  $("#seekFill").style.width = `${((pos % TOTAL) / TOTAL) * 100}%`;
+}
+
+/* ---------- 进度引擎（唯一的 interval：250ms 功能动画，不计入装饰预算） ---------- */
+let lastIdx = -1; /* 换行哨兵放内存变量：localStorage 在 file:// 下可能被禁且属跨会话脏状态 */
+setInterval(() => {
+  if (!playing) return;
+  pos += 0.25;
+  const idx = Math.floor(pos / LINE_SEC) % LINES.length;
+  if (idx !== lastIdx) { lastIdx = idx; renderLyrics(); }
+  tickUI();
+}, 250);
+
+function togglePlay() {
+  playing = !playing;
+  stage.dataset.playing = playing ? "true" : "false";
+  $("#playBtn").textContent = playing ? "⏸" : "▶";
+  apply();
+}
+
+$("#playBtn").onclick = togglePlay;
+$("#vinylDisc").onclick = togglePlay;
+$("#seek").onclick = (e) => {
+  const r = e.currentTarget.getBoundingClientRect();
+  pos = ((e.clientX - r.left) / r.width) * TOTAL;
+  lastIdx = -1; renderLyrics(); tickUI();
+};
+function setMotion(m) {
+  motion = m;
+  stage.dataset.motion = m;
+  document.querySelectorAll("#tierGroup .chip").forEach((x) => x.classList.toggle("on", x.dataset.tier === m));
+  apply();
+}
+document.querySelectorAll("#tierGroup .chip").forEach((c) => (c.onclick = () => setMotion(c.dataset.tier)));
+
+document.addEventListener("keydown", (e) => {
+  if (e.code === "Space") { e.preventDefault(); togglePlay(); return; }
+  const n = Number(e.key);
+  if (n >= 1 && n <= SCENES.length) { sceneId = SCENES[n - 1].id; apply(); return; }
+  if (e.key === "q" || e.key === "Q") setMotion("on");
+  if (e.key === "w" || e.key === "W") setMotion("lite");
+  if (e.key === "e" || e.key === "E") setMotion("off");
+});
+
+/* ---------- 启动：支持 #场景,动效档,play 预置（字段顺序随意，如 #sea,play / #galaxy,lite,play） ---------- */
+renderSceneChips();
+for (const seg of (location.hash || "").replace("#", "").split(",")) {
+  if (SCENES.some((s) => s.id === seg)) sceneId = seg;
+  else if (["on", "lite", "off"].includes(seg)) setMotion(seg);
+  else if (seg === "play") { playing = true; stage.dataset.playing = "true"; $("#playBtn").textContent = "⏸"; }
+}
+renderLyrics();
+tickUI();
+apply();
+</script>
+</body>
+</html>

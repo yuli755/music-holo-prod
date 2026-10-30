@@ -1,0 +1,40 @@
+<!--
+  通知栏「桌面歌词」按钮 —— 关闭态（气泡被划掉）。
+
+  几何与 ic_notification_lyrics 共用同一套变换（viewport 40、坐标平移至居中、
+  线宽 3.33），只有"缺口 + 斜杠"两处不同，所以开关两态切换时
+  气泡外形严格重合，不会一跳一大。
+
+  斜杠从 (12,12) 到 (28,28)：正好绕视口中心 (20,20) 对称，
+  斜杠两端各伸出气泡 4 单位，形成 Lucide 那种"划掉"的观感。
+
+  Lucide Design Icons v1.56.0  -  ISC License
+  https://lucide.dev/license
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M18.5,13H27a2,2 0 0 1 2,2v8.5M29,27H13a2,2 0 0 1 -2,-2V15a2,2 0 0 1 2,-2"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.33"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M25,19h-0.5M15,19h4M15,23h2.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.33"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12,12L28,28"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.33"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

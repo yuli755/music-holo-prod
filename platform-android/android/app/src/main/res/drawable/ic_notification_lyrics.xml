@@ -1,0 +1,42 @@
+<!--
+  通知栏「桌面歌词」按钮 —— 开启态（气泡 + 歌词行）。
+
+  【尺寸】与收藏图标同一套口径（详见 ic_notification_like 的注释）：
+  实测 viewport=28 时占热区 71%，而系统传输控件只占 34~36%。
+  目标约 52%  →  28 x 71/52 ≈ 38，取整 40 与心形保持一致。
+
+  几何换算：
+    原气泡在 24 视口里是 x 5→21、y 5→19，bbox 5,5-21,19
+    放大到 40 视口，几何中心从 (12,12) 变 (20,20)：
+      dx = +8，dy = +8  →  理论上 x 13→29、y 13→27
+    但描边有宽度（3.33），实测 bbox 落在 13..31 偏右 2，
+    所以整体再左移 2：x 11→27。这样实测中心才压在 20 上。
+
+  线宽按反比放大以保持视觉粗细：2.0 x (40/24) = 3.33
+  校验：3.33/40 = 0.0833 = 2/24。
+
+  纯描边路径必须显式 fillColor="#00000000"，否则某些版本会按填充渲染成白块。
+
+  Lucide Design Icons v1.56.0  -  ISC License
+  https://lucide.dev/license
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M13,13H27a2,2 0 0 1 2,2v10a2,2 0 0 1 -2,2H13a2,2 0 0 1 -2,-2V15a2,2 0 0 1 2,-2Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.33"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M15,23h4M23,23h2M15,19h2M21,19h4"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.33"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

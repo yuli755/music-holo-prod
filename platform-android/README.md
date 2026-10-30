@@ -1,0 +1,1 @@
+# platform-android`n`nAndroid 原生工程实际位于 `platform-android/android/`。构建、ADB 和闪退脚本位于 `tools-windows/scripts/android/`。`n

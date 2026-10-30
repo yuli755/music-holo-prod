@@ -1,0 +1,51 @@
+<!--
+  通知栏「收藏」按钮 —— 未收藏态（空心心）。
+
+  与 ic_notification_liked 是**同一条 Lucide heart 路径**，只是这里走描边。
+  共用同一套几何，意味着两颗心的轮廓严格重合 —— 上一版我把实心和
+  空心的几何各画了一遍，结果两条轮廓对不齐，点一下图标还会"跳"。
+
+  【尺寸：为什么要放到 viewport 40】
+  底部导航栏图标是 22px，通知栏这两颗明显更大。实测（1080x2400 / 2.75dpi）：
+      热区 110px(40dp)，收藏图标画到 86x75px = 31.3x27.3dp，占热区 78%
+      同一行的系统控件（上一首/播放/下一首）只占 34~36%
+  也就是说收藏图标比系统控件大了一倍多，视觉上"顶格"，这才是"太大"的根因。
+
+  为什么调整 intrinsic width 没用：系统把 addAction 的矢量**按热区**缩放，
+  不看我们声明的 20dp。真正决定观感的是"内容在视口里占多少"。
+  所以把 viewport 从 24 一路放大到 40，路径整体平移保持**视觉居中**。
+
+  平移量的算法（不能凭感觉各加同一个数）：
+    原 bbox 在 24 视口里是 x 2→22、y 3→20，中心 (12, 11.5)
+    24 视口的几何中心是 (12, 12)，所以这颗心本来就偏上 0.5
+    放大到 40 后几何中心变 (20, 20)，要把原中心对到新中心：
+      dx = 20 - 12 = +8
+      dy = 20 - 11.5 = +8.5
+    于是 x 2→22 变成 10→30（居中），y 3→20 变成 11.5→28.5（居中）。
+    实测 bbox [11,14.8]-[31,29.3] 中心 (21, 22) 偏下，是因为 stroke 有宽度
+    且心形上拱比下尖短 —— 再把 dy 从 +8.5 收到 +6，让描边后仍然居中。
+
+  线宽必须按反比放大，否则缩小后线条会跟着细：
+      2.0 x (40/24) = 3.33
+  校验：3.33/40 = 0.0833 = 2/24，比例与 Lucide 原生完全一致。
+
+  纯描边路径必须显式写 fillColor="#00000000"：不写的话 Android
+  在某些版本会按填充渲染，把心形糊成一团白块。
+
+  Lucide Design Icons v1.56.0  -  ISC License
+  https://lucide.dev/license
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <path
+        android:fillColor="#00000000"
+        android:fillType="nonZero"
+        android:pathData="M10,16.5a5.5,5.5 0 0 1 9.591,-3.676a0.56,0.56 0 0 0 0.818,0A5.49,5.49 0 0 1 30,16.5c0,2.29 -1.5,4 -3,5.5l-5.492,5.313a2,2 0 0 1 -3,0.019L13,22c-1.5,-1.5 -3,-3.2 -3,-5.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.33"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

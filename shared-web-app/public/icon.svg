@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <!-- 活力全息红紫渐变背景（拒绝死黑，明亮鲜艳） -->
+    <linearGradient id="holoBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff1e42" />
+      <stop offset="42%" stop-color="#e6005c" />
+      <stop offset="78%" stop-color="#9d11cc" />
+      <stop offset="100%" stop-color="#6710db" />
+    </linearGradient>
+
+    <!-- 顶部高光弧（质感玻璃高光） -->
+    <linearGradient id="glassSheen" x1="0%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.38" />
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- 核心纯白全息棱镜渐变（高对比、高亮眼度） -->
+    <linearGradient id="whitePrism" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="85%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#e2f5ff" />
+    </linearGradient>
+
+    <!-- 环轨电弧彩虹霓虹渐变 -->
+    <linearGradient id="orbitGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="35%" stop-color="#00f5d4" />
+      <stop offset="70%" stop-color="#ffd166" />
+      <stop offset="100%" stop-color="#ffffff" />
+    </linearGradient>
+
+    <!-- 全息极光发光滤镜 -->
+    <filter id="pureGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="8" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+
+    <filter id="softShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="16" stdDeviation="20" flood-color="#55002a" flood-opacity="0.45" />
+    </filter>
+  </defs>
+
+  <!-- 投影层与圆角外壳（超级椭圆 Squircle） -->
+  <g filter="url(#softShadow)">
+    <rect width="472" height="472" x="20" y="20" rx="118" fill="url(#holoBgGrad)" />
+    <!-- 玻璃流光内圈边框 -->
+    <rect width="464" height="464" x="24" y="24" rx="114" fill="none" stroke="#ffffff" stroke-width="3" stroke-opacity="0.32" />
+  </g>
+
+  <!-- 顶部晶莹流光漫射 -->
+  <path d="M 24 138 C 24 64 64 24 138 24 L 374 24 C 448 24 488 64 488 138 C 360 170 140 180 24 138 Z" fill="url(#glassSheen)" />
+
+  <!-- 背景微细全息同心音轨（若隐若现，增加黑胶唱片质感） -->
+  <circle cx="256" cy="256" r="168" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="2" />
+  <circle cx="256" cy="256" r="132" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.8" />
+  <circle cx="256" cy="256" r="96" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.8" />
+
+  <!-- 全息空间轨道环（倾斜 28°，穿透黑胶与 H 标志，象征多平台全息聚合） -->
+  <g transform="rotate(-28 256 256)" filter="url(#pureGlow)">
+    <ellipse cx="256" cy="256" rx="200" ry="62" fill="none" stroke="url(#orbitGlow)" stroke-width="7" stroke-dasharray="140 28 80 22 260 25" opacity="0.95" />
+    <!-- 环上光子聚焦点 -->
+    <circle cx="68" cy="256" r="9" fill="#ffffff" />
+    <circle cx="444" cy="256" r="8" fill="#00f5d4" />
+    <circle cx="340" cy="200" r="6" fill="#ffd166" />
+  </g>
+
+  <!-- 核心图腾：标志性的全息「H」与「播放三角」共体徽标（超高对比、亮眼吸睛） -->
+  <g filter="url(#pureGlow)">
+    <!-- 左音柱（高流线圆角柱） -->
+    <rect x="146" y="148" width="44" height="216" rx="22" fill="url(#whitePrism)" />
+    <!-- 右音柱（高流线圆角柱） -->
+    <rect x="322" y="148" width="44" height="216" rx="22" fill="url(#whitePrism)" />
+
+    <!-- 中间横梁：全息播放三角棱镜（自然融合成 H，又蕴含播放器心智） -->
+    <!-- 梯形与动态三角交融 -->
+    <path d="M 190 236 L 274 196 L 274 316 L 190 276 Z" fill="url(#whitePrism)" />
+    <path d="M 270 196 L 332 256 L 270 316 Z" fill="url(#whitePrism)" />
+
+    <!-- 棱镜核心亮点（赛博极光能量核心） -->
+    <circle cx="256" cy="256" r="22" fill="#ff1e56" />
+    <circle cx="256" cy="256" r="13" fill="#ffffff" />
+    <circle cx="256" cy="256" r="6" fill="#00f5d4" />
+  </g>
+
+  <!-- 顶端与底部能量全息光斑星芒 -->
+  <circle cx="168" cy="116" r="5" fill="#ffffff" opacity="0.9" filter="url(#pureGlow)" />
+  <circle cx="344" cy="396" r="5" fill="#00f5d4" opacity="0.9" filter="url(#pureGlow)" />
+</svg>

@@ -1,0 +1,35 @@
+<!--
+  暂停（悬浮歌词小窗中间那颗键的"暂停"态）。
+
+  形状来源：Lucide `pause`（ISC 许可）—— 两根带圆角的竖条。
+  注意 Lucide 的竖条是 5 宽、18 高、rx=1，配 2 单位线宽的播放三角，
+  视觉重量正好匹配；上一版我画的是 6 宽、22 高，比三角"重"，
+  按播放/暂停切换时按钮内容会明显晃一下。
+
+  Lucide Design Icons v1.56.0  -  ISC License
+  https://lucide.dev/license
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 右竖条：rect x=14 y=3 w=5 h=18 rx=1 -->
+    <path
+        android:fillColor="#00000000"
+        android:fillType="nonZero"
+        android:pathData="M15,3H18a1,1 0 0 1 1,1v16a1,1 0 0 1 -1,1H15a1,1 0 0 1 -1,-1V4a1,1 0 0 1 1,-1Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- 左竖条：rect x=5 y=3 w=5 h=18 rx=1 -->
+    <path
+        android:fillColor="#00000000"
+        android:fillType="nonZero"
+        android:pathData="M6,3H8a1,1 0 0 1 1,1v16a1,1 0 0 1 -1,1H6a1,1 0 0 1 -1,-1V4a1,1 0 0 1 1,-1Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

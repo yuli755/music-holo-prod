@@ -1,0 +1,500 @@
+/**
+ * Music Holo · 服务层（Service Layer）
+ * ------------------------------------------------------------------
+ * 所有后端调用的唯一出口。组件/Hook 禁止直接 fetch，
+ * 统一在此做：路由字典化、超时控制、响应校验、错误规范化。
+ */
+
+import { API, HISTORY_WINDOW, LIMIT, type HistoryWindow } from "@/lib/constants";
+import { ERROR_CODE, toAppError, type AppError } from "@/lib/errors";
+import { adminHeaders } from "@/lib/adminToken";
+import type {
+  CustomSourceScript,
+  MusicInfo,
+  RawPlatformTrack,
+  ResolvedAudioResult,
+} from "@/types/music";
+import type { PlatformId, QualityKey } from "@/lib/platforms";
+
+/* ============================ 传输层 ============================ */
+const GET_CACHE = new Map<string,{expires:number,data:unknown}>();
+
+async function request<T>(
+  url: string,
+  init?: RequestInit & { timeoutMs?: number }
+): Promise<T> {
+  const timeoutMs = init?.timeoutMs ?? LIMIT.resolveTimeout;
+  const cacheable = !init?.method && (url.startsWith(API.search) || url.startsWith(API.charts));
+  const hit = cacheable ? GET_CACHE.get(url) : undefined;
+  if (hit && hit.expires > Date.now()) return hit.data as T;
+  // 音源管理写接口：自动附带管理员令牌（公网 ADMIN_TOKEN 模式；本地未配置时为空头）
+  const method = init?.method ?? "GET";
+  const needsAuth = url.startsWith(API.sources) && method !== "GET";
+  const headers = needsAuth ? { ...(init?.headers ?? {}), ...adminHeaders() } : init?.headers;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { ...init, headers, signal: controller.signal });
+    const text = await res.text();
+    try {
+      const data=JSON.parse(text) as T;
+      if(cacheable) GET_CACHE.set(url,{expires:Date.now()+60_000,data});
+      return data;
+    } catch {
+      // 网关超时常返回 HTML 错误页，转换为可读错误而非 JSON 解析异常
+      if (/^\s*<!doctype html|^\s*<html/i.test(text) || !res.ok) {
+        throw Object.assign(
+          new Error(`解析服务返回异常响应（HTTP ${res.status}），上游可能超时`),
+          { code: ERROR_CODE.UPSTREAM_UNAVAILABLE }
+        );
+      }
+      throw new Error("服务返回了无法解析的响应");
+    }
+  } catch (e: unknown) {
+    if (e instanceof Error && e.name === "AbortError") {
+      throw Object.assign(new Error(`请求超时（${Math.round(timeoutMs / 1000)}s）`), {
+        code: ERROR_CODE.UPSTREAM_UNAVAILABLE,
+      });
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const post = <T>(url: string, body: unknown, timeoutMs?: number) =>
+  request<T>(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    timeoutMs,
+  });
+
+/**
+ * 记录播放（POST），并把响应内容交给调用方。
+ * 统一走这里是为了让「播放次数合并了没有」能被上层读到：
+ * 同一首歌在合并窗口内的重复播放不会再新增流水行，只累加 playCount。
+ */
+export const recordPlayRequest = async (
+  platform: string,
+  track: RawPlatformTrack
+): Promise<{ merged?: boolean; playCount?: number } | null> => {
+  try {
+    const json = await post<{ success: boolean; merged?: boolean; data?: { playCount?: number } }>(
+      API.user,
+      { action: "record_play", platform, trackData: track },
+      15_000
+    );
+    return json.success ? { merged: json.merged, playCount: json.data?.playCount } : null;
+  } catch {
+    return null;
+  }
+};
+
+/* ============================ 通用响应契约 ============================ */
+
+export interface ServiceResult<T> {
+  ok: boolean;
+  data: T;
+  error?: AppError;
+}
+
+const ok = <T>(data: T): ServiceResult<T> => ({ ok: true, data });
+const fail = <T>(data: T, e: unknown, code?: AppError["code"]): ServiceResult<T> => ({
+  ok: false,
+  data,
+  error: toAppError(e, code),
+});
+
+/* ============================ 目录服务 ============================ */
+
+export interface ChartMeta {
+  id: string;
+  name: string;
+  cover?: string;
+  updateFrequency?: string;
+}
+
+export const catalogService = {
+  /** 平台官方榜单列表 */
+  async charts(platform: PlatformId): Promise<ServiceResult<ChartMeta[]>> {
+    try {
+      const json = await request<{ success: boolean; charts?: ChartMeta[]; error?: string }>(
+        `${API.charts}?platform=${platform}&list=1`,
+        { timeoutMs: 15_000 }
+      );
+      return json.success ? ok(json.charts ?? []) : fail([], json.error, ERROR_CODE.CATALOG_UNAVAILABLE);
+    } catch (e) {
+      return fail([], e, ERROR_CODE.CATALOG_UNAVAILABLE);
+    }
+  },
+
+  /** 指定榜单的实时曲目 */
+  async chartTracks(
+    platform: PlatformId,
+    chartId?: string | null
+  ): Promise<ServiceResult<RawPlatformTrack[]>> {
+    try {
+      const qs = chartId ? `&chartId=${encodeURIComponent(chartId)}` : "";
+      const json = await request<{ success: boolean; data?: RawPlatformTrack[]; error?: string }>(
+        `${API.charts}?platform=${platform}${qs}`,
+        { timeoutMs: 20_000 }
+      );
+      return json.success
+        ? ok(json.data ?? [])
+        : fail([], json.error, ERROR_CODE.CATALOG_UNAVAILABLE);
+    } catch (e) {
+      return fail([], e, ERROR_CODE.CATALOG_UNAVAILABLE);
+    }
+  },
+
+  /** 跨平台聚合搜索 */
+  async search(
+    keyword: string,
+    scope: "all" | PlatformId
+  ): Promise<
+    ServiceResult<{
+      tracks: RawPlatformTrack[];
+      counts: Record<string, number>;
+      errors: Record<string, string>;
+    }>
+  > {
+    const empty = { tracks: [], counts: {}, errors: {} };
+    try {
+      const json = await request<{
+        success: boolean;
+        data?: RawPlatformTrack[];
+        counts?: Record<string, number>;
+        errors?: Record<string, string>;
+        error?: string;
+      }>(
+        `${API.search}?keyword=${encodeURIComponent(keyword)}&platform=${scope}&pageSize=${LIMIT.searchPageSize}`,
+        { timeoutMs: 25_000 }
+      );
+      return json.success
+        ? ok({ tracks: json.data ?? [], counts: json.counts ?? {}, errors: json.errors ?? {} })
+        : fail(empty, json.error);
+    } catch (e) {
+      return fail(empty, e);
+    }
+  },
+
+  /** 歌手主页 */
+  async artist(name: string): Promise<ServiceResult<unknown | null>> {
+    try {
+      const json = await request<{ success: boolean; data?: unknown; error?: string }>(
+        `${API.artist}?name=${encodeURIComponent(name)}`,
+        { timeoutMs: 20_000 }
+      );
+      return json.success ? ok(json.data ?? null) : fail(null, json.error);
+    } catch (e) {
+      return fail(null, e);
+    }
+  },
+
+  /** 专辑曲目（歌手页「专辑」页签用，真实数据） */
+  async albumTracks(albumId: string): Promise<ServiceResult<RawPlatformTrack[]>> {
+    const empty: RawPlatformTrack[] = [];
+    try {
+      const json = await request<{ success: boolean; data?: RawPlatformTrack[]; error?: string }>(
+        `${API.album}?id=${encodeURIComponent(albumId)}`,
+        { timeoutMs: 20_000 }
+      );
+      return json.success ? ok(json.data ?? empty) : fail(empty, json.error);
+    } catch (e) {
+      return fail(empty, e);
+    }
+  },
+
+  /** 歌词（含跨平台回退；yrc 为逐字歌词，可能为空） */
+  async lyric(
+    musicInfo: MusicInfo,
+    sourceId?: number | null
+  ): Promise<ServiceResult<{ lyric: string; tlyric: string; yrc: string }>> {
+    const empty = { lyric: "", tlyric: "", yrc: "" };
+    try {
+      const json = await post<{
+        success: boolean;
+        lyric?: string;
+        tlyric?: string;
+        yrc?: string;
+        error?: string;
+      }>(API.lyric, { musicInfo, sourceId: sourceId ?? null }, 15_000);
+      return json.success
+        ? ok({ lyric: json.lyric ?? "", tlyric: json.tlyric ?? "", yrc: json.yrc ?? "" })
+        : fail(empty, json.error);
+    } catch (e) {
+      return fail(empty, e);
+    }
+  },
+};
+
+/* ============================ 解析服务 ============================ */
+
+export interface ResolvePayload {
+  musicInfo: MusicInfo;
+  sourceId: number | null;
+  sourceMode: "single" | "auto";
+  quality: QualityKey;
+  publicFallback: boolean;
+}
+
+export const resolveService = {
+  /** 解析可播放直链 */
+  async resolve(payload: ResolvePayload): Promise<ServiceResult<ResolvedAudioResult | null>> {
+    try {
+      const json = await post<{
+        success: boolean;
+        data?: ResolvedAudioResult;
+        error?: string;
+        code?: string;
+        attempts?: unknown[];
+        suggestions?: string[];
+        lxMusicInfo?: unknown;
+        realTrack?: unknown;
+      }>(API.resolve, payload, LIMIT.resolveTimeout);
+
+      if (json.success && json.data?.url) return ok(json.data);
+      // 保留服务端的完整诊断信息
+      const appErr = toAppError(json);
+      return { ok: false, data: null, error: { ...appErr, detail: json.error ?? appErr.detail } };
+    } catch (e) {
+      return fail(null, e);
+    }
+  },
+
+  /** 媒体错误容灾：获取其他通道的备选直链 */
+  async alternates(
+    musicInfo: MusicInfo,
+    quality: QualityKey,
+    exclude: string[]
+  ): Promise<ServiceResult<Array<{ url: string; channel: string }>>> {
+    try {
+      const json = await post<{
+        success: boolean;
+        candidates?: Array<{ url: string; channel: string }>;
+      }>(API.alternates, { musicInfo, quality, exclude }, 16_000);
+      return ok(json.candidates ?? []);
+    } catch (e) {
+      return fail([], e);
+    }
+  },
+};
+
+/* ============================ 音源服务 ============================ */
+
+export const sourceService = {
+  async list(): Promise<ServiceResult<CustomSourceScript[]>> {
+    try {
+      const json = await request<{ success: boolean; data?: CustomSourceScript[]; error?: string }>(
+        API.sources,
+        { timeoutMs: 20_000 }
+      );
+      return json.success ? ok(json.data ?? []) : fail([], json.error);
+    } catch (e) {
+      return fail([], e);
+    }
+  },
+
+  async enable(id: number): Promise<ServiceResult<CustomSourceScript | null>> {
+    try {
+      const json = await request<{ success: boolean; data?: CustomSourceScript; error?: string }>(
+        API.sources,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id, enabled: true }),
+          timeoutMs: 20_000,
+        }
+      );
+      return json.success ? ok(json.data ?? null) : fail(null, json.error);
+    } catch (e) {
+      return fail(null, e);
+    }
+  },
+};
+
+/* ============================ 曲库服务 ============================ */
+
+export const libraryService = {
+  async favorites(): Promise<ServiceResult<unknown[]>> {
+    try {
+      const json = await request<{ success: boolean; data?: unknown[] }>(
+        `${API.user}?type=favorites`,
+        { timeoutMs: 15_000 }
+      );
+      return ok(json.data ?? []);
+    } catch (e) {
+      return fail([], e);
+    }
+  },
+
+  /** 歌单数量（侧栏计数） */
+  async playlistCount(): Promise<number> {
+    try {
+      const json = await request<{ success: boolean; data?: unknown[] }>(
+        `${API.user}?type=playlists`,
+        { timeoutMs: 10_000 }
+      );
+      return json.success ? (json.data ?? []).length : 0;
+    } catch {
+      return 0;
+    }
+  },
+
+  /** 最近播放（分页）；同一首歌跨音源只占一条，窗口 = 最近一周 / 最近一月 */
+  async history(
+    page = 1,
+    pageSize = LIMIT.mePageSize,
+    window: HistoryWindow = HISTORY_WINDOW.week
+  ): Promise<ServiceResult<HistoryPage>> {
+    const empty: HistoryPage = { rows: [], page: 1, pageSize, total: 0, totalPages: 1, totalPlays: 0 };
+    try {
+      const json = await request<{
+        success: boolean;
+        data?: unknown[];
+        page?: number;
+        pageSize?: number;
+        total?: number;
+        totalPages?: number;
+        totalPlays?: number;
+        error?: string;
+      }>(`${API.user}?type=history&mode=recent&window=${window}&page=${page}&pageSize=${pageSize}`, {
+        timeoutMs: 15_000,
+      });
+      if (!json.success) return fail(empty, json.error);
+      return ok({
+        rows: json.data ?? [],
+        page: json.page ?? page,
+        pageSize: json.pageSize ?? pageSize,
+        total: json.total ?? 0,
+        totalPages: json.totalPages ?? 1,
+        totalPlays: json.totalPlays ?? 0,
+      });
+    } catch (e) {
+      return fail(empty, e);
+    }
+  },
+
+  /** 听歌排行：按窗口内播放次数倒序（同一首歌跨音源合并为一条） */
+  async historyTop(
+    limit = LIMIT.topTracksLimit,
+    window: HistoryWindow = HISTORY_WINDOW.week
+  ): Promise<ServiceResult<HistoryPage>> {
+    const empty: HistoryPage = { rows: [], page: 1, pageSize: limit, total: 0, totalPages: 1, totalPlays: 0 };
+    try {
+      const json = await request<{
+        success: boolean;
+        data?: unknown[];
+        total?: number;
+        totalPlays?: number;
+        error?: string;
+      }>(`${API.user}?type=historyStats&mode=top&window=${window}&limit=${limit}`, { timeoutMs: 15_000 });
+      if (!json.success) return fail(empty, json.error);
+      return ok({
+        rows: json.data ?? [],
+        page: 1,
+        pageSize: limit,
+        total: json.total ?? 0,
+        totalPages: 1,
+        totalPlays: json.totalPlays ?? 0,
+      });
+    } catch (e) {
+      return fail(empty, e);
+    }
+  },
+
+  async toggleFavorite(
+    track: RawPlatformTrack
+  ): Promise<ServiceResult<{ favorited: boolean } | null>> {
+    try {
+      const json = await post<{ success: boolean; favorited?: boolean; error?: string; code?: string }>(
+        API.user,
+        {
+          action: "toggle_favorite",
+          platform: track.platformId,
+          trackId: track.id,
+          trackData: track,
+        },
+        15_000
+      );
+      // 失败时把整个响应交给 toAppError：后端 401 的结构化 code=AUTH_REQUIRED 得以保留，
+      // 只传 json.error 字符串会把它退化成 UNKNOWN（toast 弹「未知错误」，真机 UI 矩阵实测复现）
+      return json.success ? ok({ favorited: !!json.favorited }) : fail(null, json);
+    } catch (e) {
+      return fail(null, e);
+    }
+  },
+
+  async clearHistory(): Promise<ServiceResult<null>> {
+    try {
+      await post(API.user, { action: "clear_history" }, 15_000);
+      return ok(null);
+    } catch (e) {
+      return fail(null, e);
+    }
+  },
+
+  /** 记录播放（静默失败，不打断播放流程）；
+   *  同一首歌在合并窗口内重复播放只会累加计数，故把响应交回调用方，用于同步列表里的次数 */
+  recordPlay(track: RawPlatformTrack) {
+    return recordPlayRequest(track.platformId, track);
+  },
+
+  /** 收藏的榜单歌单列表 */
+  async favoritePlaylists(): Promise<ServiceResult<FavoritePlaylistRow[]>> {
+    const empty: FavoritePlaylistRow[] = [];
+    try {
+      const json = await request<{ success: boolean; data?: FavoritePlaylistRow[]; error?: string }>(
+        `${API.user}?type=favoritePlaylists`,
+        { timeoutMs: 15_000 }
+      );
+      return json.success ? ok(json.data ?? empty) : fail(empty, json.error);
+    } catch (e) {
+      return fail(empty, e);
+    }
+  },
+
+  /** 收藏/取消收藏榜单歌单 */
+  async toggleFavoritePlaylist(chart: {
+    platform: string;
+    sourceId: string;
+    name: string;
+    cover?: string | null;
+    description?: string | null;
+    updateFreq?: string | null;
+  }): Promise<ServiceResult<{ favorited: boolean } | null>> {
+    try {
+      const json = await post<{ success: boolean; favorited?: boolean; error?: string; code?: string }>(
+        API.user,
+        { action: "toggle_favorite_playlist", ...chart },
+        15_000
+      );
+      // 同 toggleFavorite：透传整个响应，保住 401 的结构化 AUTH_REQUIRED
+      return json.success ? ok({ favorited: !!json.favorited }) : fail(null, json);
+    } catch (e) {
+      return fail(null, e);
+    }
+  },
+};
+
+export interface FavoritePlaylistRow {
+  id: number;
+  platform: string;
+  sourceId: string;
+  name: string;
+  cover: string | null;
+  description: string | null;
+  updateFreq: string | null;
+  createdAt: string;
+}
+
+/** 最近播放 / 最爱听的分页结果（totalPlays 仅在最爱听模式有意义） */
+export interface HistoryPage {
+  rows: unknown[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  totalPlays: number;
+}

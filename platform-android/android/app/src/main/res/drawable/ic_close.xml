@@ -1,0 +1,40 @@
+<!--
+  桌面歌词小窗控制行的「关闭」按钮。
+
+  形状来源：Lucide `x`（ISC 许可）—— 两笔交叉斜线。
+  与同排的 settings / skip-* / play / pause 同库同网格，尺寸严格对齐。
+
+  点击行为：给 BackgroundAudioService 发 ACTION_OVERLAY_LYRIC_TOGGLE ——
+  它同时做两件事：① 立刻撤掉悬浮窗（响应快）
+  ② dispatchToWeb("lyric") 让网页翻设置并持久化，状态从此收敛。
+  所以从这条路径关掉小窗之后，网页里「桌面歌词」开关也是关的，
+  不会出现"小窗关了、设置里还显示开着"这种状态打架。
+
+  刻意不用 android.R.drawable.ic_menu_close_clear_cancel：那是旧系统的粗叉，
+  和硬件返回语义混淆，而且线宽与这一套 Lucide 描边体系完全不搭。
+
+  Lucide Design Icons v1.56.0  -  ISC License
+  https://lucide.dev/license
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:fillType="nonZero"
+        android:pathData="M18,6L6,18"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#00000000"
+        android:fillType="nonZero"
+        android:pathData="M6,6L18,18"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

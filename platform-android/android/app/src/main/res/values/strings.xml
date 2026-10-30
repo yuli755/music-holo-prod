@@ -1,0 +1,27 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Music Holo</string>
+    <string name="title_activity_main">Music Holo</string>
+    <string name="package_name">com.musicholo.app</string>
+    <string name="custom_url_scheme">com.musicholo.app</string>
+
+    <!-- 后台播放前景服务通知 -->
+    <string name="bg_channel_name">音乐播放</string>
+    <string name="bg_channel_desc">保持后台播放不被系统中断</string>
+    <string name="bg_default_title">Music Holo</string>
+    <string name="bg_default_artist">正在播放</string>
+
+    <!-- 悬浮歌词设置面板 -->
+    <!-- %1$d = 当前字号数值。用占位符而不是代码里拼字符串，
+         否则 Lint 的 SetTextI18n 会报「不可本地化」——
+         现在项目只有中文，但拼死的字串将来想加多语言时一行都跑不掉。 -->
+    <string name="overlay_size_readout">%1$dsp</string>
+    <string name="overlay_size_toast">字号 %1$dsp</string>
+
+    <!-- 不透明度：用户点名"透明度不可调"后，面板里直接给一条滑块；
+         %% 是格式化字面百分号（Android 要求转义） -->
+    <string name="overlay_alpha_label">透明度</string>
+    <string name="overlay_alpha_readout">%1$d%%</string>
+    <string name="overlay_alpha_toast">透明度 %1$d%%</string>
+    <string name="overlay_alpha_desc">拖动调整桌面歌词的透明度</string>
+</resources>

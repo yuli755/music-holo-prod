@@ -315,7 +315,7 @@ export default function MusicHoloApp() {
       if (local.authenticated && local.user) { setAuthUser(local.user); saveSettings({ nickname: local.user.displayName || local.user.username }); }
       return;
     }
-    fetch("/api/auth").then((r) => r.json()).then((j) => { if (j.success && j.data) { setAuthUser(j.data); const name = j.data.displayName || j.data.username; if (name) saveSettings({ nickname: name }); } }).catch(() => {});
+    appFetch("/api/auth").then((r) => r.json()).then((j) => { if (j.success && j.data) { setAuthUser(j.data); const name = j.data.displayName || j.data.username; if (name) saveSettings({ nickname: name }); } }).catch(() => {});
   }, []);
 
   const handleAuthSuccess = useCallback((u: { id: number; username: string; displayName?: string | null; isAdmin?: boolean }) => {
@@ -333,7 +333,7 @@ export default function MusicHoloApp() {
 
   const handleLogout = useCallback(async () => {
     if (isAppRuntime) clearLocalAuth();
-    else await fetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout" }) });
+    else await appFetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout" }) });
     setAuthUser(null);
     notify("info", "已退出登录");
     void library.loadFavorites();

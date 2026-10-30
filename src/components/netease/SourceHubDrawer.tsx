@@ -29,6 +29,7 @@ import {
 import type { CustomSourceScript } from "@/types/music";
 import { PLATFORMS, PLATFORM_MAP, type QualityKey } from "@/lib/platforms";
 import { safeJsonFetch } from "@/lib/apiClient";
+import { resolveService, sourceService } from "@/lib/services";
 import { adminHeaders, getAdminToken, isAdminAuthError, setAdminToken } from "@/lib/adminToken";
 
 interface SourceHubDrawerProps {
@@ -365,27 +366,9 @@ export default function SourceHubDrawer({
     setIsTesting(true);
     setTestOutput(null);
     try {
-      const json = await safeJsonFetch("/api/sources/resolve", {
-        sourceId: sourceId ?? null,
-        customCode: code,
-        sourceMode: "single",
-        quality: "128k",
-        musicInfo: {
-          id: "186016",
-          platform: "netease",
-          name: "晴天（测试）",
-          artist: "周杰伦",
-          album: "叶惠美",
-          duration: 269,
-          picUrl: "",
-          nativeParams: { songmid: "186016" },
-        },
-      }, 25000, adminHeaders()).catch((e) => {
-        // customCode 注入闸门在公网模式要求管理员令牌
-        if (isAdminAuthError(e?.message)) setShowTokenInput(true);
-        throw e;
-      });
-      setTestOutput(json);
+      const testInfo = { id: "186016", platform: "netease" as const, name: "晴天（测试）", artist: "周杰伦", album: "叶惠美", duration: 269, picUrl: "", nativeParams: { songmid: "186016" } };
+      const result = await resolveService.resolve({ musicInfo: testInfo, sourceId: sourceId ?? null, sourceMode: "single", quality: "128k", publicFallback: true });
+      setTestOutput(result.ok ? { success: true, data: result.data } : { success: false, error: result.error?.detail || "测试失败" });
     } catch (e: any) {
       setTestOutput({ success: false, error: e?.message || "测试失败" });
     } finally {

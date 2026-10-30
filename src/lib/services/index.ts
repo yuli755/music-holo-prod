@@ -237,6 +237,16 @@ export const catalogService = {
     }
   },
 
+  /** 评论（Android 直接走平台适配器） */
+  async comments(musicInfo: MusicInfo, limit = 20): Promise<ServiceResult<{ total: number; hot: unknown[]; latest: unknown[] }>> {
+    try {
+      const adapter = PLATFORM_ADAPTERS[musicInfo.platform];
+      if (APP_INTERNAL) return ok((await adapter?.getComments?.(musicInfo.id, limit)) ?? { total: 0, hot: [], latest: [] });
+      const json = await post<{ success: boolean; total?: number; hot?: unknown[]; latest?: unknown[]; error?: string }>(API.comments, { musicInfo, limit }, 15_000);
+      return json.success ? ok({ total: json.total ?? 0, hot: json.hot ?? [], latest: json.latest ?? [] }) : fail({ total: 0, hot: [], latest: [] }, json.error);
+    } catch (e) { return fail({ total: 0, hot: [], latest: [] }, e); }
+  },
+
   /** 歌词（含跨平台回退；yrc 为逐字歌词，可能为空） */
   async lyric(
     musicInfo: MusicInfo,

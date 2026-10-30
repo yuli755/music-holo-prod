@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Flame, Loader2, MessageSquare, ThumbsUp } from "lucide-react";
 import type { MusicInfo } from "@/types/music";
-import { safeJsonFetch } from "@/lib/apiClient";
+import { catalogService } from "@/lib/services";
 
 interface CommentItem {
   id: string;
@@ -55,15 +55,15 @@ export default function CommentsPanel({
   useEffect(() => {
     if (!track) return;
     let cancelled = false;
-    safeJsonFetch("/api/music/comments", { musicInfo: track, limit: 20 }, 15000)
-      .then((json) => {
+    catalogService.comments(track, 20)
+      .then((result) => {
         if (cancelled) return;
-        if (!json.success) throw new Error(json.error || "评论加载失败");
-        setTotal(json.total || 0);
-        onTotalChange?.(json.total || 0);
-        setHot(json.hot || []);
-        setLatest(json.latest || []);
-        setMatched(json.matchedName || null);
+        if (!result.ok) throw new Error(result.error?.detail || "评论加载失败");
+        setTotal(result.data.total || 0);
+        onTotalChange?.(result.data.total || 0);
+        setHot(result.data.hot as CommentItem[]);
+        setLatest(result.data.latest as CommentItem[]);
+        setMatched(null);
         setError(null);
       })
       .catch((e) => !cancelled && setError(e?.message || "评论加载失败"))

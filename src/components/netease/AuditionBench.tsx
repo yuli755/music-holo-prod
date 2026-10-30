@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import type { CustomSourceScript, RawPlatformTrack } from "@/types/music";
 import { PLATFORMS, QUALITY_OPTIONS, toLxMusicInfo, toMusicInfo, type QualityKey } from "@/lib/platforms";
-import { safeJsonFetch } from "@/lib/apiClient";
+import { resolveService } from "@/lib/services";
 import Dropdown from "@/components/ui/Dropdown";
 import HoloImage from "./HoloImage";
 
@@ -119,17 +119,11 @@ export default function AuditionBench({
     setOutcome(null);
     setBenchError(null);
     try {
-      const json = await safeJsonFetch("/api/sources/resolve", {
-        musicInfo,
-        sourceId,
-        sourceMode: sourceId ? "single" : "auto",
-        quality,
-        publicFallback,
-      });
+      const result = await resolveService.resolve({ musicInfo, sourceId, sourceMode: sourceId ? "single" : "auto", quality, publicFallback });
+      const json = result.ok ? { success: true, data: result.data } : { success: false, error: result.error?.detail || "解析失败" };
       setOutcome(json);
       if (json.success && json.data?.url) {
-        // 试听台内联播放：与主播放器一致，所有外链一律走同源代理
-        const playable = `/api/music/proxy?url=${encodeURIComponent(json.data.url)}`;
+        const playable = json.data.url;
         const a = audioRef.current ?? new Audio();
         audioRef.current = a;
         a.src = playable;

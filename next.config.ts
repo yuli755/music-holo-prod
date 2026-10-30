@@ -1,4 +1,4 @@
-﻿import type { NextConfig } from "next";
+import type { NextConfig } from "next";
 
 /**
  * 图片优化：平台封面统一经 /api/img 代理（图床域名白名单 + 7 天强缓存），

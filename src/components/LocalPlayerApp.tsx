@@ -31,6 +31,10 @@ export default function LocalPlayerApp() {
 
   const loadLibrary = async () => {
     try {
+      if (!Capacitor.isNativePlatform()) {
+        setMessage("请安装 Android App 后扫描本地音乐");
+        return;
+      }
       const permission = await LocalMusic.requestPermission();
       if (!permission.granted) {
         setMessage("请允许访问设备音乐文件");

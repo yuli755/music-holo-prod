@@ -22,8 +22,9 @@ function songKey(t: RawPlatformTrack): string {
 
 /** 兼容历史数据：RawPlatformTrack 或旧版 MusicInfo 结构 */
 function normalizeRow(row: unknown): RawPlatformTrack | null {
-  const r = row as { trackData?: Record<string, unknown>; platform?: string } | null;
-  const t = r?.trackData;
+  const r = row as ({ trackData?: Record<string, unknown>; platform?: string } & Partial<RawPlatformTrack>) | null;
+  // App-internal storage returns RawPlatformTrack directly; the server returns {trackData,...} rows.
+  const t = r?.trackData ?? (r?.id ? (r as unknown as Record<string, unknown>) : null);
   if (!t || !t.id) return null;
   if (Array.isArray(t.artists)) return t as unknown as RawPlatformTrack;
   return {

@@ -91,7 +91,7 @@ export default function StageQueueSheet({
               return (
                 <div
                   key={`${t.platformId}-${t.id}-${i}`}
-                  onDoubleClick={() => onPlay(i)}
+                  onClick={() => onPlay(i)}
                   draggable
                   onDragStart={() => {
                     dragFrom.current = i;
@@ -109,7 +109,7 @@ export default function StageQueueSheet({
                     e.preventDefault();
                     handleDrop(i);
                   }}
-                  className={`group flex cursor-grab items-center gap-3 border-b border-white/5 px-4 py-2.5 text-sm active:cursor-grabbing ${
+                  className={`group flex min-h-14 cursor-pointer cursor-grab items-center gap-3 border-b border-white/5 px-4 py-2.5 text-sm active:cursor-grabbing ${
                     dragOver === i
                       ? "bg-white/10 ring-1 ring-inset ring-[var(--holo-red)]/30"
                       : active
@@ -134,15 +134,15 @@ export default function StageQueueSheet({
                   <span className="font-mono text-xs text-white/40">{formatTime(t.duration || 0)}</span>
                   <div className="flex opacity-0 transition group-hover:opacity-100">
                     <button
-                      onClick={() => onPlay(i)}
-                      className="rounded-full p-1 text-[var(--holo-red)] hover:bg-white/10"
+                      onClick={(e) => { e.stopPropagation(); onPlay(i); }}
+                      className="rounded-full p-2 text-[var(--holo-red)] hover:bg-white/10"
                       title="播放这首"
                       aria-label={`播放 ${t.name}`}
                     >
                       <Play className="h-3.5 w-3.5 fill-current" />
                     </button>
                     <button
-                      onClick={() => onRemove(i)}
+                      onClick={(e) => { e.stopPropagation(); onRemove(i); }}
                       className="rounded-full p-1 text-white/45 transition hover:bg-white/10 hover:text-[var(--holo-red)]"
                       title="从列表移除"
                       aria-label={`从播放列表移除 ${t.name}`}

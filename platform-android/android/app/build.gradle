@@ -38,6 +38,8 @@ dependencies {
     implementation project(':capacitor-android')
     // 媒体样式通知（MediaStyle）：让常驻播放通知与系统媒体控件外观一致
     implementation "androidx.media:media:1.7.0"
+    implementation "androidx.media3:media3-exoplayer:1.8.0"
+    implementation "androidx.media3:media3-common:1.8.0"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

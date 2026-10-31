@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isAppRuntime } from "@/lib/appRuntime";
+import { registerPlugin } from "@capacitor/core";
 import { appLocalStore } from "@/lib/appLocalStore";
 import type { LyricLine, MusicInfo, RawPlatformTrack, ResolvedAudioResult } from "@/types/music";
 import { toMusicInfo, trackKey, type PlayMode, type QualityKey } from "@/lib/platforms";
@@ -63,6 +64,8 @@ const AUTO_SKIP_LIMIT = 5;
  * 音量设为接近 0 而不是 0：部分移动端浏览器会把整条音频会话判定为「静音」，
  * 从而不再为它保留后台播放通道，保活也就失效。
  */
+const NativeAudio = registerPlugin<{ load: (o: { url: string }) => Promise<unknown>; play: () => Promise<unknown>; pause: () => Promise<unknown>; stop: () => Promise<unknown>; seek: (o: { position: number }) => Promise<unknown>; getState: () => Promise<{ playing?: boolean; position?: number; duration?: number }> }>("NativeAudio");
+
 const SILENT_KEEPALIVE_WAV =
   "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
 
@@ -564,6 +567,11 @@ export function usePlayer(deps: PlayerDeps) {
 
   const playUrl = useCallback(
     (url: string, candidates?: Array<{ url: string }>) => {
+      if (isAppRuntime) {
+        void NativeAudio.load({ url }).then(() => NativeAudio.play()).catch(() => {});
+        setIsPlaying(true);
+        return;
+      }
       const a = ensureAudio();
       const playable = toPlayable(url);
       triedRef.current = new Set([playable]);
@@ -821,6 +829,10 @@ export function usePlayer(deps: PlayerDeps) {
 
   /* ---------------- 传输控制 ---------------- */
   const toggle = useCallback(() => {
+    if (isAppRuntime) {
+      void NativeAudio.getState().then((state) => state.playing ? NativeAudio.pause() : NativeAudio.play()).catch(() => {});
+      return;
+    }
     const a = audioRef.current;
     if (!a || !a.src) {
       if (rawRef.current) void play(rawRef.current, { addToQueue: false });

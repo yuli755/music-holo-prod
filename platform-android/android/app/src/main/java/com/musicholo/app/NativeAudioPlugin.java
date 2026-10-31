@@ -66,11 +66,15 @@ public class NativeAudioPlugin extends Plugin {
 
     @PluginMethod public void load(PluginCall call) {
         String url = call.getString("url", "");
+        String title = call.getString("title", "Music Holo");
+        String artist = call.getString("artist", "");
+        String artwork = call.getString("artwork", "");
         if (url.isEmpty()) { call.reject("URL_REQUIRED"); return; }
         try {
             ExoPlayer p = ensurePlayer();
             p.setMediaItem(MediaItem.fromUri(url));
             p.prepare();
+            Log.i(TAG, "loaded: " + title + " / " + artist + " url=" + url.substring(0, Math.min(url.length(), 80)));
             call.resolve(state());
         } catch (Throwable t) { Log.e(TAG, "load failed", t); call.reject("LOAD_FAILED", t.getMessage()); }
     }

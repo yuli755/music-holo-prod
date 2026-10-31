@@ -182,7 +182,7 @@ export default function PlayerBar(props: PlayerBarProps) {
         onClick={seekFromEvent}
         onMouseMove={handleProgressMove}
         onMouseLeave={() => setHoverTime(null)}
-        className="group relative h-[5px] cursor-pointer bg-[#e4e6ef] transition-[height] duration-200 hover:h-2"
+        className="group relative h-3 cursor-pointer bg-[#e4e6ef] transition-[height] duration-200 hover:h-3.5"
         role="slider"
         aria-label="播放进度"
         aria-valuemin={0}
@@ -418,7 +418,7 @@ export default function PlayerBar(props: PlayerBarProps) {
               onClick={seekFromEvent}
               onMouseMove={handleProgressMove}
               onMouseLeave={() => setHoverTime(null)}
-              className="group relative h-1 flex-1 cursor-pointer rounded-full bg-[#e1e3ec] transition-all hover:h-1.5"
+              className="group relative h-3 flex-1 cursor-pointer rounded-full bg-[#e1e3ec] transition-all hover:h-3.5"
               role="slider"
               aria-label="播放进度"
               aria-valuemin={0}

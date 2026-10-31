@@ -1,6 +1,7 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import { useDragSeek } from "@/hooks/useDragSeek";
 import {
   Play,
   Pause,
@@ -114,7 +115,6 @@ export default function PlayerBar(props: PlayerBarProps) {
     isFav,
   } = props;
 
-  const [hoverTime, setHoverTime] = useState<number | null>(null);
   const [qualityOpen, setQualityOpen] = useState(false);
   const [speedOpen, setSpeedOpen] = useState(false);
   /** 歌曲操作面板（对标网易云「更多菜单」/ QQ 歌曲面板） */
@@ -159,53 +159,9 @@ export default function PlayerBar(props: PlayerBarProps) {
       : Repeat;
   const VolIcon = volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
 
-  const [isSeeking, setIsSeeking] = useState(false);
-  /**
-   * 拖拽态同时存进 ref。
-   *
-   * 真机 bug（2026-10-31）：pointermove 原先读 state 里的 isSeeking，
-   * 而 pointerdown 的 setIsSeeking(true) 要等下一次渲染才可见 ——
-   * 同一轮指针序列里的 pointermove 处理器仍是旧闭包，读到 false 后
-   * 直接 return，于是「按下就拖」整段移动全部丢失，进度条看起来
-   * 完全不响应拖拽。ref 同步写入，事件处理器总能读到当前值。
-   */
-  const seekingRef = useRef(false);
-  const seekFromPoint = (el: HTMLDivElement, clientX: number) => {
-    if (duration <= 0) return 0;
-    const rect = el.getBoundingClientRect();
-    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    return ratio * duration;
-  };
-  const beginProgressSeek = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (duration <= 0) return;
-    // 指针捕获让手指滑出进度条范围后依然收到事件；个别 WebView 没有该 API
-    if (typeof e.currentTarget.setPointerCapture === "function") {
-      try {
-        e.currentTarget.setPointerCapture(e.pointerId);
-      } catch {
-        /* 捕获失败不影响后续事件，继续走普通冒泡 */
-      }
-    }
-    seekingRef.current = true;
-    setIsSeeking(true);
-    setHoverTime(seekFromPoint(e.currentTarget, e.clientX));
-  };
-  const updateProgressSeek = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!seekingRef.current || duration <= 0) return;
-    setHoverTime(seekFromPoint(e.currentTarget, e.clientX));
-  };
-  const finishProgressSeek = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!seekingRef.current || duration <= 0) return;
-    const next = seekFromPoint(e.currentTarget, e.clientX);
-    seekingRef.current = false;
-    setIsSeeking(false);
-    setHoverTime(null);
-    props.onSeek(next);
-  };
-  const cancelProgressSeek = () => {
-    seekingRef.current = false;
-    setIsSeeking(false);
-  };
+  // 拖拽逻辑收口到 useDragSeek，和歌词全屏页共用同一套语义
+  const dragSeek = useDragSeek({ duration, onSeek: props.onSeek });
+  const isSeeking = dragSeek.isSeeking;
 
   /**
    * 进度条显示值：拖拽时跟手指走，否则跟播放位置。
@@ -214,13 +170,14 @@ export default function PlayerBar(props: PlayerBarProps) {
    * 否则会出现上次的 bug：只给桌面条接了拖拽预览，移动端那条
    * 仍直接读 currentTime，于是手机上拖拽既不动指示也不动填充。
    */
-  const displayTime = isSeeking && hoverTime !== null ? hoverTime : currentTime;
+  const dragPreview = dragSeek.previewTime;
+  const displayTime = isSeeking && dragPreview !== null ? dragPreview : currentTime;
   const pct = duration > 0 ? Math.min(100, Math.max(0, (displayTime / duration) * 100)) : 0;
 
   const handleProgressMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (duration <= 0) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    setHoverTime(Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * duration);
+    dragSeek.setPreviewTime(Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * duration);
   };
 
   return (
@@ -231,13 +188,9 @@ export default function PlayerBar(props: PlayerBarProps) {
     >
       {/* 薄型全息进度条 */}
       <div
-        onPointerDown={beginProgressSeek}
-        onPointerMove={updateProgressSeek}
-        onPointerUp={finishProgressSeek}
-        onPointerCancel={finishProgressSeek}
-        onLostPointerCapture={cancelProgressSeek}
+        {...dragSeek.handlers}
         onMouseMove={!isSeeking ? handleProgressMove : undefined}
-        onMouseLeave={() => !isSeeking && setHoverTime(null)}
+        onMouseLeave={() => !isSeeking && dragSeek.setPreviewTime(null)}
         className="group relative h-3 cursor-pointer touch-none select-none bg-[#e4e6ef] transition-[height] duration-200 hover:h-3.5"
         role="slider"
         aria-label="播放进度"
@@ -256,12 +209,12 @@ export default function PlayerBar(props: PlayerBarProps) {
         >
           <span className="absolute -right-1 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full border-2 border-white bg-[#d92c48] opacity-0 shadow-[0_0_12px_rgba(217,44,72,.65)] transition group-hover:opacity-100" />
         </div>
-        {hoverTime !== null && (
+        {dragPreview !== null && (
           <span
             className="pointer-events-none absolute -top-8 -translate-x-1/2 rounded-md bg-[#191b2a] px-2 py-1 text-[10px] font-mono text-white shadow"
-            style={{ left: `${(hoverTime / duration) * 100}%` }}
+            style={{ left: `${(dragPreview / duration) * 100}%` }}
           >
-            {formatTime(hoverTime)}
+            {formatTime(dragPreview)}
           </span>
         )}
       </div>
@@ -476,13 +429,9 @@ export default function PlayerBar(props: PlayerBarProps) {
           <div className="hidden sm:flex w-full items-center gap-2 text-[11px] text-[#9295a5]">
             <span className="w-10 shrink-0 text-right font-mono tabular-nums">{formatTime(currentTime)}</span>
             <div
-              onPointerDown={beginProgressSeek}
-              onPointerMove={updateProgressSeek}
-              onPointerUp={finishProgressSeek}
-              onPointerCancel={finishProgressSeek}
-              onLostPointerCapture={cancelProgressSeek}
+              {...dragSeek.handlers}
               onMouseMove={!isSeeking ? handleProgressMove : undefined}
-              onMouseLeave={() => !isSeeking && setHoverTime(null)}
+              onMouseLeave={() => !isSeeking && dragSeek.setPreviewTime(null)}
               className="group relative h-3 flex-1 cursor-pointer touch-none select-none rounded-full bg-[#e1e3ec] transition-all hover:h-3.5"
               role="slider"
               aria-label="播放进度"
@@ -503,12 +452,12 @@ export default function PlayerBar(props: PlayerBarProps) {
                 className="absolute left-0 top-1/2 h-2 w-2 -translate-y-1/2 rounded-full bg-white opacity-0 shadow transition group-hover:opacity-100"
                 style={{ left: `calc(${pct}% - 4px)` }}
               />
-              {hoverTime !== null && (
+              {dragPreview !== null && (
                 <span
                   className="pointer-events-none absolute -top-7 -translate-x-1/2 rounded-md bg-[#191b2a] px-2 py-0.5 text-[10px] font-mono text-white shadow"
-                  style={{ left: `${(hoverTime / duration) * 100}%` }}
+                  style={{ left: `${(dragPreview / duration) * 100}%` }}
                 >
-                  {formatTime(hoverTime)}
+                  {formatTime(dragPreview)}
                 </span>
               )}
             </div>

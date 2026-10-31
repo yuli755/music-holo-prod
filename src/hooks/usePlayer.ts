@@ -187,10 +187,24 @@ export function usePlayer(deps: PlayerDeps) {
     if (!isAppRuntime) return;
     const sub = NativeAudio.addListener("progress", (data) => {
       const positionSec = Number(data.position || 0) / 1000;
+      const durationSec = Number(data.duration || 0) / 1000;
       const playing = Boolean(data.playing);
-      setCurrentTime(positionSec);
-      setDuration(Number(data.duration || 0) / 1000);
-      setIsPlaying(playing);
+
+      /**
+       * 原生 progress 每 500ms 到达一次。原先这里无条件写三个 state，
+       * 等于每秒两次把整棵播放器子树（含歌词、可视化）推上重渲染 ——
+       * 真机实测这正是播放时的卡顿来源。
+       *
+       * 现在只在值真的变化时写入：
+       *  - 位置按整秒粒度比较（UI 只显示到秒，亚秒级更新没人看得见）；
+       *  - duration 与 playing 本来就很少变，做等值判断即可跳过。
+       */
+      setCurrentTime((prev) =>
+        Math.floor(prev) === Math.floor(positionSec) ? prev : positionSec
+      );
+      setDuration((prev) => (Math.abs(prev - durationSec) < 0.5 ? prev : durationSec));
+      setIsPlaying((prev) => (prev === playing ? prev : playing));
+
       // 播放心跳：锁屏时无线 ADB 会断开，靠应用自己留痕才能回溯后台播放是否连续
       if (playing) savePlaybackHeartbeat(infoRef.current?.name || "", positionSec);
     });
@@ -453,7 +467,10 @@ export function usePlayer(deps: PlayerDeps) {
     a.volume = volumeRef.current;
     a.playbackRate = playbackRateRef.current;
     a.ontimeupdate = () => {
-      setCurrentTime(a.currentTime);
+      // 浏览器 timeupdate 约每 250ms 触发；UI 只显示到秒，跨秒才重渲染
+      setCurrentTime((prev) =>
+        Math.floor(prev) === Math.floor(a.currentTime) ? prev : a.currentTime
+      );
       // 真正播出声音（进度越过 1s）才判定链路健康，清零连续失败计数
       if (a.currentTime > 1 && autoSkipRef.current !== 0) autoSkipRef.current = 0;
       // 同一首歌只上报一次，避免拖动进度条把播放次数刷成几十次

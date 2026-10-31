@@ -41,6 +41,7 @@ import type { HoloThemeId } from "@/lib/settings";
 import { saveSettings, useSettings } from "@/lib/settings";
 import { LyricFlowText } from "./LyricFlow";
 import { useLyricWaveVars } from "@/hooks/useLyricEnergy";
+import { useDragSeek } from "@/hooks/useDragSeek";
 import { cx } from "@/components/ui";
 import { LyricSceneLayer } from "./LyricScene";
 import { LYRIC_SCENE_LIST, resolveScene, sceneForm, sceneStyleVars, stageTotalOf, type LyricSceneId } from "@/lib/lyricScene";
@@ -459,16 +460,15 @@ export default function LyricStage(props: LyricStageProps) {
     };
   }, [colorSrc]);
 
+  // 进度条拖拽：必须在下面的早期 return 之前调用，否则违反 Hook 规则
+  const dragSeek = useDragSeek({ duration, onSeek });
+
   const stageTrack = track ?? devFallback;
   if (!isOpen || !stageTrack) return null;
 
-  const pct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
-
-  const seekFromEvent = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (duration <= 0) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    onSeek(Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * duration);
-  };
+  // 拖拽时进度与时间读数都跟手指走，松手才真正定位
+  const displayTime = dragSeek.isSeeking && dragSeek.previewTime !== null ? dragSeek.previewTime : currentTime;
+  const pct = duration > 0 ? Math.min(100, (displayTime / duration) * 100) : 0;
 
   return (
     <div
@@ -897,13 +897,18 @@ export default function LyricStage(props: LyricStageProps) {
             {formatTime(currentTime)}
           </span>
           <div
-            onClick={seekFromEvent}
-            className="group relative flex flex-1 cursor-pointer items-center py-2.5"
+            {...dragSeek.handlers}
+            className="group relative flex flex-1 cursor-pointer touch-none select-none items-center py-2.5"
             role="slider"
             aria-label="播放进度"
             aria-valuemin={0}
             aria-valuemax={Math.floor(duration)}
-            aria-valuenow={Math.floor(currentTime)}
+            aria-valuenow={Math.floor(displayTime)}
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowRight") onSeek(Math.min(duration, currentTime + 5));
+              if (e.key === "ArrowLeft") onSeek(Math.max(0, currentTime - 5));
+            }}
           >
             <div className="relative h-1 w-full rounded-full bg-white/20 group-hover:h-1.5">
               <div className="absolute inset-y-0 left-0 rounded-full bg-[#c20c0c]" style={{ width: `${pct}%` }} />

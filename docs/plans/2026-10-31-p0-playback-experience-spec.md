@@ -54,6 +54,10 @@ PLAYING
 - [x] 修复播放进度条无法拖拽（改为 Pointer Events，触屏与鼠标统一；`touch-action:none` 防止滚动抢占手势；保留键盘与 `aria-valuenow`）。
 - [x] 原生播放失败接入候选源恢复链路（`NativeAudio` error 与 play 失败均逐个尝试候选，成功回到 `idle`，全部失败置 `failed`）。
 - [x] 定位锁屏取证断连根因并提供替代方案（无线 ADB 在锁屏瞬间被 WiFi 省电切断，改用应用侧播放心跳 `src/lib/playbackHeartbeat.ts` 留痕，14 项单元测试覆盖）。
+- [x] **真机验收：进度条拖拽与定位全链路通过**（2026-10-31 17:16，设备 22021211RC）。证据：按下 15% → `aria-valuenow=26`；拖到 60% → `aria-valuenow=107`（目标 107，填充同步到 60%）；松手 → logcat `seek to 107400ms`；释放后连续 5 次采样稳定为 `107`，不再回落。
+- [x] **真机验收：播放心跳生效**（心跳记录 `{"title":"谁的错","positionSec":105,"wallClockMs":1793438830971,"visible":true}`）。
+- [x] **真机验收：前台服务与通知**（`ServiceRecord{...BackgroundAudioService}`、`isForeground=true foregroundId=1001 types=00000002`、`Notification(channel=music_holo_playback ... category=transport actions=2 vis=PUBLIC)`）。
+- [x] 修复 Capacitor 资源布局错误（`webDir` 为 `public`，但构建流程把导出产物放进 `assets/out`，导致 `assets/public/index.html` 缺失、WebView 固定报 `ERR_CONNECTION_REFUSED`；现已改为把导出产物复制为 `public` 再合并静态资源）。
 - [ ] 验收后台/锁屏/音频焦点矩阵（已实证：2026-10-31 15:38 真机播放 `PLAYING`，position 由 7695ms 持续推进至 139249ms，证明前台播放连续；锁屏按键触发无线 ADB 断连，锁屏/通知栏/音频焦点仍需 USB 调试或心跳回读补齐）。
 - [ ] 验收进度条触屏拖拽真机行为（修复已合并并构建进 APK，等待设备在线后在触屏上确认拖拽与释放定位）。
 - [ ] 汇总最终 P0 回归报告（待设备恢复后按 `docs/plans/2026-10-31-p0-device-runbook.md` 补齐媒体错误、进度保持、锁屏/通知栏/音频焦点证据）。

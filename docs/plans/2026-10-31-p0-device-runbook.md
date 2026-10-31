@@ -62,6 +62,28 @@ audio.load();
 
 使用系统音频焦点抢占场景，记录短暂焦点丢失时暂停/降音量，焦点恢复后按策略继续；保留 logcat 和 MediaSession 输出。
 
+## 构建产物必须放进 assets/public
+
+`capacitor.config.json` 的 `webDir` 是 `public`，Capacitor 从 `assets/public/index.html` 加载页面。若把 Next 静态导出产物复制到 `assets/out`，`assets/public/index.html` 不存在，WebView 会固定报：
+
+```text
+net::ERR_CONNECTION_REFUSED      location.href = chrome-error://chromewebdata/
+```
+
+正确做法是把导出产物复制为 `public`，再把仓库 `public/` 下的静态资源合并进去：
+
+```powershell
+$a = 'platform-android\android\app\src\main\assets'
+Remove-Item "$a\public","$a\out" -Recurse -Force -ErrorAction SilentlyContinue
+Copy-Item 'out' "$a\public" -Recurse -Force
+Get-ChildItem 'public' -Force | ForEach-Object {
+  Copy-Item $_.FullName "$a\public\$($_.Name)" -Recurse -Force
+}
+Copy-Item 'capacitor.config.json' "$a\capacitor.config.json" -Force
+```
+
+构建前后都要确认 `assets/public/index.html` 存在，否则装上去就是白屏报错。
+
 ## 真机操作的三个硬约束（实测）
 
 ### 1. 不要用 `pm clear`

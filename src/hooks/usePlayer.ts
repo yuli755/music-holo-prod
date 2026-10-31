@@ -1165,10 +1165,14 @@ export function usePlayer(deps: PlayerDeps) {
     // 恢复会话用（同时拉取对应歌词，保证悬浮窗与全屏歌词就绪）
     restoreTrack: (raw: RawPlatformTrack) => {
       const info = toMusicInfo(raw);
+      resolvedRef.current = null;
+      setResolved(null);
+      setFailure(null);
       rawRef.current = raw;
       infoRef.current = info;
       setCurrentTrack(info);
       setDuration(info.duration);
+      setIsResolving(false);
       void loadLyrics(info, depsRef.current.getSourceId());
     },
     applySettings: (s: { volume: number; playMode: PlayMode; quality: QualityKey; playbackRate?: number }) => {

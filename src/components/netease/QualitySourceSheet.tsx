@@ -173,6 +173,7 @@ export default function QualitySourceSheet(props: QualitySourceSheetProps) {
                 return (
                   <button
                     key={o.value}
+                     data-testid={`quality-option-${o.value}`}
                     type="button"
                     onClick={() => {
                       onQuality(o.value);

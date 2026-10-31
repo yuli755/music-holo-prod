@@ -823,6 +823,7 @@ export function SettingsPage({
                   onChange={(e) => onVolume(Number(e.target.value))}
                   className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[#e4e6ef] accent-[var(--holo-red)]"
                   aria-label="音量"
+                   data-testid="settings-volume"
                 />
               </div>
             </SettingRow>

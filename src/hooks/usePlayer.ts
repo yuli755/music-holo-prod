@@ -320,6 +320,7 @@ export function usePlayer(deps: PlayerDeps) {
         audio.src = first;
         audio.load();
         void audio.play().catch(() => {});
+        setRecoveryState("idle");
         depsRef.current.notify("info", MESSAGE.linkExpired);
         return;
       }

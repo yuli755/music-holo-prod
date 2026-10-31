@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isAppRuntime } from "@/lib/appRuntime";
+import { isAppRuntime, readNetworkState, onNetworkChange } from "@/lib/appRuntime";
 import { registerPlugin } from "@capacitor/core";
 import { appLocalStore } from "@/lib/appLocalStore";
 import type { LyricLine, MusicInfo, RawPlatformTrack, ResolvedAudioResult } from "@/types/music";
@@ -14,9 +14,11 @@ import { ERROR_CODE, toAppError, type AppError } from "@/lib/errors";
 import { decideResumeAction, readBufferedRanges } from "@/lib/mediaSeek";
 import { savePlaybackHeartbeat } from "@/lib/playbackHeartbeat";
 import { pushNativeSpectrum } from "@/hooks/useLyricEnergy";
+import { decideQuality, shouldSwitchQuality, autoQualityApplies } from "@/lib/networkQuality";
 import {
   clearPlaybackProgress,
   loadPlaybackProgress,
+  loadSettings,
   savePlaybackProgress,
   saveSettings,
   useSettings,
@@ -1060,18 +1062,58 @@ export function usePlayer(deps: PlayerDeps) {
     saveSettings({ volume: v });
   }, []);
 
-  const changeQuality = useCallback(
-    (q: QualityKey) => {
+  /**
+   * 应用一个音质档位。
+   *
+   * byUser 为 true 表示用户在音质菜单里手动选择 —— 这会关闭自动选档，
+   * 因为明确的用户意愿优先于自动优化；自动策略触发时传 false。
+   */
+  const applyQuality = useCallback(
+    (q: QualityKey, byUser: boolean, reason?: string) => {
       setQuality(q);
       qualityRef.current = q;
-      saveSettings({ quality: q });
+      saveSettings(byUser ? { quality: q, autoQuality: false } : { quality: q });
       if (rawRef.current && (audioRef.current?.src || failure)) {
-        depsRef.current.notify("info", MESSAGE.qualityChanging(q));
+        depsRef.current.notify("info", reason || MESSAGE.qualityChanging(q));
         void play(rawRef.current, { addToQueue: false });
       }
     },
     [failure, play]
   );
+
+  const changeQuality = useCallback(
+    (q: QualityKey) => applyQuality(q, true),
+    [applyQuality]
+  );
+
+  /** 自动策略触发的切换：不关闭自动开关，并带上网络理由文案 */
+  const changeQualityAuto = useCallback(
+    (q: QualityKey, reason?: string) => applyQuality(q, false, reason),
+    [applyQuality]
+  );
+
+  /**
+   * 按网络类型自动选档。
+   *
+   * 只在用户没有手动锁定音质时生效，且仅当目标档位真的变化才切换 ——
+   * 切换会打断正在播放的流，频繁抖动比音质略低难受得多。
+   */
+  useEffect(() => {
+    const evaluate = () => {
+      const settings = loadSettings();
+      if (!autoQualityApplies(settings.autoQuality !== false, false)) return;
+      const net = readNetworkState();
+      const decision = decideQuality({
+        kind: net.kind,
+        generation: net.generation,
+        saveData: net.saveData,
+      });
+      if (!shouldSwitchQuality(qualityRef.current, decision.quality)) return;
+      applyQuality(decision.quality, false, decision.reason);
+    };
+    evaluate();
+    return onNetworkChange(evaluate);
+  }, [applyQuality]);
 
   const cycleMode = useCallback(() => {
     setPlayMode((prev) => {
@@ -1243,6 +1285,7 @@ export function usePlayer(deps: PlayerDeps) {
     seek,
     changeVolume,
     changeQuality,
+    changeQualityAuto,
     cycleMode,
     setPlayMode: setPlayModeDirect,
     changePlaybackRate,

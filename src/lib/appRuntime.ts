@@ -26,6 +26,70 @@ export function appImageUrl(url: string): string {
  * AnalyserNode 拿不到数据。原生侧在音频处理链上做 FFT 并推送频带能量，
  * 这是沉浸式 3D 可视化唯一的真实数据源。舞台打开时订阅，离开时退订。
  */
+/**
+ * 读取当前网络状态。
+ *
+ * 不引入 @capacitor/network：Android WebView 原生支持 navigator.connection，
+ * 能同时拿到连接类型、蜂窝世代近似值和系统省流量开关，够用且零新依赖。
+ */
+export function readNetworkState(): {
+  kind: "wifi" | "cellular" | "ethernet" | "unknown" | "none";
+  generation: "2g" | "3g" | "4g" | "5g" | "unknown";
+  saveData: boolean;
+} {
+  const fallback = { kind: "unknown" as const, generation: "unknown" as const, saveData: false };
+  if (typeof navigator === "undefined") return fallback;
+  if (navigator.onLine === false) {
+    return { kind: "none", generation: "unknown", saveData: false };
+  }
+  const conn = (
+    navigator as Navigator & {
+      connection?: { type?: string; effectiveType?: string; saveData?: boolean };
+    }
+  ).connection;
+  if (!conn) return fallback;
+
+  const rawType = (conn.type || "").toLowerCase();
+  const kind =
+    rawType === "wifi"
+      ? ("wifi" as const)
+      : rawType === "ethernet"
+      ? ("ethernet" as const)
+      : rawType === "cellular"
+      ? ("cellular" as const)
+      : rawType === "none"
+      ? ("none" as const)
+      : ("unknown" as const);
+
+  const et = (conn.effectiveType || "").toLowerCase();
+  const generation =
+    et === "slow-2g" || et === "2g"
+      ? ("2g" as const)
+      : et === "3g"
+      ? ("3g" as const)
+      : et === "4g"
+      ? ("4g" as const)
+      : et === "5g"
+      ? ("5g" as const)
+      : ("unknown" as const);
+
+  return { kind, generation, saveData: !!conn.saveData };
+}
+
+/** 订阅网络变化；返回退订函数。不支持时返回空操作。 */
+export function onNetworkChange(handler: () => void): () => void {
+  if (typeof navigator === "undefined" || typeof window === "undefined") return () => {};
+  const conn = (navigator as Navigator & { connection?: EventTarget }).connection;
+  conn?.addEventListener?.("change", handler);
+  window.addEventListener("online", handler);
+  window.addEventListener("offline", handler);
+  return () => {
+    conn?.removeEventListener?.("change", handler);
+    window.removeEventListener("online", handler);
+    window.removeEventListener("offline", handler);
+  };
+}
+
 export async function setNativeSpectrumEnabled(enabled: boolean): Promise<void> {
   if (!isAppRuntime) return;
   try {

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 /**
  * 页面组合层：
@@ -432,6 +432,8 @@ export function SettingsPage({
   strategy,
   onStrategyChange,
   publicFallback,
+  autoQuality,
+  onAutoQuality,
   onPublicFallback,
   onOpenHub,
   onOpenBench,
@@ -462,6 +464,8 @@ export function SettingsPage({
   strategy: "single" | "auto";
   onStrategyChange: (s: "single" | "auto") => void;
   publicFallback: boolean;
+  autoQuality: boolean;
+  onAutoQuality: (v: boolean) => void;
   onPublicFallback: (v: boolean) => void;
   onOpenHub: () => void;
   onOpenBench: () => void;
@@ -744,7 +748,21 @@ export function SettingsPage({
             歌词相关的一切都在「歌词」分区，网络与排障在「关于 · 排障」。 */}
         {section === "playback" && (
           <Surface className="animate-fade-in overflow-hidden">
-            <SettingRow icon={Activity} title="默认音质" desc="影响解析器拉取的直链规格">
+            {/* 自动选档放在音质之上：先决定「谁来选」，再展示「选了什么」 */}
+            <SettingRow
+              icon={Waves}
+              title="按网络自动选音质"
+              desc="WiFi / 5G 用无损，4G 用 320k，弱网或省流量用 128k。手动选择音质会关闭自动"
+            >
+              <div className="flex justify-start sm:justify-end">
+                <Toggle on={autoQuality} onChange={onAutoQuality} label="按网络自动选音质开关" />
+              </div>
+            </SettingRow>
+            <SettingRow
+              icon={Activity}
+              title="默认音质"
+              desc={autoQuality ? "当前由网络状况自动决定；手动选择将关闭自动" : "影响解析器拉取的直链规格"}
+            >
               <div className="flex flex-wrap gap-1.5">
                 {qualityCompact.map((q) => (
                   <button

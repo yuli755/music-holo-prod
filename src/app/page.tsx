@@ -11,7 +11,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Disc3, Eraser, Heart, History, ListPlus, Play, PlayCircle, Users, ChevronDown } from "lucide-react";
 import BackToTop from "@/components/BackToTop";
 import HoloImage from "@/components/netease/HoloImage";
-import { isAppRuntime, readLocalAuth, clearLocalAuth, appFetch } from "@/lib/appRuntime";
+import { isAppRuntime, readLocalAuth, clearLocalAuth, appFetch, readNetworkState } from "@/lib/appRuntime";
+import { decideQuality } from "@/lib/networkQuality";
 import { catalogService, libraryService, playlistImportService } from "@/lib/services";
 
 import type { CustomSourceScript, RawPlatformTrack } from "@/types/music";
@@ -1688,6 +1689,21 @@ export default function MusicHoloApp() {
               onStrategyChange={changeStrategy}
               publicFallback={publicFallback}
               onPublicFallback={changePublicFallback}
+              autoQuality={appSettings.autoQuality !== false}
+              onAutoQuality={(v) => {
+                saveSettings({ autoQuality: v });
+                // 开启时立刻按当前网络决策一次，用户不用等网络事件
+                if (v) {
+                  const net = readNetworkState();
+                  const d = decideQuality({
+                    kind: net.kind,
+                    generation: net.generation,
+                    saveData: net.saveData,
+                  });
+                  if (d.quality !== player.quality) player.changeQualityAuto(d.quality, d.reason);
+                  else notify("info", d.reason);
+                }
+              }}
               onOpenHub={() => setHubOpen(true)}
               onOpenBench={() => setBenchOpen(true)}
               authUser={authUser}

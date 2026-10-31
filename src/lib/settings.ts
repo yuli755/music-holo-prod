@@ -44,6 +44,15 @@ export interface PersistedSettings {
   visualTheme: HoloThemeId;
   strategy: ResolveStrategy;
   quality: QualityKey;
+  /**
+   * 按网络类型自动选择音质。
+   *
+   * 开启后：WiFi / 5G 用无损，4G 用 320k，2G/3G 与省流量模式用 128k。
+   * 实测无损约 1660 kbps、高品质约 321 kbps，相差约 5 倍，移动数据下
+   * 固定无损既烧流量也更容易因带宽不足而卡顿。
+   * 用户在音质菜单里手动选过档位即视为锁定，自动策略随即让位。
+   */
+  autoQuality: boolean;
   /** 自动信任音源脚本的网络请求（不再逐域名确认） */
   autoTrustSources: boolean;
   /** 自定义音源全部失败时自动启用平台公开直链兜底 */
@@ -292,6 +301,8 @@ export const DEFAULT_SETTINGS: PersistedSettings = {
   visualTheme: "crimson",
   strategy: "auto",
   quality: "320k",
+  // 默认开启自动选档：WiFi 下自动享受无损，移动数据下自动收敛
+  autoQuality: true,
   autoTrustSources: true,
   publicFallback: true,
   volume: 0.8,

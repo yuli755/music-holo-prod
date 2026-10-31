@@ -299,7 +299,7 @@ export default function PlayerBar(props: PlayerBarProps) {
             <div className="mt-1 hidden items-center gap-1.5 sm:flex">
               <span className="truncate text-[9px] text-[#aaadbb]">{sourceName}</span>
               {recoveryState === "recovering" && (
-                <span className="inline-flex shrink-0 items-center rounded bg-amber-50 px-1 py-px text-[9px] font-medium text-amber-700">正在切换音源…</span>
+                <span data-testid="source-recovery-indicator" role="status" aria-live="polite" className="inline-flex shrink-0 items-center rounded bg-amber-50 px-1 py-px text-[9px] font-medium text-amber-700">正在切换音源…</span>
               )}
               {track && props.actualQuality && (
                 <span

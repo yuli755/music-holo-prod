@@ -1962,7 +1962,14 @@ export default function MusicHoloApp() {
             return next;
           })
         }
-        getAudio={() => player.audioRef.current}
+        /**
+         * App 内播放走原生 Media3，WebView 里没有 <audio> 元素，
+         * player.audioRef.current 恒为 null —— 频谱分析拿不到任何数据。
+         * 但传入非空 getter 会让 3D 可视化照常建 WebGL 上下文并全速跑
+         * rAF 渲染循环，白耗 GPU 和主线程，这正是歌词页卡顿的来源。
+         * 这里直接传 undefined，可视化组件会走静态兜底形态。
+         */
+        getAudio={isAppRuntime ? undefined : () => player.audioRef.current}
         primaryColor={activeTheme.primary}
         onChangeQuality={(q: QualityKey) => player.changeQuality(q)}
         onPlayTrack={playTrack}

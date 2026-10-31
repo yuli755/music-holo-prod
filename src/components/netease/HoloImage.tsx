@@ -58,7 +58,14 @@ export default function HoloImage({
   fallbackChar,
 }: HoloImageProps) {
   const [loaded, setLoaded] = useState(false);
-  const [useDirectFallback, setUseDirectFallback] = useState(false);
+  /**
+   * App 内直接从直连起步。
+   *
+   * 静态导出（output: "export"）没有 /_next/image 优化端点，真机抓包实测
+   * 该请求返回 Content-Type: text/html 的错误页。原先每张封面都要先白跑
+   * 一次失败请求，等 onError 才切直连 —— 列表滚动时这是实打实的卡顿来源。
+   */
+  const [useDirectFallback, setUseDirectFallback] = useState(isAppRuntime);
   const [failed, setFailed] = useState(false);
 
   // 当切换曲目导致 src 改变时，立即重置状态，绝不让上一首的加载失败状态污染新曲目
@@ -66,7 +73,8 @@ export default function HoloImage({
   if (prevSrc !== src) {
     setPrevSrc(src);
     setLoaded(false);
-    setUseDirectFallback(false);
+    // App 内始终从直连起步，不要退回那个不存在的优化端点
+    setUseDirectFallback(isAppRuntime);
     setFailed(false);
   }
 

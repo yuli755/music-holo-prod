@@ -39,7 +39,44 @@ public class NativeAudioPlugin extends Plugin {
         if (player == null) {
             Looper playerLooper = Looper.myLooper() != null ? Looper.myLooper() : Looper.getMainLooper();
             handler = new Handler(playerLooper);
-            player = new ExoPlayer.Builder(getContext()).setLooper(playerLooper).build();
+
+            /*
+             * 播放器配置（修复听感问题，2026-10-31）
+             *
+             * 原先是 new ExoPlayer.Builder(ctx).build() 的裸默认配置，造成三个听感缺陷：
+             *
+             * 1. 没声明 AudioAttributes：系统不知道这是音乐流，不走音乐音频路径，
+             *    也没有音频焦点协作 —— 导航、通知音会和音乐混在一起抢输出。
+             * 2. 默认 LoadControl 的缓冲偏小，而这里放的是公网流式直链，
+             *    网络一抖就欠载，听起来就是卡顿、断音。音乐播放不需要低延迟，
+             *    把缓冲放大到 30~120s 换取稳定是正确的取舍。
+             * 3. 没有 WakeMode：息屏后 CPU 降频 + WiFi 休眠，解码和取流都不稳。
+             */
+            androidx.media3.common.AudioAttributes audioAttrs =
+                new androidx.media3.common.AudioAttributes.Builder()
+                    .setUsage(androidx.media3.common.C.USAGE_MEDIA)
+                    .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .build();
+
+            androidx.media3.exoplayer.DefaultLoadControl loadControl =
+                new androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(
+                        30_000,   // 最小缓冲：30s，远高于默认值，吸收公网抖动
+                        120_000,  // 最大缓冲：120s
+                        2_500,    // 起播缓冲：2.5s，兼顾首次出声速度
+                        5_000     // 卡顿恢复后需重新攒够 5s 才继续，避免反复欠载
+                    )
+                    .setPrioritizeTimeOverSizeThresholds(true)
+                    .build();
+
+            player = new ExoPlayer.Builder(getContext())
+                .setLooper(playerLooper)
+                .setLoadControl(loadControl)
+                .setAudioAttributes(audioAttrs, /* handleAudioFocus= */ true)
+                .setHandleAudioBecomingNoisy(true)   // 拔耳机/断蓝牙自动暂停，不再从扬声器外放
+                .build();
+            // 息屏后保持 CPU 与 WiFi 唤醒，否则后台播放会断续
+            player.setWakeMode(androidx.media3.common.C.WAKE_MODE_NETWORK);
             player.addListener(new Player.Listener() {
                 @Override public void onIsPlayingChanged(boolean playing) { notifyListeners("state", state()); }
                 @Override public void onPlaybackStateChanged(int state) {

@@ -161,6 +161,7 @@ export function usePlayer(deps: PlayerDeps) {
   >(
     async () => {}
   );
+  const nativeRecoverRef = useRef<() => Promise<void>>(async () => {});
   const depsRef = useRef(deps);
   /** 连续「解析/播放失败」计数（自动跳过死循环保护），真正播出声音后清零 */
   const autoSkipRef = useRef(0);
@@ -192,6 +193,7 @@ export function usePlayer(deps: PlayerDeps) {
       if (data.error) {
         setRecoveryState("recovering");
         depsRef.current.notify("info", "正在切换音源…");
+        void nativeRecoverRef.current();
       }
     });
     return () => {
@@ -604,7 +606,7 @@ export function usePlayer(deps: PlayerDeps) {
           setIsPlaying(false);
           setRecoveryState("recovering");
           depsRef.current.notify("info", "正在切换音源…");
-          void handleMediaError(new Audio(url));
+          void nativeRecoverRef.current();
         });
         setIsPlaying(true);
         return;
@@ -721,6 +723,29 @@ export function usePlayer(deps: PlayerDeps) {
     // setState 与 ref 都是稳定标识，无需进依赖数组。
     [ensureAudio]
   );
+
+  useEffect(() => {
+    nativeRecoverRef.current = async () => {
+      const next = candidatesRef.current.shift();
+      const raw = rawRef.current;
+      if (next) {
+        try {
+          await NativeAudio.load({ url: next, title: infoRef.current?.name || "Music Holo", artist: infoRef.current?.artist || "", artwork: raw?.picUrl || "" });
+          await NativeAudio.play();
+          triedRef.current.add(next);
+          setIsPlaying(true);
+          setRecoveryState("idle");
+          depsRef.current.notify("info", "已自动切换备用音源");
+          return;
+        } catch {
+          return nativeRecoverRef.current();
+        }
+      }
+      setRecoveryState("failed");
+      depsRef.current.notify("err", "备用音源均不可用");
+    };
+    return () => { nativeRecoverRef.current = async () => {}; };
+  }, []);
 
   /* ---------------- 歌词 ---------------- */
   const loadLyrics = useCallback(async (info: MusicInfo, sourceId: number | null) => {

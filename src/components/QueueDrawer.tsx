@@ -74,6 +74,7 @@ export default function QueueDrawer({
               return (
                 <div
                   key={`${t.platformId}-${t.id}-${i}`}
+                  data-testid={`queue-row-${i}`}
                   onClick={() => onPlay(i)}
                   draggable
                   onDragStart={() => {

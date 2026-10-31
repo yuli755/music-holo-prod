@@ -1056,6 +1056,7 @@ export function SettingsPage({
                 ) : (
                   <button
                     onClick={onOpenAuth}
+                     data-testid="settings-login"
                     className="holo-button rounded-lg bg-[var(--holo-red)] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:brightness-110"
                   >
                     立即登录 / 注册
@@ -1075,6 +1076,7 @@ export function SettingsPage({
                   />
                   <button
                     onClick={() => onNicknameChange(draftName.trim() || "音乐旅人")}
+                     data-testid="save-nickname"
                     className="rounded-lg bg-[var(--holo-red)] px-3 text-[11px] font-semibold text-white transition hover:brightness-110"
                   >
                     保存昵称

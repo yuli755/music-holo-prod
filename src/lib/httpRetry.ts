@@ -69,6 +69,20 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * 与全局 fetch 同签名，只在「连接层失败」时自动重试。
  * 调用方原有的 signal / headers / cache 语义完全不变。
  */
+async function requestWithNativeBridge(url: string, init?: RequestInit): Promise<Response> {
+  const { Capacitor, CapacitorHttp } = await import("@capacitor/core");
+  if (!Capacitor.isNativePlatform()) return fetch(url, init);
+  const method = String(init?.method || "GET").toUpperCase();
+  const headers: Record<string, string> = {};
+  if (init?.headers instanceof Headers) init.headers.forEach((value, key) => { headers[key] = value; });
+  else if (Array.isArray(init?.headers)) for (const [key, value] of init.headers) headers[key] = value;
+  else Object.assign(headers, init?.headers || {});
+  const body = typeof init?.body === "string" ? init.body : undefined;
+  const result = await CapacitorHttp.request({ url, method, headers, data: body, connectTimeout: 12000, readTimeout: 20000 });
+  const payload = typeof result.data === "string" ? result.data : JSON.stringify(result.data ?? "");
+  return new Response(payload, { status: result.status || 200, headers: result.headers as Record<string, string> });
+}
+
 export async function fetchRetry(
   url: string,
   init?: RequestInit,
@@ -80,7 +94,7 @@ export async function fetchRetry(
 
   for (let i = 1; i <= attempts; i++) {
     try {
-      return await fetch(url, init);
+      return await requestWithNativeBridge(url, init);
     } catch (err) {
       lastErr = err;
       if (i >= attempts || !shouldRetry(err)) throw err;

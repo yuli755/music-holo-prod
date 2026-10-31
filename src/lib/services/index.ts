@@ -344,7 +344,7 @@ export const resolveService = {
     try {
       if (APP_INTERNAL) {
         const direct = await resolvePublicDirectLink(musicInfo, quality, { expectedDuration: musicInfo.duration, maxCandidates: 5 });
-        return ok(direct.candidates.filter((item) => !exclude.includes(item.channel)).map((item) => ({ url: item.url, channel: item.channel })));
+        return ok(direct.candidates.filter((item) => !exclude.includes(item.url)).map((item) => ({ url: item.url, channel: item.channel })));
       }
       const json = await post<{
         success: boolean;

@@ -147,6 +147,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="2-24 位字母、数字或中文"
+                 data-testid="auth-username"
                 className="h-9 w-full rounded-xl border border-[#dfe1ec] bg-white pl-9 pr-3 text-xs text-[#26283a] outline-none transition focus:border-[var(--holo-red)] focus:ring-2 focus:ring-[var(--holo-red)]/15"
               />
             </div>
@@ -174,6 +175,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="至少 6 位"
+                 data-testid="auth-password"
                 className="h-9 w-full rounded-xl border border-[#dfe1ec] bg-white pl-9 pr-3 text-xs text-[#26283a] outline-none transition focus:border-[var(--holo-red)] focus:ring-2 focus:ring-[var(--holo-red)]/15"
               />
             </div>

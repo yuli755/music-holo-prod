@@ -78,7 +78,7 @@ public class NativeAudioPlugin extends Plugin {
             call.resolve(state());
         } catch (Throwable t) { Log.e(TAG, "load failed", t); call.reject("LOAD_FAILED", t.getMessage()); }
     }
-    @PluginMethod public void play(PluginCall call) { ensurePlayer().play(); call.resolve(state()); }
+    @PluginMethod public void play(PluginCall call) { ensurePlayer().play(); Log.i(TAG, "play invoked"); call.resolve(state()); }
     @PluginMethod public void pause(PluginCall call) { ensurePlayer().pause(); call.resolve(state()); }
     @PluginMethod public void stop(PluginCall call) { if (player != null) player.stop(); call.resolve(state()); }
     @PluginMethod public void seek(PluginCall call) { ensurePlayer().seekTo(Math.max(0, call.getLong("position", 0L))); call.resolve(state()); }

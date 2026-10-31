@@ -578,7 +578,7 @@ export function usePlayer(deps: PlayerDeps) {
   const playUrl = useCallback(
     (url: string, candidates?: Array<{ url: string }>) => {
       if (isAppRuntime) {
-        void NativeAudio.load({ url, title: infoRef.current?.name || "Music Holo", artist: infoRef.current?.artist || "", artwork: (rawRef.current?.picUrl || "") }).then(() => NativeAudio.play()).catch((err) => depsRef.current.notify("err", `原生播放失败：${String(err)}`));
+        void NativeAudio.load({ url, title: infoRef.current?.name || "Music Holo", artist: infoRef.current?.artist || "", artwork: (rawRef.current?.picUrl || "") }).then(() => NativeAudio.play()).then(() => depsRef.current.notify("ok", "原生播放器已开始播放")).catch((err) => depsRef.current.notify("err", `原生播放失败：${String(err)}`));
         setIsPlaying(true);
         return;
       }

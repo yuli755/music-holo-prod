@@ -593,25 +593,29 @@ export function usePlayer(deps: PlayerDeps) {
 
   const playUrl = useCallback(
     (url: string, candidates?: Array<{ url: string }>) => {
+      const playable = toPlayable(url);
+      triedRef.current = new Set([playable]);
+      altTriedRef.current = false;
+      candidatesRef.current = (candidates ?? [])
+        .map((c) => toPlayable(c.url))
+        .filter((u, i, arr) => u !== playable && arr.indexOf(u) === i);
       if (isAppRuntime) {
-        void NativeAudio.load({ url, title: infoRef.current?.name || "Music Holo", artist: infoRef.current?.artist || "", artwork: (rawRef.current?.picUrl || "") }).then(() => NativeAudio.play()).then(() => depsRef.current.notify("ok", "原生播放器已开始播放")).catch((err) => depsRef.current.notify("err", `原生播放失败：${String(err)}`));
+        void NativeAudio.load({ url, title: infoRef.current?.name || "Music Holo", artist: infoRef.current?.artist || "", artwork: (rawRef.current?.picUrl || "") }).then(() => NativeAudio.play()).then(() => depsRef.current.notify("ok", "原生播放器已开始播放")).catch((err) => {
+          setIsPlaying(false);
+          setRecoveryState("recovering");
+          depsRef.current.notify("info", "正在切换音源…");
+          void handleMediaError(new Audio(url));
+        });
         setIsPlaying(true);
         return;
       }
       const a = ensureAudio();
-      const playable = toPlayable(url);
-      triedRef.current = new Set([playable]);
-      altTriedRef.current = false;
       // 换歌了：这首先是新的一次播放机会，重新给「卡顿原地重连」配额
       stallRetriedRef.current = false;
       if (stallTimerRef.current) {
         clearTimeout(stallTimerRef.current);
         stallTimerRef.current = null;
       }
-      candidatesRef.current = (candidates ?? [])
-        .map((c) => toPlayable(c.url))
-        .filter((u, i, arr) => u !== playable && arr.indexOf(u) === i);
-
       /**
        * 冷启动续播 / 断点恢复：从上次听到的位置接着放。
        *

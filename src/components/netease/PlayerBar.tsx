@@ -160,11 +160,29 @@ export default function PlayerBar(props: PlayerBarProps) {
       : Repeat;
   const VolIcon = volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
 
-  const seekFromEvent = (e: React.MouseEvent<HTMLDivElement>) => {
+  const [isSeeking, setIsSeeking] = useState(false);
+  const seekFromPoint = (el: HTMLDivElement, clientX: number) => {
+    if (duration <= 0) return 0;
+    const rect = el.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    return ratio * duration;
+  };
+  const handleProgressPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (duration <= 0) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    props.onSeek(ratio * duration);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setIsSeeking(true);
+    setHoverTime(seekFromPoint(e.currentTarget, e.clientX));
+  };
+  const handleProgressPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isSeeking || duration <= 0) return;
+    setHoverTime(seekFromPoint(e.currentTarget, e.clientX));
+  };
+  const finishProgressSeek = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isSeeking || duration <= 0) return;
+    const next = seekFromPoint(e.currentTarget, e.clientX);
+    setIsSeeking(false);
+    setHoverTime(null);
+    props.onSeek(next);
   };
 
   const handleProgressMove = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -181,10 +199,14 @@ export default function PlayerBar(props: PlayerBarProps) {
     >
       {/* 薄型全息进度条 */}
       <div
-        onClick={seekFromEvent}
-        onMouseMove={handleProgressMove}
-        onMouseLeave={() => setHoverTime(null)}
-        className="group relative h-3 cursor-pointer bg-[#e4e6ef] transition-[height] duration-200 hover:h-3.5"
+        onPointerDown={handleProgressPointerDown}
+        onPointerMove={handleProgressPointerMove}
+        onPointerUp={finishProgressSeek}
+        onPointerCancel={finishProgressSeek}
+        onLostPointerCapture={() => setIsSeeking(false)}
+        onMouseMove={!isSeeking ? handleProgressMove : undefined}
+        onMouseLeave={() => !isSeeking && setHoverTime(null)}
+        className="group relative h-3 cursor-pointer touch-none select-none bg-[#e4e6ef] transition-[height] duration-200 hover:h-3.5"
         role="slider"
         aria-label="播放进度"
         aria-valuemin={0}
@@ -422,15 +444,19 @@ export default function PlayerBar(props: PlayerBarProps) {
           <div className="hidden sm:flex w-full items-center gap-2 text-[11px] text-[#9295a5]">
             <span className="w-10 shrink-0 text-right font-mono tabular-nums">{formatTime(currentTime)}</span>
             <div
-              onClick={seekFromEvent}
-              onMouseMove={handleProgressMove}
-              onMouseLeave={() => setHoverTime(null)}
-              className="group relative h-3 flex-1 cursor-pointer rounded-full bg-[#e1e3ec] transition-all hover:h-3.5"
+              onPointerDown={handleProgressPointerDown}
+              onPointerMove={handleProgressPointerMove}
+              onPointerUp={finishProgressSeek}
+              onPointerCancel={finishProgressSeek}
+              onLostPointerCapture={() => setIsSeeking(false)}
+              onMouseMove={!isSeeking ? handleProgressMove : undefined}
+              onMouseLeave={() => !isSeeking && setHoverTime(null)}
+              className="group relative h-3 flex-1 cursor-pointer touch-none select-none rounded-full bg-[#e1e3ec] transition-all hover:h-3.5"
               role="slider"
               aria-label="播放进度"
               aria-valuemin={0}
               aria-valuemax={Math.floor(duration)}
-              aria-valuenow={Math.floor(currentTime)}
+              aria-valuenow={Math.floor(isSeeking && hoverTime !== null ? hoverTime : currentTime)}
               tabIndex={0}
               onKeyDown={(e) => {
                 if (e.key === "ArrowRight") props.onSeek(Math.min(duration, currentTime + 5));

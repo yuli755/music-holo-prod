@@ -1046,6 +1046,7 @@ export function SettingsPage({
                     {onLogout && (
                       <button
                         onClick={onLogout}
+                         data-testid="settings-logout"
                         className="flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-medium text-rose-600 transition hover:bg-rose-100"
                       >
                         <LogOut className="h-3 w-3" />

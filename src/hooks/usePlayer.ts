@@ -548,6 +548,9 @@ export function usePlayer(deps: PlayerDeps) {
     a.onended = () => endedRef.current();
     a.onerror = () => {
       if (!a.src || performance.now() - emptyAt < 400) return;
+      const code = a.error?.code ?? 0;
+      const detail = a.error?.message || `媒体错误 ${code}`;
+      depsRef.current.notify("err", `音频加载失败：${detail}`);
       void handleMediaError(a);
     };
     audioRef.current = a;

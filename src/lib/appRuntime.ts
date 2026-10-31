@@ -19,6 +19,26 @@ export function appImageUrl(url: string): string {
   return isAppRuntime ? url : `/api/img?u=${encodeURIComponent(url)}`;
 }
 
+/**
+ * 开关原生频谱推送。
+ *
+ * App 内播放走 Media3，WebView 里没有 <audio> 元素，Web Audio 的
+ * AnalyserNode 拿不到数据。原生侧在音频处理链上做 FFT 并推送频带能量，
+ * 这是沉浸式 3D 可视化唯一的真实数据源。舞台打开时订阅，离开时退订。
+ */
+export async function setNativeSpectrumEnabled(enabled: boolean): Promise<void> {
+  if (!isAppRuntime) return;
+  try {
+    const { registerPlugin } = await import("@capacitor/core");
+    const plugin = registerPlugin<{
+      setSpectrumEnabled: (o: { enabled: boolean }) => Promise<unknown>;
+    }>("NativeAudio");
+    await plugin.setSpectrumEnabled({ enabled });
+  } catch {
+    /* 旧版 APK 没有该方法：静默跳过，可视化回落静态观感 */
+  }
+}
+
 /** Compatibility fetch for the few original page callbacks that still use API-shaped responses. */
 export async function appFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = String(input);

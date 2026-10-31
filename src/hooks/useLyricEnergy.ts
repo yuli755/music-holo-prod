@@ -69,10 +69,73 @@ function ensureShared(audio: HTMLAudioElement): Shared | null {
   }
 }
 
+/**
+ * 原生频谱通路
+ * ------------------------------------------------------------------
+ * App 内播放走 Media3，WebView 里没有 <audio> 元素，Web Audio 的
+ * AnalyserNode 拿不到任何数据 —— 3D 可视化会一直静止。
+ * 所以原生侧在音频处理链上做 FFT，把 32 段频带能量推过来，
+ * 这里直接注入同一个 sharedEnergy，让全部可视化消费者无需改动即可律动。
+ */
+let nativeBins: Uint8Array | null = null;
+let nativeStamp = 0;
+/** 原生频谱的新鲜度上限：超过这个时间没有新数据就认为已停止 */
+const NATIVE_STALE_MS = 400;
+
+/** 由原生 spectrum 事件调用，写入最新频带能量（0~255） */
+export function pushNativeSpectrum(bands: Uint8Array): void {
+  nativeBins = bands;
+  nativeStamp = Date.now();
+  if (!globalRaf && listeners.size > 0) startPumpLoop();
+}
+
+/** 原生频谱是否可用且新鲜 */
+export function hasNativeSpectrum(): boolean {
+  return nativeBins !== null && Date.now() - nativeStamp < NATIVE_STALE_MS;
+}
+
+/** 把一组频带能量折算成 bass/mid/treble/overall 并写入共享能量 */
+function applyBands(bin: Uint8Array | number[], n: number): void {
+  let bass = 0;
+  let mid = 0;
+  let treble = 0;
+  for (let i = 0; i < n; i++) {
+    const v = bin[i] / 255;
+    if (i < n * 0.12) bass += v;
+    else if (i < n * 0.45) mid += v;
+    else treble += v;
+  }
+  bass /= n * 0.12;
+  mid /= n * 0.33;
+  treble /= n * 0.55;
+  // 快攻击、慢释放：鼓点「顶」出来，回落柔和
+  sharedEnergy.bass = Math.max(bass, sharedEnergy.bass * 0.88);
+  sharedEnergy.mid = Math.max(mid, sharedEnergy.mid * 0.88);
+  sharedEnergy.treble = Math.max(treble, sharedEnergy.treble * 0.88);
+  sharedEnergy.overall = (sharedEnergy.bass + sharedEnergy.mid + sharedEnergy.treble) / 3;
+  for (const fn of listeners) fn(sharedEnergy);
+}
+
+function startPumpLoop(): void {
+  if (globalRaf) return;
+  globalRaf = requestAnimationFrame(function loop() {
+    globalRaf = requestAnimationFrame(loop);
+    if (document.hidden) return;
+    pump();
+  });
+}
+
 function pump() {
   const now = performance.now();
   if (now - lastPaint < 50) return; // ~20fps，与逐字染色同档
   lastPaint = now;
+
+  // 原生频谱优先：App 内这是唯一的真实数据来源
+  if (hasNativeSpectrum() && nativeBins) {
+    applyBands(nativeBins, nativeBins.length);
+    return;
+  }
+
   for (const s of running) {
     if (s.ctx.state !== "running") continue;
     s.analyser.getByteFrequencyData(s.bin);
@@ -116,6 +179,8 @@ export function ensureLyricSpectrumRunning(getAudio: (() => HTMLAudioElement | n
  * 上下文未建立 / 未运行（浏览器自动播放策略挂起）时返回 null，调用方自行回落。
  */
 export function getLyricSpectrum(getAudio: (() => HTMLAudioElement | null) | undefined): Uint8Array | null {
+  // 原生频谱优先：App 内这是唯一来源
+  if (hasNativeSpectrum() && nativeBins) return nativeBins;
   if (!getAudio || typeof AudioContext === "undefined") return null;
   const audio = getAudio();
   if (!audio) return null;
@@ -138,25 +203,34 @@ export function useLyricEnergy(
   const ref = useRef<LyricEnergy>({ bass: 0, mid: 0, treble: 0, overall: 0 });
 
   useEffect(() => {
-    if (!enabled || !getAudio || !isPlaying) return;
-    const audio = getAudio();
-    if (!audio || typeof AudioContext === "undefined") return;
+    if (!enabled || !isPlaying) return;
+
+    const write = (e: LyricEnergy) => {
+      ref.current = { ...e };
+    };
+
+    // 原生运行时：没有 <audio> 元素可挂，数据由 pushNativeSpectrum 注入
+    const audio = getAudio?.() ?? null;
+    if (!audio) {
+      listeners.add(write);
+      startPumpLoop();
+      return () => {
+        listeners.delete(write);
+        if (listeners.size === 0 && globalRaf) {
+          cancelAnimationFrame(globalRaf);
+          globalRaf = 0;
+        }
+      };
+    }
+
+    if (typeof AudioContext === "undefined") return;
     const s = ensureShared(audio);
     if (!s) return;
     if (s.ctx.state === "suspended") void s.ctx.resume().catch(() => {});
     s.consumers++;
     running.add(s);
-    const write = (e: LyricEnergy) => {
-      ref.current = { ...e };
-    };
     listeners.add(write);
-    if (!globalRaf) {
-      globalRaf = requestAnimationFrame(function loop() {
-        globalRaf = requestAnimationFrame(loop);
-        if (document.hidden) return;
-        pump();
-      });
-    }
+    startPumpLoop();
     return () => {
       listeners.delete(write);
       s.consumers--;

@@ -20,6 +20,10 @@ public class NativeAudioPlugin extends Plugin {
     private static final String TAG = "MusicHoloAudio";
     private ExoPlayer player;
     private Handler handler;
+    private SpectrumAudioProcessor spectrumProcessor;
+    /** 前端是否订阅了频谱：没人看就不推，省掉整条链路的开销 */
+    private volatile boolean spectrumWanted;
+
     private final Runnable progress = new Runnable() {
         @Override public void run() {
             if (player != null) {
@@ -27,6 +31,30 @@ public class NativeAudioPlugin extends Plugin {
                 notifyListeners("progress", data);
                 handler.postDelayed(this, 500);
             }
+        }
+    };
+
+    /**
+     * 频谱推送：约 25fps 把 32 段频带能量发给前端。
+     * 只在前端订阅且确实在播放时跑，暂停或无人订阅时自动停摆。
+     */
+    private final Runnable spectrumPump = new Runnable() {
+        @Override public void run() {
+            if (!spectrumWanted || player == null) return;
+            if (player.isPlaying() && spectrumProcessor != null) {
+                byte[] snap = spectrumProcessor.snapshot();
+                if (snap != null) {
+                    StringBuilder sb = new StringBuilder(snap.length * 4);
+                    for (int i = 0; i < snap.length; i++) {
+                        if (i > 0) sb.append(',');
+                        sb.append(snap[i] & 0xFF);
+                    }
+                    JSObject data = new JSObject();
+                    data.put("bands", sb.toString());
+                    notifyListeners("spectrum", data);
+                }
+            }
+            handler.postDelayed(this, 40);
         }
     };
 
@@ -69,7 +97,29 @@ public class NativeAudioPlugin extends Plugin {
                     .setPrioritizeTimeOverSizeThresholds(true)
                     .build();
 
-            player = new ExoPlayer.Builder(getContext())
+            /*
+             * 频谱分析链：把 SpectrumAudioProcessor 插进音频处理链，
+             * 解码后的 PCM 原样透传（音质零影响），顺带算出 32 段频带能量，
+             * 再通过 spectrum 事件推给前端驱动 3D 可视化。
+             * App 内 WebView 没有 <audio> 元素，这是唯一能拿到真实频谱的途径。
+             */
+            spectrumProcessor = new SpectrumAudioProcessor();
+            androidx.media3.exoplayer.audio.DefaultAudioSink audioSink =
+                new androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(getContext())
+                    .setAudioProcessors(new androidx.media3.common.audio.AudioProcessor[] { spectrumProcessor })
+                    .build();
+            androidx.media3.exoplayer.DefaultRenderersFactory renderersFactory =
+                new androidx.media3.exoplayer.DefaultRenderersFactory(getContext()) {
+                    @Override
+                    protected androidx.media3.exoplayer.audio.AudioSink buildAudioSink(
+                            android.content.Context context,
+                            boolean enableFloatOutput,
+                            boolean enableAudioTrackPlaybackParams) {
+                        return audioSink;
+                    }
+                };
+
+            player = new ExoPlayer.Builder(getContext(), renderersFactory)
                 .setLooper(playerLooper)
                 .setLoadControl(loadControl)
                 .setAudioAttributes(audioAttrs, /* handleAudioFocus= */ true)
@@ -135,6 +185,25 @@ public class NativeAudioPlugin extends Plugin {
         call.resolve(state());
     }
     @PluginMethod public void getState(PluginCall call) { call.resolve(state()); }
+
+    /**
+     * 开关频谱推送。沉浸式视觉打开时订阅，关闭时退订，
+     * 避免在普通列表页白跑一条 25fps 的事件通道。
+     */
+    @PluginMethod public void setSpectrumEnabled(PluginCall call) {
+        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        boolean was = spectrumWanted;
+        spectrumWanted = enabled;
+        if (enabled) {
+            ensurePlayer();
+            if (!was) handler.post(spectrumPump);
+            Log.i(TAG, "spectrum enabled");
+        } else {
+            handler.removeCallbacks(spectrumPump);
+            Log.i(TAG, "spectrum disabled");
+        }
+        call.resolve(state());
+    }
 
     @Override protected void handleOnDestroy() {
         handler.removeCallbacksAndMessages(null);

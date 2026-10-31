@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useEffect, useRef, useState } from "react";
 import HoloErrorBoundary from "@/components/HoloErrorBoundary";
@@ -42,6 +42,7 @@ import { saveSettings, useSettings } from "@/lib/settings";
 import { LyricFlowText } from "./LyricFlow";
 import { useLyricWaveVars } from "@/hooks/useLyricEnergy";
 import { useDragSeek } from "@/hooks/useDragSeek";
+import { isAppRuntime, setNativeSpectrumEnabled } from "@/lib/appRuntime";
 import { cx } from "@/components/ui";
 import { LyricSceneLayer } from "./LyricScene";
 import { LYRIC_SCENE_LIST, resolveScene, sceneForm, sceneStyleVars, stageTotalOf, type LyricSceneId } from "@/lib/lyricScene";
@@ -263,6 +264,20 @@ export default function LyricStage(props: LyricStageProps) {
 
   // 随歌曲波动：把频谱能量写到歌词滚动容器的 CSS 变量上（低频缩放/中频光晕/高频字距）
   useLyricWaveVars(scrollRef, getAudio, isPlaying, waveOn && isOpen);
+
+  /**
+   * 原生频谱订阅：沉浸式舞台打开时让 Media3 开始推送 FFT 频带，
+   * 关闭时退订。App 内 WebView 没有 <audio>，这是 3D 可视化唯一的数据源；
+   * 不在舞台上时退订，避免白跑一条 25fps 的事件通道。
+   */
+  useEffect(() => {
+    if (!isAppRuntime) return;
+    const wanted = isOpen && motionTier !== "off";
+    void setNativeSpectrumEnabled(wanted);
+    return () => {
+      if (wanted) void setNativeSpectrumEnabled(false);
+    };
+  }, [isOpen, motionTier]);
 
   // 动效速度：把速度倍率应用到舞台容器内全部 Web Animations（CSS 循环动画统一变速）。
   // document.getAnimations() 覆盖声明式 CSS 动画；挂载/场景切换后重扫一次即可，

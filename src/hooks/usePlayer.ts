@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isAppRuntime } from "@/lib/appRuntime";
@@ -13,6 +13,7 @@ import { PLATFORM_MAP } from "@/lib/platforms";
 import { ERROR_CODE, toAppError, type AppError } from "@/lib/errors";
 import { decideResumeAction, readBufferedRanges } from "@/lib/mediaSeek";
 import { savePlaybackHeartbeat } from "@/lib/playbackHeartbeat";
+import { pushNativeSpectrum } from "@/hooks/useLyricEnergy";
 import {
   clearPlaybackProgress,
   loadPlaybackProgress,
@@ -65,7 +66,7 @@ const AUTO_SKIP_LIMIT = 5;
  * 音量设为接近 0 而不是 0：部分移动端浏览器会把整条音频会话判定为「静音」，
  * 从而不再为它保留后台播放通道，保活也就失效。
  */
-const NativeAudio = registerPlugin<{ load: (o: { url: string; title?: string; artist?: string; artwork?: string }) => Promise<unknown>; play: () => Promise<unknown>; pause: () => Promise<unknown>; stop: () => Promise<unknown>; seek: (o: { position: number }) => Promise<unknown>; getState: () => Promise<{ playing?: boolean; position?: number; duration?: number }>; addListener: (event: string, callback: (data: { playing?: boolean; position?: number; duration?: number; error?: string }) => void) => Promise<{ remove: () => Promise<void> }> }>("NativeAudio");
+const NativeAudio = registerPlugin<{ load: (o: { url: string; title?: string; artist?: string; artwork?: string }) => Promise<unknown>; play: () => Promise<unknown>; pause: () => Promise<unknown>; stop: () => Promise<unknown>; seek: (o: { position: number }) => Promise<unknown>; setSpectrumEnabled: (o: { enabled: boolean }) => Promise<unknown>; getState: () => Promise<{ playing?: boolean; position?: number; duration?: number }>; addListener: (event: string, callback: (data: { playing?: boolean; position?: number; duration?: number; error?: string; bands?: string }) => void) => Promise<{ remove: () => Promise<void> }> }>("NativeAudio");
 
 const SILENT_KEEPALIVE_WAV =
   "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
@@ -215,9 +216,24 @@ export function usePlayer(deps: PlayerDeps) {
         void nativeRecoverRef.current();
       }
     });
+
+    /**
+     * 原生频谱 → 前端共享能量。
+     * App 内 WebView 没有 <audio> 元素，Web Audio 拿不到数据，
+     * 沉浸式 3D 可视化只能靠这条通路才会真正跟着音乐律动。
+     */
+    const spectrum = NativeAudio.addListener("spectrum", (data) => {
+      if (!data.bands) return;
+      const parts = data.bands.split(",");
+      const bins = new Uint8Array(parts.length);
+      for (let i = 0; i < parts.length; i++) bins[i] = Number(parts[i]) || 0;
+      pushNativeSpectrum(bins);
+    });
+
     return () => {
       void sub.then((listener) => listener.remove());
       void errors.then((listener) => listener.remove());
+      void spectrum.then((listener) => listener.remove());
     };
   }, []);
 

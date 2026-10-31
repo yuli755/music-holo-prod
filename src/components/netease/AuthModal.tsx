@@ -36,7 +36,9 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
         const existing = readLocalAuth();
         const user = { id: 0, username: username.trim(), displayName: displayName.trim() || username.trim(), isAdmin: false };
         if (tab === "login" && !existing.authenticated) throw new Error("本机尚未注册账号，请先切换到注册");
-        if (tab === "login" && (existing.user?.username !== username.trim() || existing.passwordHash !== localPasswordHash(password))) throw new Error("用户名或密码不正确");
+        if (tab === "login" && existing.user?.username !== username.trim()) throw new Error("用户名或密码不正确");
+        if (tab === "login" && existing.passwordHash && existing.passwordHash !== localPasswordHash(password)) throw new Error("用户名或密码不正确");
+        if (tab === "login" && !existing.passwordHash) writeLocalAuth({ ...existing, passwordHash: localPasswordHash(password) });
         if (tab === "register" && existing.authenticated) throw new Error("本机已有账号，请直接登录或先注销");
         writeLocalAuth({ authenticated: true, passwordHash: localPasswordHash(password), user }); onSuccess(user); onClose(); return;
       }

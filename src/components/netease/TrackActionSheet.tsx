@@ -197,6 +197,7 @@ export default function TrackActionSheet(props: TrackActionSheetProps) {
                 {SLEEP_PRESETS.map((m) => (
                   <button
                     key={m}
+                     data-testid={`sleep-preset-${m}`}
                     type="button"
                     onClick={() => onSleepMinutes(m)}
                     className={cx(
@@ -213,7 +214,8 @@ export default function TrackActionSheet(props: TrackActionSheetProps) {
                 {sleepMinutes > 0 && (
                   <button
                     type="button"
-                    onClick={() => onSleepMinutes(0)}
+                    data-testid="sleep-off"
+                     onClick={() => onSleepMinutes(0)}
                     className="rounded-full bg-[#f4f5f9] px-2 py-1 text-[10px] font-bold text-[#7b7f93] transition hover:bg-[#e8eaf3]"
                   >
                     关闭

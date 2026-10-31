@@ -60,7 +60,7 @@ audio.load();
 
 ## 设备不可用时的记录规则
 
-如果 `adb devices -l` 为空，不执行安装或播放断言；将本轮标记为 `BLOCKED_DEVICE_OFFLINE`，保留 ADB 原始输出，并继续运行 TypeScript 与自动化测试。设备恢复后从 A 节开始，不把构建成功等同于真机通过。
+如果 `adb devices -l` 为空，不执行安装或播放断言；将本轮标记为 `BLOCKED_DEVICE_OFFLINE`，保留 ADB 原始输出，并继续运行 TypeScript 与自动化测试。设备恢复后从 A 节开始，不把构建成功等同于真机通过。连续轮次离线时，只更新进度记录，不重复运行安装流程。
 
 如果存在多个设备，必须显式设置 `ANDROID_SERIAL` 或在每条 ADB 命令中使用 `-s <serial>`，禁止把操作发送到不确定的设备。
 

@@ -668,7 +668,7 @@ export default function PlayerBar(props: PlayerBarProps) {
           {/* 3. 播放列表队列（放在最右侧，符合现代播放器惯例） */}
           <button
             onClick={props.onToggleQueue}
-            className="relative flex h-8 w-8 items-center justify-center rounded-full text-[#86899c] transition hover:bg-[#f0eff8] hover:text-[#7050cb]"
+            className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#86899c] transition hover:bg-[#f0eff8] hover:text-[#7050cb] active:scale-95"
             aria-label={`播放列表 ${queueCount} 首`}
             title="播放列表"
           >

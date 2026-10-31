@@ -291,8 +291,9 @@ export async function resolvePublicDirectLink(
     trace.push({ channel: outcome.name, ok: true });
     candidates.push({ url: got.url, channel: got.channel, quality: got.quality });
     if (!first) first = got;
-    // 拿到第一个可用直链就收工，不再等后面的慢通道
-    break;
+    // 保留多个已验证候选，供播放器在媒体错误时无感切换；达到上限后即可停止。
+    // 这比只返回首个直链更可靠，避免首链在起播后失效时重新解析仍拿到同一通道。
+    if (candidates.length >= maxCandidates) break;
   }
 
   return { result: first, candidates, trace };

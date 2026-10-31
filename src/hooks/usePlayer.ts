@@ -840,6 +840,11 @@ export function usePlayer(deps: PlayerDeps) {
   /* ---------------- 传输控制 ---------------- */
   const toggle = useCallback(() => {
     if (isAppRuntime) {
+      // 冷启动恢复只还原了曲目，原生 ExoPlayer 尚未 load；首次点击播放必须重新解析并装载。
+      if (!resolvedRef.current && rawRef.current) {
+        void play(rawRef.current, { addToQueue: false });
+        return;
+      }
       void NativeAudio.getState().then((state) => state.playing ? NativeAudio.pause() : NativeAudio.play()).catch(() => {});
       return;
     }

@@ -646,7 +646,7 @@ export default function PlayerBar(props: PlayerBarProps) {
           <div className="hidden lg:flex items-center gap-1 rounded-full border border-[#e8e9f0] bg-white/60 px-1.5 py-1">
             <button
               onClick={() => props.onVolume(volume === 0 ? 0.8 : 0)}
-              className="rounded-full p-1 text-[#86899c] transition hover:text-[#c20c0c]"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-[#86899c] transition hover:bg-[#f0eff8] hover:text-[#c20c0c] active:scale-95"
               title={volume === 0 ? "取消静音" : "静音"}
               aria-label="切换静音"
             >
@@ -659,7 +659,7 @@ export default function PlayerBar(props: PlayerBarProps) {
               step={0.01}
               value={volume}
               onChange={(e) => props.onVolume(parseFloat(e.target.value))}
-              className="w-14 cursor-pointer accent-[#c20c0c] sm:w-16"
+              className="h-8 w-14 cursor-pointer accent-[#c20c0c] sm:h-6 sm:w-16"
               title={`音量 ${Math.round(volume * 100)}%`}
               aria-label="音量"
             />

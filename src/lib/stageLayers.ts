@@ -97,6 +97,29 @@ export function nextStageView(current: StageViewMode): StageViewMode {
   return STAGE_CYCLE[(i + 1) % STAGE_CYCLE.length];
 }
 
+/**
+ * 单击与双击的区分窗口（毫秒）。
+ *
+ * 低于这个值双击会被拆成两次单击（用户想暂停，结果视图跳了两次）；
+ * 高于这个值单击响应会明显发木。250ms 是移动端常用的折中值，
+ * 也与系统双击阈值接近。
+ */
+export const DOUBLE_TAP_MS = 250;
+
+/** 点击意图 */
+export type TapIntent = "single" | "double";
+
+/**
+ * 判断这次点击应当视为单击还是双击。
+ *
+ * 调用方记录上一次点击时间戳，传入本次时间戳即可。
+ * 返回 double 时调用方应撤销上一次单击的待执行动作。
+ */
+export function classifyTap(nowMs: number, lastTapMs: number | null): TapIntent {
+  if (lastTapMs === null) return "single";
+  return nowMs - lastTapMs <= DOUBLE_TAP_MS ? "double" : "single";
+}
+
 /** 左栏是否可见：纯歌词视图隐藏左栏，none 形态也没有左视觉 */
 export function isLeftColumnVisible(viewMode: StageViewMode, effectiveProp: StageProp): boolean {
   if (viewMode === "lyric") return false;

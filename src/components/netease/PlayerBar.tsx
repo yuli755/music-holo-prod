@@ -355,22 +355,12 @@ export default function PlayerBar(props: PlayerBarProps) {
             <Heart className={`h-[18px] w-[18px] sm:h-5 sm:w-5 ${isFav ? "fill-current" : ""}`} />
           </button>
 
-          {/* 歌曲操作面板（对标网易云更多菜单 / QQ 歌曲面板：快捷图标 + 列表行） */}
-          <button
-            onClick={() => {
-              setQualityOpen(false);
-              setSpeedOpen(false);
-              setTrackMenuOpen(true);
-            }}
-            disabled={!track}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#afb2c0] transition hover:bg-[#f0f0f5] hover:text-[#26283a] active:scale-95 disabled:opacity-30"
-            title="歌曲操作（收藏 / 分享 / 音质与音源）"
-            aria-label="歌曲操作面板"
-            data-testid="track-actions-toggle"
-            aria-expanded={trackMenuOpen}
-          >
-            <MoreHorizontal className="h-[18px] w-[18px] sm:h-5 sm:w-5" />
-          </button>
+          {/*
+            这里原先有个三点「歌曲操作」按钮，已移除。
+            它的全部功能在歌词详情页顶栏的同名面板里都有，
+            主页播放条保留它属于重复入口，还占掉 40px ——
+            而 393px 窄屏正是靠这 40px 才能让歌名显示完整。
+          */}
         </div>
 
         {/* 中：播放控制 + 进度读数 */}

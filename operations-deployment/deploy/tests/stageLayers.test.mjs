@@ -14,6 +14,8 @@ import {
   isLeftColumnVisible,
   STAGE_CYCLE,
   nextStageView,
+  DOUBLE_TAP_MS,
+  classifyTap,
 } from "../../../src/lib/stageLayers.ts";
 
 let pass = 0;
@@ -117,6 +119,18 @@ for (let i = 0; i < STAGE_CYCLE.length; i += 1) {
 }
 check("循环闭合回到起点", visited[visited.length - 1], "scene");
 check("循环覆盖场景与歌词两层", new Set(visited).size, 2);
+
+console.log("单击进歌词 / 双击控制播放");
+
+check("首次点击总是单击", classifyTap(1000, null), "single");
+check("窗口内第二下判为双击", classifyTap(1200, 1000), "double");
+check("恰好在窗口边界判为双击", classifyTap(1000 + DOUBLE_TAP_MS, 1000), "double");
+check("超出窗口 1ms 判为单击", classifyTap(1000 + DOUBLE_TAP_MS + 1, 1000), "single");
+check("慢速连点算两次单击", classifyTap(2000, 1000), "single");
+check("双击窗口为 250ms", DOUBLE_TAP_MS, 250);
+// 真实双击间隔约 90ms：必须判为 double，
+// 否则用户想暂停却会先跳一次视图
+check("90ms 间隔判为双击", classifyTap(1090, 1000), "double");
 
 console.log("左栏可见性");
 

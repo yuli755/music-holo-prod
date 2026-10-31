@@ -44,6 +44,7 @@ import { useLyricWaveVars } from "@/hooks/useLyricEnergy";
 import { useDragSeek } from "@/hooks/useDragSeek";
 import { isAppRuntime, setNativeSpectrumEnabled } from "@/lib/appRuntime";
 import { nextStageView } from "@/lib/stageLayers";
+import { useTapLayer } from "@/hooks/useTapLayer";
 import { cx } from "@/components/ui";
 import { LyricSceneLayer } from "./LyricScene";
 import { LYRIC_SCENE_LIST, resolveScene, sceneForm, sceneStyleVars, stageTotalOf, type LyricSceneId } from "@/lib/lyricScene";
@@ -263,6 +264,19 @@ export default function LyricStage(props: LyricStageProps) {
    */
   const leftColumnForced = viewMode === "vinyl" || viewMode === "cover" || viewMode === "scene";
 
+  /**
+   * 舞台点击语义（用户明确要求）：
+   *   单击 → 进入歌词层（看词）
+   *   双击 → 播放 / 暂停
+   *
+   * 整个左视觉区共用这一套，无论点在空白处还是唱片、封面上，
+   * 行为都一致 —— 不同区域给出不同反馈才是真正让人困惑的设计。
+   */
+  const stageTap = useTapLayer(
+    () => setViewMode(nextStageView(viewMode)),
+    onTogglePlay
+  );
+
   /** 播放模式图标 + 文案：与播放条保持同一套语义 */
   const MODE_LABEL: Record<PlayMode, string> = {
     order: "顺序播放",
@@ -323,15 +337,27 @@ export default function LyricStage(props: LyricStageProps) {
     };
   }, [animSpeed, motionTier, motionLite, isOpen, activeScene.id, prop]);
 
+  /**
+   * 每次打开歌词页都回到第一层（播放形态）。
+   *
+   * 这个组件关闭时不卸载，viewMode 会留在上次退出前的值。
+   * 若上次停在歌词层，下次打开就直接是满屏歌词，
+   * 「先看播放形态，再点进歌词」的分层就失效了。
+   */
+  useEffect(() => {
+    if (isOpen) setViewMode("scene");
+  }, [isOpen]);
+
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         // 阻止外层 page.tsx 监听器同时执行（外层会无条件直接退出歌词页）
         e.stopImmediatePropagation();
-        // 层层递进退出：海报 → 面板 → 歌词页
+        // 层层递进退出：海报 → 面板 → 歌词层 → 歌词页
         if (posterOpen) setPosterOpen(false);
         else if (queueOpen) setQueueOpen(false);
+        else if (viewMode === "lyric") setViewMode("scene");
         else onClose();
         return;
       }
@@ -347,7 +373,7 @@ export default function LyricStage(props: LyricStageProps) {
     // 不抢占的话按一次 Esc 会直接跳出歌词页，来不及先收海报 / 播放列表。
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [isOpen, onClose, onTogglePlay, queueOpen, posterOpen]);
+  }, [isOpen, onClose, onTogglePlay, queueOpen, posterOpen, viewMode]);
 
   // 退出沉浸页时收起面板，避免下次打开残留上一次的开合状态。
   // 收合动作放到下一轮微/宏任务里落地，避免在 effect 体内同步 setState（会触发级联渲染告警）。
@@ -679,20 +705,18 @@ export default function LyricStage(props: LyricStageProps) {
             data-prop={effectiveProp}
             data-anim={motionOn ? "full" : motionLite ? "lite" : "off"}
             style={sceneStyleVars(activeScene)}
+            role="button"
+            tabIndex={0}
+            aria-label="单击查看歌词，双击播放或暂停"
+            onKeyDown={(e) => {
+              // 键盘用户：Enter 看词，空格交给全局快捷键处理播放/暂停
+              if (e.key === "Enter") {
+                e.preventDefault();
+                setViewMode(nextStageView(viewMode));
+              }
+            }}
+            {...stageTap}
           >
-          {/*
-            窄屏分层入口：点击左视觉空白处进入歌词层。
-            放在最底的氛围层高度（z-0 之下用 -z-0 会脱离层叠，所以这里用
-            absolute inset-0 且不设 z，自然落在实体层之下），
-            黑胶与封面自身的点击（播放/暂停）仍然优先，互不抢夺。
-          */}
-          <button
-            type="button"
-            onClick={() => setViewMode(nextStageView(viewMode))}
-            className="absolute inset-0 lg:hidden"
-            aria-label="查看歌词"
-            title="点击查看歌词"
-          />
           {holoOn && (
             <div className="pointer-events-none absolute inset-0 z-10 m-auto h-[460px] w-[460px] opacity-85">
               {/* 装饰性 3D：崩了静默消失（下方纯 CSS SceneCoreVisual 已是同形态兜底），不连坐整页 */}
@@ -752,12 +776,15 @@ export default function LyricStage(props: LyricStageProps) {
             </div>
           )}
 
+          {/*
+            唱片不再自带 onClick。点击语义统一由外层 stageTap 处理：
+            单击看词、双击播放/暂停。若这里保留单击暂停，
+            就会出现「点唱片是暂停、点旁边空白是看词」的分裂行为。
+          */}
           {effectiveProp === "vinyl" && (
             <div
-              onClick={onTogglePlay}
               className="group/disc relative z-10 h-[340px] w-[340px] cursor-pointer max-lg:scale-[0.85]"
-              title={isPlaying ? "点击暂停 (快捷键: 空格)" : "点击播放 (快捷键: 空格)"}
-              aria-label={isPlaying ? "点击暂停" : "点击播放"}
+              title="单击看歌词 · 双击播放/暂停 (快捷键: 空格)"
             >
               <div
                 className="vinyl-disc absolute inset-0 rounded-full shadow-[0_0_80px_rgba(0,0,0,0.75)] transition-transform duration-300 group-hover/disc:scale-[1.02]"
@@ -791,13 +818,11 @@ export default function LyricStage(props: LyricStageProps) {
             </div>
           )}
 
-          {/* 巨幅封面视图（对标 QQ 播放页：封面占近半屏，点击暂停） */}
+          {/* 巨幅封面视图（对标 QQ 播放页）。点击语义同样交给外层 stageTap */}
           {effectiveProp === "cover" && (
             <div
-              onClick={onTogglePlay}
               className="group/cover relative z-10 flex h-full max-h-[52vh] w-full max-w-[420px] cursor-pointer items-center justify-center"
-              title={isPlaying ? "点击暂停 (快捷键: 空格)" : "点击播放 (快捷键: 空格)"}
-              aria-label={isPlaying ? "点击暂停" : "点击播放"}
+              title="单击看歌词 · 双击播放/暂停 (快捷键: 空格)"
             >
               {/* 封面同色晕（背景层已提供，这里补一重近身光） */}
               <div

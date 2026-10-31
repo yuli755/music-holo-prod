@@ -54,6 +54,10 @@ audio.load();
 3. 使用通知/媒体按键执行播放暂停、上一首、下一首；
 4. 解锁并确认 WebView 播放状态同步。
 
+## 无线调试断连记录
+
+本轮无线设备 `adb-cd2bf940-TDYooR._adb-tls-connect._tcp` 已成功安装并启动 APK，MediaSession 曾进入 `PLAYING` 且 position 达到约 `77179ms`。在执行锁屏按键时无线 ADB 断开，无法继续采集锁屏/通知栏/音频焦点证据；不得将该次基线等同于完整矩阵通过。
+
 ## E. 音频焦点
 
 使用系统音频焦点抢占场景，记录短暂焦点丢失时暂停/降音量，焦点恢复后按策略继续；保留 logcat 和 MediaSession 输出。

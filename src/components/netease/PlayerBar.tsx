@@ -333,6 +333,7 @@ export default function PlayerBar(props: PlayerBarProps) {
             } disabled:opacity-30`}
             title={isFav ? "取消收藏" : "收藏到我的音乐"}
             aria-label={isFav ? "取消收藏" : "收藏"}
+             data-testid="favorite-toggle"
           >
             {/* 收藏图标放大：它是播放条里唯一的"个人动作"，视觉权重应高于切换类按钮 */}
             <Heart className={`h-[18px] w-[18px] sm:h-5 sm:w-5 ${isFav ? "fill-current" : ""}`} />

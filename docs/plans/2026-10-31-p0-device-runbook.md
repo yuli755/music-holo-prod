@@ -62,6 +62,42 @@ audio.load();
 
 使用系统音频焦点抢占场景，记录短暂焦点丢失时暂停/降音量，焦点恢复后按策略继续；保留 logcat 和 MediaSession 输出。
 
+## 真机操作的三个硬约束（实测）
+
+### 1. 不要用 `pm clear`
+
+`adb shell pm clear com.musicholo.app` 会连 Capacitor 首次运行写入的本地 server 状态一起删掉，之后 WebView 固定报：
+
+```text
+net::ERR_CONNECTION_REFUSED   location.href = chrome-error://chromewebdata/
+```
+
+强制停止再启动无法恢复，只能重装 APK。需要让 WebView 丢弃旧页面时，用 `am force-stop` + `install -r` 即可，Capacitor 的 `localhost` scheme 会重新读取新资源。
+
+### 2. 小米设备拦截 ADB 覆盖安装之外的安装
+
+卸载后重新 `adb install` 返回：
+
+```text
+Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user]
+```
+
+必须在手机上手动确认，或在开发者选项中允许「通过 USB 安装」。因此**不要先 `uninstall`**；始终用 `install -r` 覆盖安装，避免陷入需要人工确认的状态。
+
+### 3. CDP 脚本不要内联中文字面量
+
+PowerShell 把命令行字符串传给 node 时会重编码，脚本里的中文（例如 `aria-label="播放进度"`）会变成乱码，选择器匹配不到元素。把探针落盘为 UTF-8 文件执行，并用纯 ASCII 特征定位元素。
+
+本仓库已提供 `operations-deployment/deploy/probe-drag.mjs`：
+
+```powershell
+node operations-deployment\deploy\probe-drag.mjs play     # 播放队列首曲
+node operations-deployment\deploy\probe-drag.mjs drag     # 模拟触屏拖拽进度条
+node operations-deployment\deploy\probe-drag.mjs readhb   # 回读播放心跳
+```
+
+它用 `aria-valuemax > 30` 识别进度条（区别于音量滑块），返回拖拽各阶段的 `aria-valuenow`。判据：`touchAction` 必须是 `none`，且 `atDrag` 应接近 `expected`（即 `max × 0.70`）；若 `touchAction` 仍为 `auto`，说明 WebView 加载的是旧资源，需重新 `install -r` 并 `am force-stop` 后再测。
+
 ## 锁屏断连的根因与取证替代方案
 
 ### 根因

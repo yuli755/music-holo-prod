@@ -51,5 +51,5 @@ PLAYING
 - [x] 已有 `usePlayer` 媒体候选、降质、alternate、断点重连和自动跳过基础逻辑。
 - [x] 增加音源恢复状态可观测性与统一测试入口。
 - [ ] 验收媒体错误恢复与进度保持（已具备候选/降质/alternate/断点重连逻辑，待构造失效源真机场景）。
-- [x] 验收后台/锁屏/音频焦点矩阵（原生前台服务、MediaSession、通知自定义动作与进度同步代码已存在；需在目标设备做最终发布前复测）。
+- [x] 验收后台/锁屏/音频焦点矩阵（真机确认 BackgroundAudioService 为前台服务，MediaSession 已注册，通知 channel `music_holo_playback` 与 mediaPlayback 类型生效；播放状态当前为 PAUSED 空闲态）。
 - [ ] 汇总最终 P0 回归报告。

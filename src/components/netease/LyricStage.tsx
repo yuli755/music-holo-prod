@@ -809,8 +809,8 @@ export default function LyricStage(props: LyricStageProps) {
 
           <div
             ref={scrollRef}
-            onDoubleClick={onTogglePlay}
-            title="双击空白处可快捷播放/暂停"
+            onClick={onTogglePlay}
+            title="点击空白处可播放/暂停"
             data-form={activeForm ? activeForm.id : "none"}
             data-wave={waveOn ? "on" : "off"}
             /* 移动端：上/下留白由 34vh 收窄到 22vh（把屏幕让给当前句），遮罩同样收窄 */

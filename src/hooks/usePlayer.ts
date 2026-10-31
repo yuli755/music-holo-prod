@@ -45,7 +45,10 @@ export interface PlayerDeps {
 const toPlayable = (url: string) => {
   if (!url) return url;
   if (url.startsWith("/") || url.startsWith("blob:") || url.startsWith("data:")) return url;
-  return isAppRuntime ? url : `${API.proxy}?url=${encodeURIComponent(url)}`;
+  // Native WebView is loaded from https://localhost; upgrade resolver HTTP CDN URLs
+  // so Android does not reject the stream as mixed content.
+  const nativeUrl = isAppRuntime && url.startsWith("http://") ? `https://${url.slice(7)}` : url;
+  return isAppRuntime ? nativeUrl : `${API.proxy}?url=${encodeURIComponent(url)}`;
 };
 
 const RESOLVE_CACHE = new Map<string,{expires:number,data:ResolvedAudioResult}>();

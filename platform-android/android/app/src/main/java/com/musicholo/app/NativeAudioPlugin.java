@@ -19,7 +19,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 public class NativeAudioPlugin extends Plugin {
     private static final String TAG = "MusicHoloAudio";
     private ExoPlayer player;
-    private final Handler handler = new Handler(Looper.getMainLooper());
+    private Handler handler;
     private final Runnable progress = new Runnable() {
         @Override public void run() {
             if (player != null) {
@@ -30,9 +30,16 @@ public class NativeAudioPlugin extends Plugin {
         }
     };
 
+    @Override public void load() {
+        super.load();
+        handler = new Handler(Looper.getMainLooper());
+    }
+
     private ExoPlayer ensurePlayer() {
         if (player == null) {
-            player = new ExoPlayer.Builder(getContext()).build();
+            Looper playerLooper = Looper.myLooper() != null ? Looper.myLooper() : Looper.getMainLooper();
+            handler = new Handler(playerLooper);
+            player = new ExoPlayer.Builder(getContext()).setLooper(playerLooper).build();
             player.addListener(new Player.Listener() {
                 @Override public void onIsPlayingChanged(boolean playing) { notifyListeners("state", state()); }
                 @Override public void onPlaybackStateChanged(int state) {

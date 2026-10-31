@@ -788,6 +788,7 @@ export function SettingsPage({
                   return (
                     <button
                       key={m.id}
+                       data-testid={`play-mode-${m.id}`}
                       type="button"
                       onClick={() => onPlayMode(m.id)}
                       aria-pressed={active}
@@ -830,6 +831,7 @@ export function SettingsPage({
                 {[0.75, 1, 1.25, 1.5, 2].map((r) => (
                   <button
                     key={r}
+                   data-testid={`playback-rate-${String(r).replace(".", "_")}`}
                     onClick={() => onPlaybackRate(r)}
                     className={`rounded-full border px-2.5 py-1 text-[11px] transition ${
                       playbackRate === r

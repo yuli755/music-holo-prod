@@ -350,6 +350,7 @@ export default function PlayerBar(props: PlayerBarProps) {
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#afb2c0] transition hover:bg-[#f0f0f5] hover:text-[#26283a] active:scale-95 disabled:opacity-30"
             title="歌曲操作（收藏 / 分享 / 音质与音源）"
             aria-label="歌曲操作面板"
+            data-testid="track-actions-toggle"
             aria-expanded={trackMenuOpen}
           >
             <MoreHorizontal className="h-[18px] w-[18px] sm:h-5 sm:w-5" />

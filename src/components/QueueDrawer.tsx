@@ -74,7 +74,7 @@ export default function QueueDrawer({
               return (
                 <div
                   key={`${t.platformId}-${t.id}-${i}`}
-                  onDoubleClick={() => onPlay(i)}
+                  onClick={() => onPlay(i)}
                   draggable
                   onDragStart={() => {
                     dragFrom.current = i;
@@ -92,7 +92,7 @@ export default function QueueDrawer({
                     e.preventDefault();
                     handleDrop(i);
                   }}
-                  className={`group flex cursor-grab items-center gap-3 border-b border-[#f5f5f5] px-4 py-2.5 text-sm active:cursor-grabbing ${
+                  className={`group flex min-h-14 cursor-pointer cursor-grab items-center gap-3 border-b border-[#f5f5f5] px-4 py-2.5 text-sm active:cursor-grabbing ${
                     dragOver === i ? "bg-[#fdf1f1] ring-1 ring-inset ring-[#c20c0c]/30" : active ? "bg-[#fdf1f1]" : "hover:bg-[#fafafa]"
                   }`}
                 >
@@ -107,10 +107,10 @@ export default function QueueDrawer({
                   </div>
                   <span className="font-mono text-xs text-[#999]">{formatTime(t.duration || 0)}</span>
                   <div className="flex opacity-0 group-hover:opacity-100">
-                    <button onClick={() => onPlay(i)} className="rounded-full p-1 text-[#c20c0c] hover:bg-[#fdf1f1]">
+                    <button onClick={(e) => { e.stopPropagation(); onPlay(i); }} className="rounded-full p-2 text-[#c20c0c] hover:bg-[#fdf1f1]">
                       <Play className="h-3.5 w-3.5 fill-current" />
                     </button>
-                    <button onClick={() => onRemove(i)} className="rounded-full p-1 text-[#999] hover:text-[#c20c0c]">
+                    <button onClick={(e) => { e.stopPropagation(); onRemove(i); }} className="rounded-full p-2 text-[#999] hover:text-[#c20c0c]">
                       <X className="h-3.5 w-3.5" />
                     </button>
                   </div>

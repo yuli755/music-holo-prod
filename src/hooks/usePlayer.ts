@@ -994,10 +994,23 @@ export function usePlayer(deps: PlayerDeps) {
   }, [step]);
 
   const seek = useCallback((t: number) => {
+    const target = Math.max(0, t);
+    /**
+     * 原生运行时的播放交给 Media3，WebView 里根本没有 <audio> 元素，
+     * audioRef.current 恒为空。原实现在这里直接 return，导致 App 内
+     * 拖拽进度条和点击进度条完全不能定位（真机 2026-10-31 实测：
+     * 拖拽指示能跟手到 134 秒，松手却回落到 4 秒）。
+     * 必须把定位请求转发给原生播放器。
+     */
+    if (isAppRuntime) {
+      setCurrentTime(target);
+      void NativeAudio.seek({ position: Math.round(target * 1000) }).catch(() => {});
+      return;
+    }
     const a = audioRef.current;
     if (!a || !a.src) return;
-    a.currentTime = t;
-    setCurrentTime(t);
+    a.currentTime = target;
+    setCurrentTime(target);
   }, []);
 
   const changePlaybackRate = useCallback((r: number) => {

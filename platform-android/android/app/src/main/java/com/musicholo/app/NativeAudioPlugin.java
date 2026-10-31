@@ -81,7 +81,22 @@ public class NativeAudioPlugin extends Plugin {
     @PluginMethod public void play(PluginCall call) { ensurePlayer().play(); Log.i(TAG, "play invoked"); call.resolve(state()); }
     @PluginMethod public void pause(PluginCall call) { ensurePlayer().pause(); call.resolve(state()); }
     @PluginMethod public void stop(PluginCall call) { if (player != null) player.stop(); call.resolve(state()); }
-    @PluginMethod public void seek(PluginCall call) { ensurePlayer().seekTo(Math.max(0, call.getLong("position", 0L))); call.resolve(state()); }
+    /**
+     * Seek to an absolute position in milliseconds.
+     *
+     * Real-device bug (2026-10-31): the JS bridge delivers numbers as Double, so
+     * {@code getLong("position")} returned null and the default 0L kicked in —
+     * every drag-release restarted the track from the beginning. Read the value
+     * as a Double and round it instead.
+     */
+    @PluginMethod public void seek(PluginCall call) {
+        Double raw = call.getDouble("position");
+        long position = raw == null ? 0L : Math.round(raw);
+        if (position < 0) position = 0L;
+        ensurePlayer().seekTo(position);
+        Log.i(TAG, "seek to " + position + "ms");
+        call.resolve(state());
+    }
     @PluginMethod public void getState(PluginCall call) { call.resolve(state()); }
 
     @Override protected void handleOnDestroy() {

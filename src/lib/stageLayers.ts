@@ -1,0 +1,104 @@
+/**
+ * 歌词舞台左视觉的层叠与互斥规则
+ * ------------------------------------------------------------------
+ * 这里把两件曾经出过问题的事固化成可测试的纯函数：
+ *
+ * 1. 层叠分工。原先所有视觉元素都是裸的 `absolute inset-0`，没有任何
+ *    z-index，谁后渲染谁在上，纯靠 DOM 顺序 —— 唱片与 3D 可视化因此重叠。
+ *
+ * 2. 形态互斥。3D 的挂载条件原先用场景声明的 `prop`，而黑胶/封面用的是
+ *    用户显式选择后的 `effectiveProp`。两者在「holo 场景下手动切到黑胶」
+ *    时并不一致，导致 3D 盖在唱片上。
+ */
+
+/** 左视觉实体形态 */
+export type StageProp = "none" | "vinyl" | "cover" | "holo" | "galaxy";
+
+/** 用户显式选择的视图 */
+export type StageViewMode = "scene" | "vinyl" | "cover" | "lyric";
+
+/** 四层舞台的 z 轴分工 */
+export const STAGE_LAYER = {
+  /** 氛围层：光束、地台光晕等纯装饰，永远在最底 */
+  ambient: 0,
+  /** 实体层：黑胶 / 封面 / 3D 可视化，三者互斥 */
+  subject: 10,
+  /** 信息层：叠在实体上的角标与状态遮罩 */
+  info: 20,
+  /** 交互层：需要点击的控件 */
+  control: 30,
+} as const;
+
+/**
+ * 计算最终生效的左视觉形态。
+ *
+ * 用户显式选择的视图优先于场景声明 —— 这是原本就有的产品规则，
+ * 问题只在于当时没有让 3D 的挂载条件也遵守它。
+ */
+export function resolveEffectiveProp(viewMode: StageViewMode, sceneProp: StageProp): StageProp {
+  if (viewMode === "vinyl") return "vinyl";
+  if (viewMode === "cover") return "cover";
+  return sceneProp;
+}
+
+/**
+ * 3D 可视化是否应该挂载。
+ *
+ * 必须基于 effectiveProp 判断，否则会与黑胶/封面同时出现并互相遮挡。
+ * 另外两个前置条件：动效档位不能是 off，且必须有音频源（否则频谱为空）。
+ */
+export function shouldMount3D(
+  kind: "holo" | "galaxy",
+  effectiveProp: StageProp,
+  motionActive: boolean,
+  hasAudioSource: boolean
+): boolean {
+  return effectiveProp === kind && motionActive && hasAudioSource;
+}
+
+/**
+ * 同一时刻在场的实体层形态。
+ *
+ * 返回数组而非单值，便于测试直接断言「永远不超过一个」。
+ */
+export function activeSubjects(
+  effectiveProp: StageProp,
+  motionActive: boolean,
+  hasAudioSource: boolean
+): StageProp[] {
+  const subjects: StageProp[] = [];
+  if (effectiveProp === "vinyl") subjects.push("vinyl");
+  if (effectiveProp === "cover") subjects.push("cover");
+  if (shouldMount3D("holo", effectiveProp, motionActive, hasAudioSource)) subjects.push("holo");
+  if (shouldMount3D("galaxy", effectiveProp, motionActive, hasAudioSource)) subjects.push("galaxy");
+  return subjects;
+}
+
+/**
+ * 窄屏的分层展示顺序。
+ *
+ * 参考网易云播放页的信息层级：先看「正在播放什么」（封面/黑胶），
+ * 想读词再进一层（歌词）。顶栏因此只需要返回与更多两个控件，
+ * 不必把三个 28px 的视图切换挤在同一行。
+ *
+ * 点击舞台内容区按这个顺序循环，回到起点形成闭环。
+ */
+export const STAGE_CYCLE: StageViewMode[] = ["scene", "lyric"];
+
+/**
+ * 计算点击舞台后的下一个视图。
+ *
+ * 不在循环表里的视图（用户从宽屏 pill 显式选的 vinyl/cover）
+ * 一律回到 scene，保证点击行为始终可预期。
+ */
+export function nextStageView(current: StageViewMode): StageViewMode {
+  const i = STAGE_CYCLE.indexOf(current);
+  if (i < 0) return STAGE_CYCLE[0];
+  return STAGE_CYCLE[(i + 1) % STAGE_CYCLE.length];
+}
+
+/** 左栏是否可见：纯歌词视图隐藏左栏，none 形态也没有左视觉 */
+export function isLeftColumnVisible(viewMode: StageViewMode, effectiveProp: StageProp): boolean {
+  if (viewMode === "lyric") return false;
+  return effectiveProp !== "none";
+}

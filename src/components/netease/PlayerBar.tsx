@@ -223,7 +223,11 @@ export default function PlayerBar(props: PlayerBarProps) {
           手机端额外留 safe-area 底部内边距：内容整体上移，手势条不压播放键 */}
       <div className="mx-auto flex h-[68px] max-w-[1440px] items-center justify-between gap-2 px-3 pb-[env(safe-area-inset-bottom,0px)] sm:h-[80px] sm:gap-4 sm:px-5 sm:pb-0">
         {/* 左：封面与元信息 */}
-        <div className="flex min-w-0 flex-1 sm:flex-[2] items-center gap-2.5 sm:gap-3">
+        {/*
+          歌名区保底 168px：封面 44px + 间距 10px 后，给文字留出约 114px，
+          足够显示 7~8 个汉字。393px 实测低于这个宽度歌名就会被挤成不可读。
+        */}
+        <div className="flex min-w-[168px] flex-1 items-center gap-2.5 sm:min-w-0 sm:flex-[2] sm:gap-3">
           <button
             onClick={props.onOpenStage}
             className="group relative h-11 w-11 sm:h-14 sm:w-14 shrink-0 overflow-hidden rounded-xl bg-[#e7e9f0] shadow-sm ring-1 ring-black/5"
@@ -370,11 +374,22 @@ export default function PlayerBar(props: PlayerBarProps) {
         </div>
 
         {/* 中：播放控制 + 进度读数 */}
-        <div className="flex shrink-0 flex-col items-center justify-center gap-0.5 sm:min-w-0 sm:flex-[3] sm:gap-1">
+        {/*
+          窄屏允许收缩（shrink），并给左侧歌名留出保底宽度。
+          原先这里是 shrink-0，固定宽度总和超过 393px 视口，
+          于是 flex-1 的歌名区被压成 0 宽，歌名彻底不可见。
+        */}
+        <div className="flex min-w-0 shrink flex-col items-center justify-center gap-0.5 sm:shrink-0 sm:flex-[3] sm:gap-1">
           <div className="flex items-center gap-1.5 sm:gap-3">
+            {/*
+              播放模式按钮在窄屏隐藏。
+              393px 实测：中间控制区占 182px，把左侧歌名挤到 0 宽 —— 歌名完全看不见。
+              歌名是播放器最核心的信息，播放模式是次要功能且在歌词页仍可切换，
+              所以窄屏优先保住歌名。
+            */}
             <button
               onClick={props.onCycleMode}
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition active:scale-95 ${
+              className={`hidden h-10 w-10 shrink-0 items-center justify-center rounded-full transition active:scale-95 sm:flex ${
                 playMode === "heartbeat"
                   ? "bg-rose-50 text-rose-500 shadow-2xs animate-pulse"
                   : "text-[#9296a9] hover:bg-[#f0eff8] hover:text-[#7050cb]"

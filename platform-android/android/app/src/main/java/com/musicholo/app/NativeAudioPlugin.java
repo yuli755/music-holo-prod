@@ -180,8 +180,20 @@ public class NativeAudioPlugin extends Plugin {
         Double raw = call.getDouble("position");
         long position = raw == null ? 0L : Math.round(raw);
         if (position < 0) position = 0L;
-        ensurePlayer().seekTo(position);
-        Log.i(TAG, "seek to " + position + "ms");
+        ExoPlayer p = ensurePlayer();
+
+        /*
+         * 保持 seek 前的播放意图。
+         *
+         * 真机实测（2026-10-31）：拖到接近结尾时播放会停在 PAUSED 不再前进，
+         * 于是永远到不了 STATE_ENDED，自动续播也就无从触发。
+         * seekTo 本身不改播放状态，但跨越缓冲边界后需要显式续播，
+         * 所以这里先记下意图，定位完成后恢复它。
+         */
+        boolean wasPlaying = p.getPlayWhenReady();
+        p.seekTo(position);
+        if (wasPlaying) p.setPlayWhenReady(true);
+        Log.i(TAG, "seek to " + position + "ms, resume=" + wasPlaying);
         call.resolve(state());
     }
     @PluginMethod public void getState(PluginCall call) { call.resolve(state()); }

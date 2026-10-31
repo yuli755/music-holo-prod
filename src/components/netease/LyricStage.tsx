@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useEffect, useRef, useState } from "react";
 import HoloErrorBoundary from "@/components/HoloErrorBoundary";
@@ -43,6 +43,7 @@ import { LyricFlowText } from "./LyricFlow";
 import { useLyricWaveVars } from "@/hooks/useLyricEnergy";
 import { useDragSeek } from "@/hooks/useDragSeek";
 import { isAppRuntime, setNativeSpectrumEnabled } from "@/lib/appRuntime";
+import { nextStageView } from "@/lib/stageLayers";
 import { cx } from "@/components/ui";
 import { LyricSceneLayer } from "./LyricScene";
 import { LYRIC_SCENE_LIST, resolveScene, sceneForm, sceneStyleVars, stageTotalOf, type LyricSceneId } from "@/lib/lyricScene";
@@ -175,9 +176,16 @@ export default function LyricStage(props: LyricStageProps) {
   const motionTier = appSettings.motionTier;
   const motionOn = motionTier === "on" && stageTotal.motion > 0;
   const motionLite = motionTier === "lite" && stageTotal.motion > 0;
-  // 3D 左视觉只在对应场景 + 有效档位下挂载（不再与声场层叠加常驻）
-  const holoOn = prop === "holo" && (motionOn || motionLite) && !!getAudio;
-  const galaxyOn = prop === "galaxy" && (motionOn || motionLite) && !!getAudio;
+  /*
+   * 3D 左视觉的挂载条件必须跟随 effectiveProp，不能用原始 prop。
+   *
+   * 踩过的坑：用户在 holo/galaxy 场景下手动切到「黑胶」或「封面」视图时，
+   * effectiveProp 变成 vinyl/cover，但 holoOn 仍按 prop 判定为真 ——
+   * 于是 3D 可视化以 absolute inset-0 盖在黑胶唱片上，两者重叠互相遮挡。
+   * 这几个左视觉形态本就是互斥的，这里统一按最终生效的形态判断。
+   *
+   * 注意 effectiveProp 在下方才声明，所以这两个常量移到它之后计算。
+   */
   // 歌词配色（三层回退）：① 用户在舞台配置里选了具体色（stageLyricColorKey ≠ scene）
   // → 强制自选色板；② 场景配色开关开 → 场景双色/高光；③ 关 → 全局主题色。
   // 注意：自选色板与浮窗歌词共用一套（FLOATING_COLOR_STYLES），两处体验一致。
@@ -239,9 +247,21 @@ export default function LyricStage(props: LyricStageProps) {
 
   /** 当前生效的左视觉实体：显式视图优先于场景声明 */
   const effectiveProp = viewMode === "vinyl" ? "vinyl" : viewMode === "cover" ? "cover" : prop;
+  // 按最终生效形态判断 3D 挂载，确保与黑胶/封面严格互斥（详见上方 motionTier 处的说明）
+  const holoOn = effectiveProp === "holo" && (motionOn || motionLite) && !!getAudio;
+  const galaxyOn = effectiveProp === "galaxy" && (motionOn || motionLite) && !!getAudio;
   const leftColumnVisible = viewMode === "lyric" ? false : effectiveProp !== "none";
-  /** 显式视图时左栏在移动端也展示（紧凑置于歌词上方），桌面端仍是双栏 */
-  const leftColumnForced = viewMode === "vinyl" || viewMode === "cover";
+  /**
+   * 左栏在移动端也展示的条件。
+   *
+   * 窄屏采用分层展示（对标网易云播放页）：
+   *   第一层 scene —— 先看「正在播放什么」，左视觉（封面/黑胶/3D）占主位；
+   *   第二层 lyric —— 点一下才进歌词。
+   * 原先 scene 视图在窄屏把左栏整个隐掉（hidden lg:flex），
+   * 等于一进来就是满屏歌词，既没有播放形态可看，顶栏又塞了 7 个控件。
+   * 现在 scene 在窄屏同样展示左视觉，歌词退到第二层。
+   */
+  const leftColumnForced = viewMode === "vinyl" || viewMode === "cover" || viewMode === "scene";
 
   /** 播放模式图标 + 文案：与播放条保持同一套语义 */
   const MODE_LABEL: Record<PlayMode, string> = {
@@ -555,8 +575,15 @@ export default function LyricStage(props: LyricStageProps) {
         <div className="flex shrink-0 items-center gap-1.5">
           {/* 三视图切换（对标网易云播放页黑胶/封面/歌词三容器，QQ 歌词 pill 范式）：
               显式视图优先于场景；再点一次当前视图回到「跟随场景」 */}
+          {/*
+            视图切换 pill 仅在宽屏显示。
+            393px 实测：顶栏曾塞进 7 个控件，这三个只有 28px、间隙 2px，
+            既低于 44px 可点击基线，也把「看什么」和「做什么」混在同一行。
+            窄屏改为点击舞台内容区循环切换（见下方 stage-prop-root 的 onClick），
+            这是网易云的做法：顶栏只留返回与更多，视图切换交给内容区本身。
+          */}
           <div
-            className="flex items-center gap-0.5 rounded-full bg-white/10 p-0.5"
+            className="hidden items-center gap-0.5 rounded-full bg-white/10 p-0.5 sm:flex"
             role="group"
             aria-label="播放页视图切换"
           >
@@ -601,9 +628,10 @@ export default function LyricStage(props: LyricStageProps) {
               {props.actualQuality}
             </span>
           )}
+          {/* 海报与设置在窄屏收进「歌曲操作面板」，顶栏只保留返回与更多 */}
           <button
             onClick={() => setPosterOpen(true)}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white/85 transition hover:bg-white/20"
+            className="hidden h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white/85 transition hover:bg-white/20 sm:flex"
             title="歌词海报（当前句 · 场景配色 · 导出 PNG）"
             aria-label="生成歌词海报"
           >
@@ -611,7 +639,7 @@ export default function LyricStage(props: LyricStageProps) {
           </button>
           <button
             onClick={() => onOpenSettings?.()}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white/85 transition hover:bg-white/20"
+            className="hidden h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white/85 transition hover:bg-white/20 sm:flex"
             title="歌词页设置（舞台场景 · 动效档 · 字号 · 译文）"
             aria-label="歌词页设置"
           >
@@ -631,18 +659,42 @@ export default function LyricStage(props: LyricStageProps) {
       >
         {/* 左：场景总纲声明的左视觉实体（prop）；pure 等单栏场景不渲染。
             显式三视图（黑胶/封面）优先于场景声明，且移动端也展示（紧凑置顶） */}
+        {/*
+          左视觉舞台的层叠分工（四层，z 轴自下而上）
+          ------------------------------------------------------------------
+          z-0  氛围层：光束、地台光晕等纯装饰，永远在最底，不接收指针事件
+          z-10 实体层：黑胶 / 封面 / 3D 可视化。这三者互斥，同时只有一个在场
+          z-20 信息层：叠在实体上的角标与状态（如暂停遮罩）
+          z-30 交互层：需要点击的控件
+
+          之前没有这套分工，所有元素都是裸的 absolute inset-0，
+          谁后渲染谁在上，纯靠 DOM 顺序 —— 这正是唱片与 3D 互相遮挡的原因。
+        */}
         {leftColumnVisible && (
           <div
             className={cx(
               "stage-prop-root relative items-center justify-center",
-              leftColumnForced ? "flex h-[32vh] shrink-0 lg:h-auto" : "hidden lg:flex"
+              leftColumnForced ? "flex h-[42vh] shrink-0 lg:h-auto" : "hidden lg:flex"
             )}
             data-prop={effectiveProp}
             data-anim={motionOn ? "full" : motionLite ? "lite" : "off"}
             style={sceneStyleVars(activeScene)}
           >
+          {/*
+            窄屏分层入口：点击左视觉空白处进入歌词层。
+            放在最底的氛围层高度（z-0 之下用 -z-0 会脱离层叠，所以这里用
+            absolute inset-0 且不设 z，自然落在实体层之下），
+            黑胶与封面自身的点击（播放/暂停）仍然优先，互不抢夺。
+          */}
+          <button
+            type="button"
+            onClick={() => setViewMode(nextStageView(viewMode))}
+            className="absolute inset-0 lg:hidden"
+            aria-label="查看歌词"
+            title="点击查看歌词"
+          />
           {holoOn && (
-            <div className="pointer-events-none absolute inset-0 m-auto h-[460px] w-[460px] opacity-85">
+            <div className="pointer-events-none absolute inset-0 z-10 m-auto h-[460px] w-[460px] opacity-85">
               {/* 装饰性 3D：崩了静默消失（下方纯 CSS SceneCoreVisual 已是同形态兜底），不连坐整页 */}
               <HoloErrorBoundary label="全息可视化" decorative>
                 <Holo3DVisualizer isPlaying={isPlaying} intensity={1.15} getAudio={getAudio} pace={motionLite ? 0.6 * animSpeed : animSpeed} />
@@ -650,21 +702,21 @@ export default function LyricStage(props: LyricStageProps) {
             </div>
           )}
           {galaxyOn && (
-            <div className="pointer-events-none absolute inset-0 m-auto h-[480px] w-[560px] opacity-90">
+            <div className="pointer-events-none absolute inset-0 z-10 m-auto h-[480px] w-[560px] opacity-90">
               <HoloErrorBoundary label="星系可视化" decorative>
                 <Galaxy3DVisualizer isPlaying={isPlaying} intensity={1.2} getAudio={getAudio} pace={motionLite ? 0.6 * animSpeed : animSpeed} />
               </HoloErrorBoundary>
             </div>
           )}
           {/* 3D 场景在无音频实例 / WebGL 不可用时的兜底：场景核心（纯 CSS，形态仍由场景自带） */}
-          {prop === "holo" && !holoOn && (
+          {effectiveProp === "holo" && !holoOn && (
             <SceneCoreVisual scene={activeScene} isPlaying={isPlaying} getAudio={getAudio} live={motionOn || motionLite} speed={animSpeed} />
           )}
-          {prop === "galaxy" && !galaxyOn && (
+          {effectiveProp === "galaxy" && !galaxyOn && (
             <SceneCoreVisual scene={activeScene} isPlaying={isPlaying} getAudio={getAudio} live={motionOn || motionLite} speed={animSpeed} />
           )}
-          {prop === "holo" && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-[6%] flex flex-col items-center">
+          {effectiveProp === "holo" && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-[6%] z-0 flex flex-col items-center">
               {/* 上升光束（从底座射向可视化核） */}
               <div
                 className="mb-[-40px] h-[220px] w-[300px] opacity-70"
@@ -703,7 +755,7 @@ export default function LyricStage(props: LyricStageProps) {
           {effectiveProp === "vinyl" && (
             <div
               onClick={onTogglePlay}
-              className="group/disc relative h-[340px] w-[340px] cursor-pointer max-lg:scale-[0.85]"
+              className="group/disc relative z-10 h-[340px] w-[340px] cursor-pointer max-lg:scale-[0.85]"
               title={isPlaying ? "点击暂停 (快捷键: 空格)" : "点击播放 (快捷键: 空格)"}
               aria-label={isPlaying ? "点击暂停" : "点击播放"}
             >
@@ -722,7 +774,7 @@ export default function LyricStage(props: LyricStageProps) {
                   <HoloImage src={stageTrack.picUrl} alt={stageTrack.name} sizes="120px" priority />
                   {/* 悬浮微弱播放指示遮罩 */}
                   <div
-                    className={`absolute inset-0 flex items-center justify-center bg-black/35 transition-opacity duration-200 ${
+                    className={`absolute inset-0 z-20 flex items-center justify-center bg-black/35 transition-opacity duration-200 ${
                       isPlaying ? "opacity-0 group-hover/disc:opacity-100" : "opacity-90"
                     }`}
                   >
@@ -743,7 +795,7 @@ export default function LyricStage(props: LyricStageProps) {
           {effectiveProp === "cover" && (
             <div
               onClick={onTogglePlay}
-              className="group/cover relative flex h-full max-h-[52vh] w-full max-w-[420px] cursor-pointer items-center justify-center"
+              className="group/cover relative z-10 flex h-full max-h-[52vh] w-full max-w-[420px] cursor-pointer items-center justify-center"
               title={isPlaying ? "点击暂停 (快捷键: 空格)" : "点击播放 (快捷键: 空格)"}
               aria-label={isPlaying ? "点击暂停" : "点击播放"}
             >
@@ -762,7 +814,7 @@ export default function LyricStage(props: LyricStageProps) {
                 />
                 {/* 播放态指示（播放中隐藏，hover/暂停显现） */}
                 <div
-                  className={`absolute inset-0 flex items-center justify-center bg-black/30 transition-opacity duration-200 ${
+                  className={`absolute inset-0 z-20 flex items-center justify-center bg-black/30 transition-opacity duration-200 ${
                     isPlaying ? "opacity-0 group-hover/cover:opacity-100" : "opacity-90"
                   }`}
                 >

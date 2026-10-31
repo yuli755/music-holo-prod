@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isAppRuntime, readNetworkState, onNetworkChange } from "@/lib/appRuntime";
@@ -220,6 +220,19 @@ export function usePlayer(deps: PlayerDeps) {
     });
 
     /**
+     * 一曲放完 → 自动续播下一首。
+     *
+     * 这条监听之前是缺的：Web 端靠 `<audio>` 的 onended 推进队列，
+     * 但 App 内走原生 Media3，WebView 里没有 audio 元素，
+     * 那个回调永远不会触发 —— 表现就是「播完就停，不放下一首」。
+     * 原生侧本来就在 STATE_ENDED 时推送了 ended 事件，这里接上即可，
+     * 并且复用与 Web 端完全相同的 endedRef 逻辑（含播放模式、队列推进）。
+     */
+    const ended = NativeAudio.addListener("ended", () => {
+      endedRef.current();
+    });
+
+    /**
      * 原生频谱 → 前端共享能量。
      * App 内 WebView 没有 <audio> 元素，Web Audio 拿不到数据，
      * 沉浸式 3D 可视化只能靠这条通路才会真正跟着音乐律动。
@@ -235,6 +248,7 @@ export function usePlayer(deps: PlayerDeps) {
     return () => {
       void sub.then((listener) => listener.remove());
       void errors.then((listener) => listener.remove());
+      void ended.then((listener) => listener.remove());
       void spectrum.then((listener) => listener.remove());
     };
   }, []);
@@ -1017,6 +1031,18 @@ export function usePlayer(deps: PlayerDeps) {
   useEffect(() => {
     endedRef.current = () => {
       if (modeRef.current === "single") {
+        /*
+         * 单曲循环：回到开头重放。
+         * App 内没有 <audio> 元素，必须走原生 seek + play，
+         * 否则这里会静默 return，表现为「单曲循环放完就停」。
+         */
+        if (isAppRuntime) {
+          setCurrentTime(0);
+          void NativeAudio.seek({ position: 0 })
+            .then(() => NativeAudio.play())
+            .catch(() => {});
+          return;
+        }
         const a = audioRef.current;
         if (a) {
           a.currentTime = 0;

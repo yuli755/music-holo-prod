@@ -88,7 +88,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
           <button
             onClick={onClose}
              data-testid="auth-close"
-            className="rounded-full p-1 text-[#8e92a4] hover:bg-[#f3f4f8] hover:text-[#26283a]"
+            className="flex h-10 w-10 items-center justify-center rounded-full p-1 text-[#8e92a4] active:scale-95 hover:bg-[#f3f4f8] hover:text-[#26283a]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -100,6 +100,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
             type="button"
             onClick={() => {
               setTab("login");
+
               setError(null);
             }}
             className={`flex-1 py-2.5 text-center text-xs font-semibold transition ${
@@ -185,6 +186,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
 
           <button
             type="submit"
+             data-testid="auth-submit"
             disabled={loading}
             className="holo-button mt-1 flex h-9 w-full items-center justify-center rounded-xl bg-[var(--holo-red)] text-xs font-semibold text-white shadow-[0_4px_12px_rgba(215,36,54,0.25)] transition hover:brightness-105 disabled:opacity-50"
           >

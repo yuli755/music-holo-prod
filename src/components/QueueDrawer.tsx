@@ -54,12 +54,13 @@ export default function QueueDrawer({
           <div className="flex items-center gap-1">
             <button
               onClick={onClear}
-              className="flex items-center gap-1 rounded px-2 py-1 text-xs text-[#999] hover:bg-[#f5f5f5] hover:text-[#c20c0c]"
+              data-testid="queue-clear"
+              className="flex min-h-9 items-center gap-1 rounded px-3 py-1 text-xs text-[#999] hover:bg-[#f5f5f5] hover:text-[#c20c0c] active:scale-95"
             >
               <Trash2 className="h-3.5 w-3.5" />
               清空
             </button>
-            <button onClick={onClose} className="rounded p-1 text-[#999] hover:bg-[#f5f5f5]">
+            <button onClick={onClose} data-testid="queue-close" className="rounded p-2 text-[#999] hover:bg-[#f5f5f5] active:scale-95" aria-label="关闭播放列表">
               <X className="h-4 w-4" />
             </button>
           </div>

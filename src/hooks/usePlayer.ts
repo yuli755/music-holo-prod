@@ -45,7 +45,7 @@ export interface PlayerDeps {
 const toPlayable = (url: string) => {
   if (!url) return url;
   if (url.startsWith("/") || url.startsWith("blob:") || url.startsWith("data:")) return url;
-  return `${API.proxy}?url=${encodeURIComponent(url)}`;
+  return isAppRuntime ? url : `${API.proxy}?url=${encodeURIComponent(url)}`;
 };
 
 const RESOLVE_CACHE = new Map<string,{expires:number,data:ResolvedAudioResult}>();

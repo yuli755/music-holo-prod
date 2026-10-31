@@ -3,7 +3,8 @@ import { Capacitor } from "@capacitor/core";
 export const isAppRuntime = Capacitor.isNativePlatform();
 
 const AUTH_KEY = "music-holo-app-auth";
-export interface LocalAuth { authenticated: boolean; user: { id: number; username: string; displayName: string; isAdmin: boolean } | null; }
+export interface LocalAuth { authenticated: boolean; user: { id: number; username: string; displayName: string; isAdmin: boolean } | null; passwordHash?: string; }
+export function localPasswordHash(password: string): string { let hash = 2166136261; for (let i = 0; i < password.length; i++) hash = Math.imul(hash ^ password.charCodeAt(i), 16777619); return (hash >>> 0).toString(16); }
 
 export function readLocalAuth(): LocalAuth {
   try { return JSON.parse(localStorage.getItem(AUTH_KEY) || "null") || { authenticated: false, user: null }; } catch { return { authenticated: false, user: null }; }

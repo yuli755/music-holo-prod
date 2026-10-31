@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { Lock, LogIn, User, UserPlus, X, ShieldCheck } from "lucide-react";
 import type { SessionUser } from "@/lib/session";
 import { errMsg } from "@/lib/errors";
-import { isAppRuntime, readLocalAuth, writeLocalAuth, appFetch } from "@/lib/appRuntime";
+import { isAppRuntime, readLocalAuth, writeLocalAuth, localPasswordHash, appFetch } from "@/lib/appRuntime";
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -35,8 +35,10 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
       if (isAppRuntime) {
         const existing = readLocalAuth();
         const user = { id: 0, username: username.trim(), displayName: displayName.trim() || username.trim(), isAdmin: false };
-        if (tab === "login" && existing.authenticated && existing.user?.username !== username.trim()) throw new Error("本机没有该账号，请先注册");
-        writeLocalAuth({ authenticated: true, user }); onSuccess(user); onClose(); return;
+        if (tab === "login" && !existing.authenticated) throw new Error("本机尚未注册账号，请先切换到注册");
+        if (tab === "login" && (existing.user?.username !== username.trim() || existing.passwordHash !== localPasswordHash(password))) throw new Error("用户名或密码不正确");
+        if (tab === "register" && existing.authenticated) throw new Error("本机已有账号，请直接登录或先注销");
+        writeLocalAuth({ authenticated: true, passwordHash: localPasswordHash(password), user }); onSuccess(user); onClose(); return;
       }
       const res = await appFetch("/api/auth", {
         method: "POST",

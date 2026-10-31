@@ -148,7 +148,8 @@ export default function QualitySourceSheet(props: QualitySourceSheetProps) {
             type="button"
             onClick={onClose}
             aria-label="关闭面板"
-            className="-mr-1 mt-0.5 shrink-0 rounded-full p-1 text-[#a3a6b6] transition hover:bg-[#f2f3f7] hover:text-[#55586d]"
+             data-testid="quality-source-close"
+            className="-mr-1 mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full p-1 text-[#a3a6b6] active:scale-95 transition hover:bg-[#f2f3f7] hover:text-[#55586d]"
           >
             <X className="h-4 w-4" />
           </button>

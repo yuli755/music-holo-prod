@@ -1,0 +1,77 @@
+# P0 真机验收运行手册
+
+## 前置条件
+
+- Android 真机 USB 调试已开启；
+- `adb devices -l` 能看到唯一设备；
+- 使用最新 `platform-android/android/app/build/outputs/apk/debug/app-debug.apk`；
+- 网络可访问至少两个公开直链通道。
+
+## A. 安装与启动
+
+```powershell
+$adb = 'D:\SDK\platform-tools\platform-tools\adb.exe'
+& $adb devices -l
+& $adb install -r platform-android/android/app/build/outputs/apk/debug/app-debug.apk
+& $adb shell am force-stop com.musicholo.app
+& $adb shell monkey -p com.musicholo.app 1
+```
+
+## B. 播放基线
+
+1. 通过 CDP 点击一首实际歌曲的 `li[role=button]`；
+2. 等待解析和播放；
+3. 记录 `dumpsys media_session` 的 `state`, `position`, `active item id`；
+4. 记录页面是否出现 `data-testid="source-recovery-indicator"`。
+
+预期：MediaSession 为 `PLAYING`，position 持续增长，恢复提示默认不存在。
+
+## C. 可控失效源
+
+通过 CDP 在当前播放的 `<audio>` 元素上设置一个确定失败的 URL，并触发 `error`：
+
+```js
+const audio = document.querySelector('audio');
+const before = audio?.currentTime ?? 0;
+audio.src = 'https://127.0.0.1:9/music-holo-invalid.mp3';
+audio.load();
+```
+
+记录：
+
+- `source-recovery-indicator` 是否出现；
+- NativeAudio logcat 是否出现 `PlaybackException` / `error`；
+- 候选 URL 是否被依次尝试；
+- 恢复后 position 与 `before` 的差值；
+- MediaSession 是否回到 `PLAYING`。
+
+验收：恢复成功且进度损失 < 1 秒；全部候选失败时应显示明确错误并按策略自动跳过。
+
+## D. 锁屏与通知栏
+
+1. 播放稳定后执行 `adb shell input keyevent 26` 锁屏；
+2. 读取 `dumpsys media_session`，确认状态与 position；
+3. 使用通知/媒体按键执行播放暂停、上一首、下一首；
+4. 解锁并确认 WebView 播放状态同步。
+
+## E. 音频焦点
+
+使用系统音频焦点抢占场景，记录短暂焦点丢失时暂停/降音量，焦点恢复后按策略继续；保留 logcat 和 MediaSession 输出。
+
+## 证据模板
+
+```text
+日期/时区：Asia/Shanghai
+设备型号/Android：
+APK 提交：
+歌曲/平台：
+网络：
+基线 state/position：
+失效源触发时间：
+恢复 state/position：
+进度损失：
+锁屏结果：
+通知栏结果：
+音频焦点结果：
+结论：PASS / FAIL / BLOCKED
+```

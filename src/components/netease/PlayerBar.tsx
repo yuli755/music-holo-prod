@@ -328,7 +328,7 @@ export default function PlayerBar(props: PlayerBarProps) {
           <button
             onClick={props.onToggleFav}
             disabled={!track}
-            className={`shrink-0 rounded-full p-1.5 sm:p-2 transition hover:bg-rose-50 ${
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition hover:bg-rose-50 active:scale-95 ${
               isFav ? "text-[#d92c48]" : "text-[#afb2c0] hover:text-[#d92c48]"
             } disabled:opacity-30`}
             title={isFav ? "取消收藏" : "收藏到我的音乐"}

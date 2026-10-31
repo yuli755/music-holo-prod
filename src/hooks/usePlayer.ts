@@ -12,6 +12,7 @@ import { API, MESSAGE } from "@/lib/constants";
 import { PLATFORM_MAP } from "@/lib/platforms";
 import { ERROR_CODE, toAppError, type AppError } from "@/lib/errors";
 import { decideResumeAction, readBufferedRanges } from "@/lib/mediaSeek";
+import { savePlaybackHeartbeat } from "@/lib/playbackHeartbeat";
 import {
   clearPlaybackProgress,
   loadPlaybackProgress,
@@ -185,9 +186,13 @@ export function usePlayer(deps: PlayerDeps) {
   useEffect(() => {
     if (!isAppRuntime) return;
     const sub = NativeAudio.addListener("progress", (data) => {
-      setCurrentTime(Number(data.position || 0) / 1000);
+      const positionSec = Number(data.position || 0) / 1000;
+      const playing = Boolean(data.playing);
+      setCurrentTime(positionSec);
       setDuration(Number(data.duration || 0) / 1000);
-      setIsPlaying(Boolean(data.playing));
+      setIsPlaying(playing);
+      // 播放心跳：锁屏时无线 ADB 会断开，靠应用自己留痕才能回溯后台播放是否连续
+      if (playing) savePlaybackHeartbeat(infoRef.current?.name || "", positionSec);
     });
     const errors = NativeAudio.addListener("error", (data) => {
       if (data.error) {

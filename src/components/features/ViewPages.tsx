@@ -640,6 +640,7 @@ export function SettingsPage({
                 aria-current={active ? "true" : undefined}
                 title={s.label}
                 aria-label={s.label}
+                 data-testid={`settings-section-${s.id}`}
                 className={`flex h-10 shrink-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-[12.5px] transition-all duration-150 lg:h-9 lg:w-full lg:flex-none lg:justify-start ${
                   active
                     ? "bg-[color-mix(in_srgb,var(--holo-red)_9%,white)] font-bold text-[var(--holo-red)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--holo-red)_25%,transparent)]"

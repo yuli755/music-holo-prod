@@ -98,6 +98,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
         <div className="flex border-b border-[#f0f1f5] bg-[#fafbfe]">
           <button
             type="button"
+            data-testid="auth-tab-login"
             onClick={() => {
               setTab("login");
 
@@ -113,6 +114,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
           </button>
           <button
             type="button"
+            data-testid="auth-tab-register"
             onClick={() => {
               setTab("register");
               setError(null);

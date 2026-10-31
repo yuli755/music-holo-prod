@@ -346,7 +346,7 @@ export default function PlayerBar(props: PlayerBarProps) {
               setTrackMenuOpen(true);
             }}
             disabled={!track}
-            className="shrink-0 rounded-full p-1.5 sm:p-2 text-[#afb2c0] transition hover:bg-[#f0f0f5] hover:text-[#26283a] disabled:opacity-30"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#afb2c0] transition hover:bg-[#f0f0f5] hover:text-[#26283a] active:scale-95 disabled:opacity-30"
             title="歌曲操作（收藏 / 分享 / 音质与音源）"
             aria-label="歌曲操作面板"
             aria-expanded={trackMenuOpen}

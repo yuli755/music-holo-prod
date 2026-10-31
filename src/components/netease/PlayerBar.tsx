@@ -40,6 +40,7 @@ interface PlayerBarProps {
   track: MusicInfo | null;
   isPlaying: boolean;
   isResolving: boolean;
+  recoveryState?: "idle" | "recovering" | "failed";
   error: string | null;
   sourceName: string;
   currentTime: number;
@@ -100,6 +101,7 @@ export default function PlayerBar(props: PlayerBarProps) {
     track,
     isPlaying,
     isResolving,
+    recoveryState = "idle",
     error,
     sourceName,
     currentTime,
@@ -296,6 +298,9 @@ export default function PlayerBar(props: PlayerBarProps) {
             {/* 桌面端第三行：音源 / 音质 / 换源 / 失败详情 */}
             <div className="mt-1 hidden items-center gap-1.5 sm:flex">
               <span className="truncate text-[9px] text-[#aaadbb]">{sourceName}</span>
+              {recoveryState === "recovering" && (
+                <span className="inline-flex shrink-0 items-center rounded bg-amber-50 px-1 py-px text-[9px] font-medium text-amber-700">正在切换音源…</span>
+              )}
               {track && props.actualQuality && (
                 <span
                   className="inline-flex shrink-0 items-center rounded bg-[#eef0f7] px-1 py-px text-[9px] font-bold uppercase tracking-wide text-[#5b5f76]"

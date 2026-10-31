@@ -1784,6 +1784,7 @@ export default function MusicHoloApp() {
         track={player.currentTrack}
         isPlaying={player.isPlaying}
         isResolving={player.isResolving}
+        recoveryState={player.recoveryState}
         error={player.failure?.title ?? null}
         sourceName={player.resolved?.sourceName || sourceName}
         currentTime={player.currentTime}

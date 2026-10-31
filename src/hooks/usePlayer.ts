@@ -106,6 +106,8 @@ export function usePlayer(deps: PlayerDeps) {
   const [queue, setQueue] = useState<RawPlatformTrack[]>([]);
   const [lyrics, setLyrics] = useState<LyricLine[]>([]);
   const [failure, setFailure] = useState<(AppError & { raw?: unknown }) | null>(null);
+  /** 无感换源阶段，供播放器轻量反馈与真机验收观测。 */
+  const [recoveryState, setRecoveryState] = useState<"idle" | "recovering" | "failed">("idle");
   const [failedKeys, setFailedKeys] = useState<Set<string>>(new Set());
   /** 移动端后台保活是否已就绪（静音音频会话已开启） */
   const [keepAliveReady, setKeepAliveReady] = useState(false);
@@ -256,6 +258,7 @@ export function usePlayer(deps: PlayerDeps) {
 
   const handleMediaError = useCallback(async (audio: HTMLAudioElement) => {
     const info = infoRef.current;
+    if (isCurrentAudio(audio)) setRecoveryState("recovering");
     const tried = triedRef.current;
     const pending = candidatesRef.current;
 
@@ -285,7 +288,8 @@ export function usePlayer(deps: PlayerDeps) {
           audio.src = toPlayable(url);
           audio.load();
           void audio.play().catch(() => {});
-          depsRef.current.notify("info", `当前音质在本设备无法解码，已自动降级为 ${lower}`);
+          setRecoveryState("idle");
+           depsRef.current.notify("info", `当前音质在本设备无法解码，已自动降级为 ${lower}`);
           return;
         }
       }
@@ -299,6 +303,7 @@ export function usePlayer(deps: PlayerDeps) {
       audio.src = next;
       audio.load();
       void audio.play().catch(() => {});
+      setRecoveryState("idle");
       depsRef.current.notify("info", MESSAGE.linkExpired);
       return;
     }
@@ -338,6 +343,7 @@ export function usePlayer(deps: PlayerDeps) {
     }
 
     setIsPlaying(false);
+    setRecoveryState("failed");
     const err = toAppError(MESSAGE.linkExhausted(tried.size), ERROR_CODE.NO_AUDIO_URL);
     setFailure(err);
     if (info) setFailedKeys((prev) => new Set(prev).add(trackKey(info.platform, info.id)));
@@ -1134,6 +1140,7 @@ export function usePlayer(deps: PlayerDeps) {
     queue,
     lyrics,
     failure,
+    recoveryState,
     failedKeys,
     audioRef,
     keepAliveReady,
@@ -1168,6 +1175,7 @@ export function usePlayer(deps: PlayerDeps) {
       resolvedRef.current = null;
       setResolved(null);
       setFailure(null);
+      setRecoveryState("idle");
       rawRef.current = raw;
       infoRef.current = info;
       setCurrentTrack(info);

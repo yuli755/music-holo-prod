@@ -45,7 +45,7 @@ export default function QueueDrawer({
   return (
     <>
       <div className="fixed inset-0 z-[45]" onClick={onClose} />
-      <div className="animate-slide-up fixed bottom-[126px] right-3 z-50 flex max-h-[55vh] w-[min(380px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl bg-white/95 text-[#333] shadow-2xl ring-1 ring-white/80 backdrop-blur-xl sm:bottom-20 sm:right-6 sm:max-h-[60vh]">
+      <div data-testid="queue-drawer" className="animate-slide-up fixed bottom-[126px] right-3 z-50 flex max-h-[55vh] w-[min(380px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl bg-white/95 text-[#333] shadow-2xl ring-1 ring-white/80 backdrop-blur-xl sm:bottom-20 sm:right-6 sm:max-h-[60vh]">
         <div className="flex items-center justify-between border-b border-[#eee] px-4 py-3">
           <div className="flex items-center gap-2 text-sm font-semibold">
             <ListMusic className="h-4 w-4 text-[#c20c0c]" />

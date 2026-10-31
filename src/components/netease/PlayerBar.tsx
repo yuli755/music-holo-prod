@@ -670,6 +670,7 @@ export default function PlayerBar(props: PlayerBarProps) {
             onClick={props.onToggleQueue}
             className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#86899c] transition hover:bg-[#f0eff8] hover:text-[#7050cb] active:scale-95"
             aria-label={`播放列表 ${queueCount} 首`}
+             data-testid="queue-toggle"
             title="播放列表"
           >
             <ListMusic className="h-4 w-4" />

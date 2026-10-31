@@ -64,7 +64,7 @@ const AUTO_SKIP_LIMIT = 5;
  * 音量设为接近 0 而不是 0：部分移动端浏览器会把整条音频会话判定为「静音」，
  * 从而不再为它保留后台播放通道，保活也就失效。
  */
-const NativeAudio = registerPlugin<{ load: (o: { url: string; title?: string; artist?: string; artwork?: string }) => Promise<unknown>; play: () => Promise<unknown>; pause: () => Promise<unknown>; stop: () => Promise<unknown>; seek: (o: { position: number }) => Promise<unknown>; getState: () => Promise<{ playing?: boolean; position?: number; duration?: number }>; addListener: (event: string, callback: (data: { playing?: boolean; position?: number; duration?: number }) => void) => Promise<{ remove: () => Promise<void> }> }>("NativeAudio");
+const NativeAudio = registerPlugin<{ load: (o: { url: string; title?: string; artist?: string; artwork?: string }) => Promise<unknown>; play: () => Promise<unknown>; pause: () => Promise<unknown>; stop: () => Promise<unknown>; seek: (o: { position: number }) => Promise<unknown>; getState: () => Promise<{ playing?: boolean; position?: number; duration?: number }>; addListener: (event: string, callback: (data: { playing?: boolean; position?: number; duration?: number; error?: string }) => void) => Promise<{ remove: () => Promise<void> }> }>("NativeAudio");
 
 const SILENT_KEEPALIVE_WAV =
   "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
@@ -188,7 +188,16 @@ export function usePlayer(deps: PlayerDeps) {
       setDuration(Number(data.duration || 0) / 1000);
       setIsPlaying(Boolean(data.playing));
     });
-    return () => { void sub.then((listener) => listener.remove()); };
+    const errors = NativeAudio.addListener("error", (data) => {
+      if (data.error) {
+        setRecoveryState("recovering");
+        depsRef.current.notify("info", "正在切换音源…");
+      }
+    });
+    return () => {
+      void sub.then((listener) => listener.remove());
+      void errors.then((listener) => listener.remove());
+    };
   }, []);
 
   useEffect(() => {

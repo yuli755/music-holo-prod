@@ -62,6 +62,47 @@ audio.load();
 
 使用系统音频焦点抢占场景，记录短暂焦点丢失时暂停/降音量，焦点恢复后按策略继续；保留 logcat 和 MediaSession 输出。
 
+## 锁屏断连的根因与取证替代方案
+
+### 根因
+
+无线调试下执行 `adb shell input keyevent 26` 锁屏后，设备 WiFi 省电立即切断 ADB 通道，随后每条命令都返回：
+
+```text
+adb.exe: device '<serial>' not found
+```
+
+这不是应用问题。两次独立验证（2026-10-31 14:22 与 15:45）都在锁屏瞬间断连，`adb reconnect offline` 在断连后无法自动恢复，需要在手机上重新触发无线调试配对。因此「锁屏瞬间读 `dumpsys media_session`」这条取证路径在无线调试下不可用。
+
+### 替代方案：应用侧播放心跳
+
+`src/lib/playbackHeartbeat.ts` 在原生 `progress` 事件推进时把 `{title, positionSec, wallClockMs, visible}` 写入 localStorage（2 秒节流）。设备重连后回读即可判断锁屏期间播放是否连续，证据来自设备自身，不依赖调试通道存活。
+
+判定函数 `heartbeatAdvanced(before, after, tolerance=3)`：播放位置增长量 ≥ 墙钟流逝量 − 容差，即为连续播放。
+
+### 锁屏验收改用流程
+
+```powershell
+$adb = 'D:\SDK\platform-tools\platform-tools\adb.exe'
+$s = '<serial>'
+# 1. 播放稳定后记录基线
+& $adb -s $s shell dumpsys media_session | Select-String 'state=PlaybackState'
+# 2. 锁屏（此时无线 ADB 会断开，属预期）
+& $adb -s $s shell input keyevent 26
+# 3. 等待至少 60 秒，让心跳在锁屏期间累积
+# 4. 在手机上重新打开无线调试，重连后回读心跳
+```
+
+重连后通过 CDP 读取：
+
+```js
+JSON.parse(localStorage.getItem('music-holo-playback-heartbeat-v1'))
+```
+
+判据：`visible === false`（确认写于锁屏/后台），且 `positionSec` 相对锁屏前基线的增长量与锁屏时长相当。
+
+优先使用 USB 调试执行本节与音频焦点验收，可完全绕开该断连问题。
+
 ## 设备不可用时的记录规则
 
 如果 `adb devices -l` 为空，不执行安装或播放断言；将本轮标记为 `BLOCKED_DEVICE_OFFLINE`，保留 ADB 原始输出，并继续运行 TypeScript 与自动化测试。设备恢复后从 A 节开始，不把构建成功等同于真机通过。连续轮次离线时，只更新进度记录，不重复运行安装流程。

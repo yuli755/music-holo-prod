@@ -360,7 +360,7 @@ export default function PlayerBar(props: PlayerBarProps) {
           <div className="flex items-center gap-1.5 sm:gap-3">
             <button
               onClick={props.onCycleMode}
-              className={`flex rounded-full p-1.5 transition ${
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition active:scale-95 ${
                 playMode === "heartbeat"
                   ? "bg-rose-50 text-rose-500 shadow-2xs animate-pulse"
                   : "text-[#9296a9] hover:bg-[#f0eff8] hover:text-[#7050cb]"
@@ -373,7 +373,7 @@ export default function PlayerBar(props: PlayerBarProps) {
             <button
               onClick={props.onPrev}
               disabled={!track}
-              className="rounded-full p-1 text-[#55596c] transition hover:bg-[#f1f1f6] hover:text-[#c20c0c] disabled:opacity-40 sm:p-1.5"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#55596c] transition hover:bg-[#f1f1f6] hover:text-[#c20c0c] active:scale-95 disabled:opacity-40 sm:h-9 sm:w-9"
               title="上一首"
               aria-label="上一首"
             >
@@ -382,7 +382,7 @@ export default function PlayerBar(props: PlayerBarProps) {
             <button
               onClick={props.onTogglePlay}
               disabled={!track || isResolving}
-              className="holo-button holo-primary-button relative flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-full text-white shadow-[0_5px_16px_rgba(45,35,90,.24)] ring-1 ring-white/65 transition disabled:cursor-not-allowed disabled:opacity-45"
+              className="holo-button holo-primary-button relative flex h-11 w-11 items-center justify-center rounded-full text-white shadow-[0_5px_16px_rgba(45,35,90,.24)] ring-1 ring-white/65 transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-45 sm:h-11 sm:w-11"
               aria-label={isResolving ? "正在解析" : isPlaying ? "暂停" : "播放"}
             >
               {isResolving ? (
@@ -396,7 +396,7 @@ export default function PlayerBar(props: PlayerBarProps) {
             <button
               onClick={props.onNext}
               disabled={!track}
-              className="rounded-full p-1 text-[#55596c] transition hover:bg-[#f1f1f6] hover:text-[#c20c0c] disabled:opacity-40 sm:p-1.5"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#55596c] transition hover:bg-[#f1f1f6] hover:text-[#c20c0c] active:scale-95 disabled:opacity-40 sm:h-9 sm:w-9"
               title="下一首"
               aria-label="下一首"
             >

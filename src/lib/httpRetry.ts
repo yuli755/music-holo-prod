@@ -78,7 +78,7 @@ async function requestWithNativeBridge(url: string, init?: RequestInit): Promise
   else if (Array.isArray(init?.headers)) for (const [key, value] of init.headers) headers[key] = value;
   else Object.assign(headers, init?.headers || {});
   const body = typeof init?.body === "string" ? init.body : undefined;
-  const result = await CapacitorHttp.request({ url, method, headers, data: body, connectTimeout: 12000, readTimeout: 20000 });
+  const result = await CapacitorHttp.request({ url, method, headers, data: body, connectTimeout: 12000, readTimeout: 20000, responseType: "text" });
   const payload = typeof result.data === "string" ? result.data : JSON.stringify(result.data ?? "");
   return new Response(payload, { status: result.status || 200, headers: result.headers as Record<string, string> });
 }

@@ -12,6 +12,9 @@
       "launchShowDuration": 1200,
       "backgroundColor": "#0b0d1a",
       "showSpinner": false
+    },
+    "CapacitorHttp": {
+      "enabled": true
     }
   }
 }

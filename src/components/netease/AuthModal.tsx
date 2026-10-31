@@ -71,7 +71,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
       className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/5">
+      <div role="dialog" aria-modal="true" aria-label="账号登录" data-testid="auth-dialog" className="w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/5">
         {/* 头部 */}
         <div className="flex items-center justify-between border-b border-[#f0f1f5] px-5 py-4">
           <div className="flex items-center gap-2">
@@ -87,6 +87,7 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
           </div>
           <button
             onClick={onClose}
+             data-testid="auth-close"
             className="rounded-full p-1 text-[#8e92a4] hover:bg-[#f3f4f8] hover:text-[#26283a]"
           >
             <X className="h-4 w-4" />

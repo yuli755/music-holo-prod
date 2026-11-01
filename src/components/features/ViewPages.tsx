@@ -7,10 +7,13 @@
  * 曲目列表等重内容仍由 page.tsx 的组合区渲染，保持单一数据流。
  */
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   Activity,
   Code2,
+  DatabaseBackup,
+  Download,
+  Upload,
   Gauge,
   Heart,
   HeartPulse,
@@ -535,6 +538,61 @@ export function SettingsPage({
       if (target && target !== globalThis.location.origin) globalThis.location.href = target;
       else globalThis.location.reload();
     }, 600);
+  };
+
+  /**
+   * 本地数据备份与恢复
+   * ------------------------------------------------------------------
+   * App 内（无服务端模式）收藏、歌单、历史全部只存在 WebView 的 localStorage 里。
+   * 系统清理应用数据、换机、或 localStorage 写满触发自愈裁剪，这些数据都会丢，
+   * 而且丢了没有任何补救手段。所以必须给用户一个能自己导出成文件的出口。
+   */
+  const [backupMsg, setBackupMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [backupOpen, setBackupOpen] = useState(false);
+  const restoreInputRef = useRef<HTMLInputElement | null>(null);
+
+  /** 导出为 JSON 文件下载 */
+  const exportBackup = async () => {
+    try {
+      const { appLocalStore } = await import("@/lib/appLocalStore");
+      const backup = appLocalStore.exportBackup();
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `music-holo-backup-${stamp}.json`;
+      a.click();
+      // 立即释放：Blob URL 不回收会一直占着内存
+      globalThis.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setBackupMsg({
+        type: "ok",
+        text: `已导出 ${backup.favorites.length} 首收藏 / ${backup.playlists.length} 个歌单 / ${backup.history.length} 条历史`,
+      });
+    } catch (e) {
+      setBackupMsg({ type: "err", text: `导出失败：${e instanceof Error ? e.message : String(e)}` });
+    }
+  };
+
+  /** 从用户选中的 JSON 文件恢复（合并模式：不覆盖现有数据） */
+  const restoreBackup = async (file: File) => {
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const { appLocalStore } = await import("@/lib/appLocalStore");
+      const result = appLocalStore.importBackup(parsed, "merge");
+      if (!result.success) {
+        setBackupMsg({ type: "err", text: "备份文件格式不对，或内容已损坏" });
+        return;
+      }
+      setBackupMsg({
+        type: "ok",
+        text: `已恢复：收藏 ${result.favoritesCount} 首 / 歌单 ${result.playlistsCount} 个，正在刷新…`,
+      });
+      globalThis.setTimeout(() => globalThis.location.reload(), 900);
+    } catch (e) {
+      setBackupMsg({ type: "err", text: `恢复失败：${e instanceof Error ? e.message : String(e)}` });
+    }
   };
 
   const [oldPassword, setOldPassword] = useState("");
@@ -1369,6 +1427,67 @@ export function SettingsPage({
                 </div>
               </CollapsibleCard>
             </Surface>
+
+            {/* 本地数据备份：App 内收藏与歌单只存在本机，系统清数据就没了，
+                这里给一个能导出成文件的出口，换机或清缓存后可自行恢复。 */}
+            <Surface className="overflow-hidden">
+              <CollapsibleCard
+                icon={DatabaseBackup}
+                title="本地数据备份与恢复"
+                desc="收藏、自建歌单与播放历史只保存在本机。导出成 JSON 文件留存，换手机或清理应用数据后可一键恢复"
+                preview={
+                  <span className="rounded-full bg-[#eef1f7] px-1.5 py-0.5 text-[9px] text-[#6b6f83]">
+                    JSON 文件
+                  </span>
+                }
+                isOpen={backupOpen}
+                onToggle={() => setBackupOpen((v) => !v)}
+              >
+                <div className="flex flex-col gap-2 px-4 pb-3">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={exportBackup}
+                      className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[var(--holo-red)] px-3 text-[11px] font-bold text-white transition hover:opacity-90"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      导出备份
+                    </button>
+                    <button
+                      onClick={() => restoreInputRef.current?.click()}
+                      className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#e2e4ee] bg-white px-3 text-[11px] font-bold text-[#4a4d61] transition hover:border-[#cdd1e0]"
+                    >
+                      <Upload className="h-3.5 w-3.5" />
+                      恢复备份
+                    </button>
+                  </div>
+                  <input
+                    ref={restoreInputRef}
+                    type="file"
+                    accept=".json,application/json"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      // 清空 value，否则连续选同一个文件不会再触发 change
+                      e.target.value = "";
+                      if (file) void restoreBackup(file);
+                    }}
+                  />
+                  <p className="text-[10px] leading-relaxed text-[#a0a3b1]">
+                    恢复采用合并模式：不会删除现在已有的收藏与歌单，重名歌单会各自保留。
+                  </p>
+                  {backupMsg && (
+                    <p
+                      className={`text-[10px] leading-relaxed ${
+                        backupMsg.type === "ok" ? "text-emerald-600" : "text-rose-500"
+                      }`}
+                    >
+                      {backupMsg.text}
+                    </p>
+                  )}
+                </div>
+              </CollapsibleCard>
+            </Surface>
+
             <Surface tone="accent" className="p-4">
               <SectionHeader icon={Workflow} title="Holo 数据流" className="mb-3" />
               <ol className="space-y-2">

@@ -36,6 +36,7 @@ import SceneCoreVisual from "./SceneCoreVisual";
 import LyricPosterModal from "./LyricPosterModal";
 import { LyricLine, MusicInfo, RawPlatformTrack } from "@/types/music";
 import type { PlayMode } from "@/lib/platforms";
+import { QUALITY_OPTIONS } from "@/lib/platforms";
 import { formatTime } from "@/lib/lrcParser";
 import type { HoloThemeId } from "@/lib/settings";
 import { saveSettings, useSettings } from "@/lib/settings";
@@ -646,14 +647,8 @@ export default function LyricStage(props: LyricStageProps) {
           >
             <MoreHorizontal className="h-4 w-4" />
           </button>
-          {props.actualQuality && (
-            <span
-              className="rounded bg-white/12 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white/70"
-              title={`实际播放音质 · 音源：${sourceName}${props.engine ? ` · 引擎：${props.engine}` : ""}`}
-            >
-              {props.actualQuality}
-            </span>
-          )}
+          {/* 顶栏右侧不再放音质徽标：窄屏下它与「更多」并排会把顶栏撑出视口右缘。
+              音质改到进度条下方居中（对标网易云播放页「极高音质」的数据位）。 */}
           {/* 海报与设置在窄屏收进「歌曲操作面板」，顶栏只保留返回与更多 */}
           <button
             onClick={() => setPosterOpen(true)}
@@ -1011,6 +1006,20 @@ export default function LyricStage(props: LyricStageProps) {
           </span>
         </div>
 
+        {/* 音质读数：进度条下方居中（对标网易云「极高音质」数据位）。
+            原先放在顶栏右上角，窄屏被标题挤出视口直接点不到。
+            数据位只给音质一项，音源/引擎属诊断信息，收进悬浮提示。 */}
+        {props.actualQuality && (
+          <div className="mt-1 flex items-center justify-center">
+            <span
+              title={`实际播放音质 · 音源：${sourceName}${props.engine ? ` · 引擎：${props.engine}` : ""}`}
+              className="text-[11px] font-medium text-white/55"
+            >
+              {QUALITY_OPTIONS.find((o) => o.value === props.actualQuality)?.label ?? props.actualQuality}
+            </span>
+          </div>
+        )}
+
         <div className="mt-1.5 flex items-center justify-center gap-1 sm:gap-5">
           {/* 播放模式：图标随模式切换（顺序 / 单曲 / 随机 / 心动），点按循环 */}
           <button
@@ -1094,9 +1103,10 @@ export default function LyricStage(props: LyricStageProps) {
         onReorder={onReorderQueue}
       />
 
-      {posterOpen && track && (
+      {/* 海报弹层同样以 stageTrack 为准（?stage=1 演示态 track 为 null，条件用 track 会点了不弹） */}
+      {posterOpen && stageTrack && (
         <LyricPosterModal
-          track={track}
+          track={stageTrack}
           lyrics={lyrics}
           activeIndex={activeIndex}
           currentTime={currentTime}
@@ -1112,15 +1122,17 @@ export default function LyricStage(props: LyricStageProps) {
         />
       )}
 
-      {/* 歌曲操作面板（快捷图标 + 列表行；结构对标网易云更多菜单 / QQ 歌曲面板） */}
-      {trackMenuOpen && track && (
+      {/* 歌曲操作面板（快捷图标 + 列表行；结构对标网易云更多菜单 / QQ 歌曲面板）。
+          用 stageTrack 而非 track：?stage=1 演示态下 track 为 null、只有 stageTrack 有值，
+          否则窄屏顶栏唯一的「更多」按钮点了没反应。 */}
+      {trackMenuOpen && stageTrack && (
         <TrackActionSheet
-          track={track}
+          track={stageTrack}
           isFav={isFav}
           onToggleFav={onToggleFav}
           onCopyLink={() => {
             void navigator.clipboard
-              ?.writeText(`在听：${track.name} - ${track.artist}（${track.album || "单曲"}）· ${sourceName} 音源 · MusicHolo`)
+              ?.writeText(`在听：${stageTrack.name} - ${stageTrack.artist}（${stageTrack.album || "单曲"}）· ${sourceName} 音源 · MusicHolo`)
               .catch(() => {});
           }}
           onOpenQualitySource={() => {
@@ -1132,15 +1144,19 @@ export default function LyricStage(props: LyricStageProps) {
             setTrackMenuOpen(false);
             setPanel("comments");
           }}
+          onOpenPoster={() => {
+            setTrackMenuOpen(false);
+            setPosterOpen(true);
+          }}
           commentCount={commentCount}
           onClose={() => setTrackMenuOpen(false)}
         />
       )}
 
-      {/* 音质与音源切换面板（QQ 音质阶梯 + 聚合器跨平台换源） */}
-      {qualitySheetOpen && track && props.onChangeQuality && (
+      {/* 音质与音源切换面板（QQ 音质阶梯 + 聚合器跨平台换源）；stageTrack 同上 */}
+      {qualitySheetOpen && stageTrack && props.onChangeQuality && (
         <QualitySourceSheet
-          track={track}
+          track={stageTrack}
           quality={appSettings.quality}
           actualQuality={props.actualQuality}
           sourceName={sourceName}

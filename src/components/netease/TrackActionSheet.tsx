@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Clock,
   Heart,
+  ImageDown,
   Link2,
   ListPlus,
   MessageSquare,
@@ -43,6 +44,8 @@ interface TrackActionSheetProps {
   onOpenSettings?: () => void;
   /** 查看评论（调用方打开评论区） */
   onOpenComments?: () => void;
+  /** 生成歌词海报（歌词页窄屏下顶栏放不下，收进本面板） */
+  onOpenPoster?: () => void;
   commentCount?: number | null;
   onArtistClick?: (name: string) => void;
   /** 定时关闭当前剩余分钟（0 = 关闭）；传入即渲染快捷档（对标 QQ 面板的定时快捷行） */
@@ -63,6 +66,7 @@ export default function TrackActionSheet(props: TrackActionSheetProps) {
     onOpenComments,
     commentCount,
     onArtistClick,
+    onOpenPoster,
     sleepMinutes,
     onSleepMinutes,
     onClose,
@@ -119,6 +123,9 @@ export default function TrackActionSheet(props: TrackActionSheetProps) {
     { id: "quality", icon: Signal, label: "音质与音源", hint: "跨平台换源", onClick: onOpenQualitySource },
     { id: "settings", icon: Settings, label: "播放设置", hint: "歌词 / 音质 / 动效", onClick: onOpenSettings }
   );
+  if (onOpenPoster) {
+    rows.push({ id: "poster", icon: ImageDown, label: "歌词海报", hint: "当前句 · 导出 PNG", onClick: onOpenPoster });
+  }
 
   return (
     <div className="animate-fade-in fixed inset-0 z-[76] flex items-end justify-center sm:items-center">

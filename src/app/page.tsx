@@ -291,10 +291,17 @@ export default function MusicHoloApp() {
 
   /* ======================= 弹层 ======================= */
   const [queueOpen, setQueueOpen] = useState(false);
-  // 开发校验辅助：?stage=1 直开全屏歌词舞台（便于无头浏览器截图/DOM 检查），生产路径不受影响
-  const [stageOpen, setStageOpen] = useState(
-    () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("stage") === "1"
-  );
+  // 开发校验辅助：?stage=1 直开全屏歌词舞台（便于无头浏览器截图/DOM 检查），生产路径不受影响。
+  // 必须在挂载后的 effect 里读 URL：在 useState 初始化器里读会产生水合不一致
+  // （服务端无 window 恒为 false，客户端首帧为 true），React 水合失败后整页降级，
+  // 头less环境里表现为舞台永远打不开、按钮点了没反应。
+  const [stageOpen, setStageOpen] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("stage") !== "1") return;
+    // 延迟一轮再开：与 LyricStage 的收合动画同一模式，避免在 effect 体内同步 setState
+    const t = globalThis.setTimeout(() => setStageOpen(true), 0);
+    return () => globalThis.clearTimeout(t);
+  }, []);
   const [hubOpen, setHubOpen] = useState(false);
   const [benchOpen, setBenchOpen] = useState(false);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);

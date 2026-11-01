@@ -5,7 +5,7 @@ import {
   readLegacyFloatingSettings,
   type FloatingLyricSettings,
 } from "./floatingLyric";
-import type { LyricSceneId } from "./lyricScene";
+import { LYRIC_SCENE_LIST, type LyricSceneId } from "./lyricScene";
 
 /**
  * 舞台歌词配色 key（与浮窗歌词色板共用一套体系，见 floatingLyric.FLOATING_COLOR_STYLES）。
@@ -337,6 +337,15 @@ function normalize(raw: Partial<PersistedSettings>): PersistedSettings {
     "forest", "ginkgo", "shore", "dusk", "blossom", "rain", "sakura", "cyber",
     "neontown", "starnight", "abyss", "snow", "fireworks",
   ]);
+  /**
+   * 合法场景白名单直接由场景库推导，不再手写字符串数组。
+   * 之前这里硬编码了两份 ["auto","orbit","tape","nebula","pure"]，
+   * 新增场景时忘了同步，结果用户选了新场景、一刷新就被判为非法值打回星轨全息。
+   */
+  const VALID_SCENES: ReadonlySet<string> = new Set<string>([
+    "auto",
+    ...LYRIC_SCENE_LIST.map((scene) => scene.id),
+  ]);
   const legacy = raw as LegacyRaw;
   let migratedScene: LyricSceneId | undefined;
   if (legacy.stageScene === undefined && (legacy.stageVisualMode !== undefined || legacy.lyricScene !== undefined)) {
@@ -353,8 +362,7 @@ function normalize(raw: Partial<PersistedSettings>): PersistedSettings {
     if (migratedScene && RETIRED_SCENES.has(migratedScene)) {
       migratedScene = "orbit";
     }
-    // 旧值若不在新场景库（auto + 4 款）内，同样回落
-    const VALID_SCENES: ReadonlySet<string> = new Set(["auto", "orbit", "tape", "nebula", "pure"]);
+    // 旧值若不在新场景库内，同样回落
     if (migratedScene && !VALID_SCENES.has(migratedScene)) {
       migratedScene = "orbit";
     }
@@ -365,7 +373,7 @@ function normalize(raw: Partial<PersistedSettings>): PersistedSettings {
     sceneValue = "orbit";
   }
   // 持久化的 stageScene 必须始终合法：不在新库即回落星轨全息
-  if (sceneValue !== undefined && (typeof sceneValue !== "string" || !new Set(["auto", "orbit", "tape", "nebula", "pure"]).has(sceneValue))) {
+  if (sceneValue !== undefined && (typeof sceneValue !== "string" || !VALID_SCENES.has(sceneValue))) {
     sceneValue = "orbit";
   }
   const merged: PersistedSettings = {

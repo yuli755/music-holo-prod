@@ -75,11 +75,22 @@ check("动效关闭时不挂载", shouldMount3D("holo", "holo", false, true), fa
 check("无音频源时不挂载", shouldMount3D("holo", "holo", true, false), false);
 check("形态不匹配时不挂载", shouldMount3D("galaxy", "holo", true, true), false);
 
+console.log("声场矩阵（粒子场）与既有形态同样互斥");
+
+check("field 场景保持 scene 视图则挂载", shouldMount3D("field", resolveEffectiveProp("scene", "field"), true, true), true);
+check("field 场景切黑胶后不挂载", shouldMount3D("field", resolveEffectiveProp("vinyl", "field"), true, true), false);
+check("field 场景切封面后不挂载", shouldMount3D("field", resolveEffectiveProp("cover", "field"), true, true), false);
+check("field 动效关闭时不挂载", shouldMount3D("field", "field", false, true), false);
+check("field 无音频源时不挂载", shouldMount3D("field", "field", true, false), false);
+check("holo 场景下 field 不挂载", shouldMount3D("field", "holo", true, true), false);
+check("field 场景下 galaxy 不挂载", shouldMount3D("galaxy", "field", true, true), false);
+check("field 场景左栏可见", isLeftColumnVisible("scene", "field"), true);
+
 console.log("实体层同时最多只有一个形态在场");
 
 const combos = [];
 for (const viewMode of ["scene", "vinyl", "cover", "lyric"]) {
-  for (const sceneProp of ["none", "vinyl", "cover", "holo", "galaxy"]) {
+  for (const sceneProp of ["none", "vinyl", "cover", "holo", "galaxy", "field"]) {
     for (const motionActive of [true, false]) {
       for (const hasAudio of [true, false]) {
         const eff = resolveEffectiveProp(viewMode, sceneProp);

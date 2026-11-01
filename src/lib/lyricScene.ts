@@ -22,6 +22,7 @@
 export type SceneCategoryId = "main" | "minimal";
 
 export type LyricSceneId =
+  | "field" // 声场矩阵（GPU 粒子场）
   | "auto"
   | "orbit" // 星轨全息
   | "tape" // 暖金磁带
@@ -79,7 +80,7 @@ export interface LyricScene {
  *             WebGL 只允许 prop=holo / galaxy 两类场景使用，且是唯一动效源。
  *   motion=0 → 纯静态专注模式（pure），播放时也不播放任何装饰动画。
  */
-export type StagePropId = "holo" | "galaxy" | "vinyl" | "none";
+export type StagePropId = "holo" | "galaxy" | "field" | "vinyl" | "none";
 
 export interface StageTotal {
   /** 左视觉实体 */
@@ -92,6 +93,7 @@ export const STAGE_TOTAL: Record<Exclude<LyricSceneId, "auto">, StageTotal> = {
   /* 三款主视觉：左视觉即灵魂（WebGL / 唱片各自是唯一动效源，背景保持克制） */
   orbit: { prop: "holo", motion: 1 }, // 星轨全息 → 全息声核
   nebula: { prop: "galaxy", motion: 1 }, // 深空星云 → 星河可视化
+  field: { prop: "field", motion: 1 }, // 声场矩阵 → GPU 粒子场
   tape: { prop: "vinyl", motion: 1 }, // 暖金磁带 → 黑胶唱片
   /* 纯歌词：零装饰、单栏专注 */
   pure: { prop: "none", motion: 0 },
@@ -169,6 +171,21 @@ export const LYRIC_SCENES: Record<Exclude<LyricSceneId, "auto">, LyricScene> = {
     particle: "star",
     dim: 0.32,
   },
+  field: {
+    id: "field",
+    name: "声场矩阵",
+    hint: "万点粒子随频谱扩散聚拢 · 鼓点推波，适合电子 / 器乐 / 现场",
+    primary: "#4fd1e0",
+    secondary: "#8b7cf6",
+    accent: "#ff7ab8",
+    bgFrom: "#04060f",
+    bgTo: "#0a1024",
+    flow: { from: "#7fe3f0", to: "#c9a8ff" },
+    hueDrift: true,
+    backdrop: "void",
+    particle: "none",
+    dim: 0.3,
+  },
 };
 
 /* ============================ 分类目录 ============================ */
@@ -181,7 +198,7 @@ export interface SceneCategory {
 }
 
 export const SCENE_LIBRARY: SceneCategory[] = [
-  { id: "main", name: "主视觉", hint: "左视觉即灵魂：全息声核 / 黑胶 / 星河", scenes: [LYRIC_SCENES.orbit, LYRIC_SCENES.tape, LYRIC_SCENES.nebula] },
+  { id: "main", name: "主视觉", hint: "左视觉即灵魂：全息声核 / 黑胶 / 星河 / 声场", scenes: [LYRIC_SCENES.orbit, LYRIC_SCENES.tape, LYRIC_SCENES.nebula, LYRIC_SCENES.field] },
   { id: "minimal", name: "极简专注", hint: "零装饰 · 把舞台留给歌词本身", scenes: [LYRIC_SCENES.pure] },
 ];
 
@@ -357,6 +374,7 @@ const SCENE_FORM: Record<Exclude<LyricSceneId, "auto">, LyricFormId> = {
   orbit: "mono",
   tape: "kai",
   nebula: "vast",
+  field: "vast",
 };
 
 /** 取场景对应形态 */

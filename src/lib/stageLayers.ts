@@ -12,7 +12,11 @@
  */
 
 /** 左视觉实体形态 */
-export type StageProp = "none" | "vinyl" | "cover" | "holo" | "galaxy";
+export type StageProp = "none" | "vinyl" | "cover" | "holo" | "galaxy" | "field";
+
+/** WebGL 形态：同一时刻只允许其中一个在场（移动端对上下文数量与显存都敏感） */
+export const WEBGL_PROPS = ["holo", "galaxy", "field"] as const;
+export type WebGLProp = (typeof WEBGL_PROPS)[number];
 
 /** 用户显式选择的视图 */
 export type StageViewMode = "scene" | "vinyl" | "cover" | "lyric";
@@ -48,7 +52,7 @@ export function resolveEffectiveProp(viewMode: StageViewMode, sceneProp: StagePr
  * 另外两个前置条件：动效档位不能是 off，且必须有音频源（否则频谱为空）。
  */
 export function shouldMount3D(
-  kind: "holo" | "galaxy",
+  kind: WebGLProp,
   effectiveProp: StageProp,
   motionActive: boolean,
   hasAudioSource: boolean
@@ -69,8 +73,10 @@ export function activeSubjects(
   const subjects: StageProp[] = [];
   if (effectiveProp === "vinyl") subjects.push("vinyl");
   if (effectiveProp === "cover") subjects.push("cover");
-  if (shouldMount3D("holo", effectiveProp, motionActive, hasAudioSource)) subjects.push("holo");
-  if (shouldMount3D("galaxy", effectiveProp, motionActive, hasAudioSource)) subjects.push("galaxy");
+  // 遍历全部 WebGL 形态，新增形态只需登记到 WEBGL_PROPS，互斥断言自动覆盖
+  for (const kind of WEBGL_PROPS) {
+    if (shouldMount3D(kind, effectiveProp, motionActive, hasAudioSource)) subjects.push(kind);
+  }
   return subjects;
 }
 

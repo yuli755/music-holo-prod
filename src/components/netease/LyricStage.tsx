@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import Holo3DVisualizer from "@/components/Holo3DVisualizer";
 import Galaxy3DVisualizer from "@/components/Galaxy3DVisualizer";
+import ParticleFieldVisualizer from "@/components/ParticleFieldVisualizer";
 import SceneCoreVisual from "./SceneCoreVisual";
 import LyricPosterModal from "./LyricPosterModal";
 import { LyricLine, MusicInfo, RawPlatformTrack } from "@/types/music";
@@ -44,7 +45,7 @@ import { LyricFlowText } from "./LyricFlow";
 import { useLyricWaveVars } from "@/hooks/useLyricEnergy";
 import { useDragSeek } from "@/hooks/useDragSeek";
 import { isAppRuntime, setNativeSpectrumEnabled } from "@/lib/appRuntime";
-import { nextStageView } from "@/lib/stageLayers";
+import { nextStageView, shouldMount3D } from "@/lib/stageLayers";
 import { useTapLayer } from "@/hooks/useTapLayer";
 import { cx } from "@/components/ui";
 import { LyricSceneLayer } from "./LyricScene";
@@ -249,9 +250,19 @@ export default function LyricStage(props: LyricStageProps) {
 
   /** 当前生效的左视觉实体：显式视图优先于场景声明 */
   const effectiveProp = viewMode === "vinyl" ? "vinyl" : viewMode === "cover" ? "cover" : prop;
-  // 按最终生效形态判断 3D 挂载，确保与黑胶/封面严格互斥（详见上方 motionTier 处的说明）
-  const holoOn = effectiveProp === "holo" && (motionOn || motionLite) && !!getAudio;
-  const galaxyOn = effectiveProp === "galaxy" && (motionOn || motionLite) && !!getAudio;
+  /**
+   * WebGL 形态的挂载判断统一走 stageLayers 的 shouldMount3D。
+   *
+   * 这里原本是三行手写的 `effectiveProp === x && ... && !!getAudio`，
+   * 与 stageLayers.ts 里那份被穷举测试覆盖的规则各写一套 —— 而
+   * 「3D 盖在黑胶上」这个缺陷当初就是两套条件不一致造成的。
+   * 改为复用同一个函数后，互斥规则只有一个真源。
+   */
+  const motionActive = motionOn || motionLite;
+  const holoOn = shouldMount3D("holo", effectiveProp, motionActive, !!getAudio);
+  const galaxyOn = shouldMount3D("galaxy", effectiveProp, motionActive, !!getAudio);
+  // 声场矩阵：与 holo / galaxy 并列为第三种 WebGL 形态，同一时刻仍只有一个上下文
+  const fieldOn = shouldMount3D("field", effectiveProp, motionActive, !!getAudio);
   const leftColumnVisible = viewMode === "lyric" ? false : effectiveProp !== "none";
   /**
    * 左栏在移动端也展示的条件。
@@ -727,11 +738,27 @@ export default function LyricStage(props: LyricStageProps) {
               </HoloErrorBoundary>
             </div>
           )}
+          {fieldOn && (
+            <div className="pointer-events-none absolute inset-0 z-10 m-auto h-[500px] w-[560px] opacity-90">
+              <HoloErrorBoundary label="声场矩阵" decorative>
+                <ParticleFieldVisualizer
+                  isPlaying={isPlaying}
+                  intensity={1.15}
+                  getAudio={getAudio}
+                  pace={motionLite ? 0.6 * animSpeed : animSpeed}
+                  lite={motionLite}
+                />
+              </HoloErrorBoundary>
+            </div>
+          )}
           {/* 3D 场景在无音频实例 / WebGL 不可用时的兜底：场景核心（纯 CSS，形态仍由场景自带） */}
           {effectiveProp === "holo" && !holoOn && (
             <SceneCoreVisual scene={activeScene} isPlaying={isPlaying} getAudio={getAudio} live={motionOn || motionLite} speed={animSpeed} />
           )}
           {effectiveProp === "galaxy" && !galaxyOn && (
+            <SceneCoreVisual scene={activeScene} isPlaying={isPlaying} getAudio={getAudio} live={motionOn || motionLite} speed={animSpeed} />
+          )}
+          {effectiveProp === "field" && !fieldOn && (
             <SceneCoreVisual scene={activeScene} isPlaying={isPlaying} getAudio={getAudio} live={motionOn || motionLite} speed={animSpeed} />
           )}
           {effectiveProp === "holo" && (

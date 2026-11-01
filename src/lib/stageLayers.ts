@@ -21,6 +21,9 @@ export type WebGLProp = (typeof WEBGL_PROPS)[number];
 /** 用户显式选择的视图 */
 export type StageViewMode = "scene" | "vinyl" | "cover" | "lyric";
 
+/** 从首页播放器逐层进入的舞台层级 */
+export type StageLevel = "home" | "player" | "lyrics";
+
 /** 四层舞台的 z 轴分工 */
 export const STAGE_LAYER = {
   /** 氛围层：光束、地台光晕等纯装饰，永远在最底 */
@@ -90,6 +93,23 @@ export function activeSubjects(
  * 点击舞台内容区按这个顺序循环，回到起点形成闭环。
  */
 export const STAGE_CYCLE: StageViewMode[] = ["scene", "lyric"];
+
+/** 三层入口的固定顺序：从首页轻量播放器逐层打开到歌词详情。 */
+export const STAGE_LEVELS: StageLevel[] = ["home", "player", "lyrics"];
+
+/** 返回点击下一层；歌词详情是最深层，不再继续打开。 */
+export function nextStageLevel(current: StageLevel): StageLevel {
+  const i = STAGE_LEVELS.indexOf(current);
+  if (i < 0) return "home";
+  return STAGE_LEVELS[Math.min(i + 1, STAGE_LEVELS.length - 1)];
+}
+
+/** 返回点击上一层；首页已经是最外层。 */
+export function previousStageLevel(current: StageLevel): StageLevel {
+  const i = STAGE_LEVELS.indexOf(current);
+  if (i <= 0) return "home";
+  return STAGE_LEVELS[i - 1];
+}
 
 /**
  * 计算点击舞台后的下一个视图。

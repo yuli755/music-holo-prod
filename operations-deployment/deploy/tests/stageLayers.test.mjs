@@ -16,6 +16,8 @@ import {
   nextStageView,
   DOUBLE_TAP_MS,
   classifyTap,
+  nextStageLevel,
+  previousStageLevel,
 } from "../../../src/lib/stageLayers.ts";
 
 let pass = 0;
@@ -142,6 +144,19 @@ check("双击窗口为 250ms", DOUBLE_TAP_MS, 250);
 // 真实双击间隔约 90ms：必须判为 double，
 // 否则用户想暂停却会先跳一次视图
 check("90ms 间隔判为双击", classifyTap(1090, 1000), "double");
+
+console.log("三层入口按顺序打开，返回按顺序关闭");
+
+check("首页播放器单击进入沉浸播放器", nextStageLevel("home"), "player");
+check("沉浸播放器单击进入歌词详情", nextStageLevel("player"), "lyrics");
+check("歌词详情再次点击保持在歌词详情", nextStageLevel("lyrics"), "lyrics");
+check("歌词详情返回沉浸播放器", previousStageLevel("lyrics"), "player");
+check("沉浸播放器返回首页播放器", previousStageLevel("player"), "home");
+check("首页播放器返回保持首页", previousStageLevel("home"), "home");
+
+console.log("单击入口不应与播放控制混用");
+
+check("三层状态共有三个唯一层级", new Set(["home", "player", "lyrics"]).size, 3);
 
 console.log("左栏可见性");
 

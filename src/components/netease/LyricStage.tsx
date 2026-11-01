@@ -45,7 +45,7 @@ import { LyricFlowText } from "./LyricFlow";
 import { useLyricWaveVars } from "@/hooks/useLyricEnergy";
 import { useDragSeek } from "@/hooks/useDragSeek";
 import { isAppRuntime, setNativeSpectrumEnabled } from "@/lib/appRuntime";
-import { nextStageView, shouldMount3D } from "@/lib/stageLayers";
+import { nextStageLevel, previousStageLevel, shouldMount3D, type StageLevel } from "@/lib/stageLayers";
 import { useTapLayer } from "@/hooks/useTapLayer";
 import { cx } from "@/components/ui";
 import { LyricSceneLayer } from "./LyricScene";
@@ -239,6 +239,8 @@ export default function LyricStage(props: LyricStageProps) {
    * - lyric: 单栏歌词（隐藏左视觉）
    */
   const [viewMode, setViewMode] = useState<"scene" | "vinyl" | "cover" | "lyric">("scene");
+  /** 三层交互中的舞台内层级：首页播放条由父级负责，这里从沉浸播放器开始。 */
+  const [stageLevel, setStageLevel] = useState<StageLevel>("player");
   /** 歌曲操作面板（对标网易云「更多菜单」/ QQ 歌曲面板） */
   const [trackMenuOpen, setTrackMenuOpen] = useState(false);
   /** 音质与音源切换面板（QQ 音质阶梯 + 聚合器跨平台换源） */
@@ -263,29 +265,20 @@ export default function LyricStage(props: LyricStageProps) {
   const galaxyOn = shouldMount3D("galaxy", effectiveProp, motionActive, !!getAudio);
   // 声场矩阵：与 holo / galaxy 并列为第三种 WebGL 形态，同一时刻仍只有一个上下文
   const fieldOn = shouldMount3D("field", effectiveProp, motionActive, !!getAudio);
-  const leftColumnVisible = viewMode === "lyric" ? false : effectiveProp !== "none";
-  /**
-   * 左栏在移动端也展示的条件。
-   *
-   * 窄屏采用分层展示（对标网易云播放页）：
-   *   第一层 scene —— 先看「正在播放什么」，左视觉（封面/黑胶/3D）占主位；
-   *   第二层 lyric —— 点一下才进歌词。
-   * 原先 scene 视图在窄屏把左栏整个隐掉（hidden lg:flex），
-   * 等于一进来就是满屏歌词，既没有播放形态可看，顶栏又塞了 7 个控件。
-   * 现在 scene 在窄屏同样展示左视觉，歌词退到第二层。
-   */
-  const leftColumnForced = viewMode === "vinyl" || viewMode === "cover" || viewMode === "scene";
+  /** 歌词详情层隐藏左视觉；播放器层保留唱片/封面/场景。 */
+  const lyricDetailOpen = stageLevel === "lyrics";
+  const leftColumnVisible = !lyricDetailOpen && effectiveProp !== "none";
+  /** 播放器层保留视觉主体；歌词详情层只展示歌词内容。 */
+  const leftColumnForced = !lyricDetailOpen && (viewMode === "vinyl" || viewMode === "cover" || viewMode === "scene");
 
   /**
-   * 舞台点击语义（用户明确要求）：
-   *   单击 → 进入歌词层（看词）
-   *   双击 → 播放 / 暂停
-   *
-   * 整个左视觉区共用这一套，无论点在空白处还是唱片、封面上，
-   * 行为都一致 —— 不同区域给出不同反馈才是真正让人困惑的设计。
+   * 舞台点击语义：播放器层单击进入歌词详情，双击播放/暂停。
+   * 歌词详情层不再继续导航，避免用户点击歌词时被送入未知状态。
    */
   const stageTap = useTapLayer(
-    () => setViewMode(nextStageView(viewMode)),
+    () => {
+      if (stageLevel === "player") setStageLevel(nextStageLevel(stageLevel));
+    },
     onTogglePlay
   );
 
@@ -349,15 +342,15 @@ export default function LyricStage(props: LyricStageProps) {
     };
   }, [animSpeed, motionTier, motionLite, isOpen, activeScene.id, prop]);
 
-  /**
-   * 每次打开歌词页都回到第一层（播放形态）。
-   *
-   * 这个组件关闭时不卸载，viewMode 会留在上次退出前的值。
-   * 若上次停在歌词层，下次打开就直接是满屏歌词，
-   * 「先看播放形态，再点进歌词」的分层就失效了。
-   */
+  /** 每次打开舞台都从沉浸播放器层开始，保证入口顺序稳定。 */
   useEffect(() => {
-    if (isOpen) setViewMode("scene");
+    if (!isOpen) return;
+    // 延迟一轮重置，避免 effect 内同步 setState 触发级联渲染。
+    const t = globalThis.setTimeout(() => {
+      setStageLevel("player");
+      setViewMode("scene");
+    }, 0);
+    return () => globalThis.clearTimeout(t);
   }, [isOpen]);
 
   useEffect(() => {
@@ -366,10 +359,10 @@ export default function LyricStage(props: LyricStageProps) {
       if (e.key === "Escape") {
         // 阻止外层 page.tsx 监听器同时执行（外层会无条件直接退出歌词页）
         e.stopImmediatePropagation();
-        // 层层递进退出：海报 → 面板 → 歌词层 → 歌词页
+        // 层层递进退出：海报 → 面板 → 歌词详情 → 沉浸播放器 → 关闭舞台
         if (posterOpen) setPosterOpen(false);
         else if (queueOpen) setQueueOpen(false);
-        else if (viewMode === "lyric") setViewMode("scene");
+        else if (stageLevel === "lyrics") setStageLevel(previousStageLevel(stageLevel));
         else onClose();
         return;
       }
@@ -385,7 +378,7 @@ export default function LyricStage(props: LyricStageProps) {
     // 不抢占的话按一次 Esc 会直接跳出歌词页，来不及先收海报 / 播放列表。
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [isOpen, onClose, onTogglePlay, queueOpen, posterOpen, viewMode]);
+  }, [isOpen, onClose, onTogglePlay, queueOpen, posterOpen, stageLevel]);
 
   // 退出沉浸页时收起面板，避免下次打开残留上一次的开合状态。
   // 收合动作放到下一轮微/宏任务里落地，避免在 effect 体内同步 setState（会触发级联渲染告警）。
@@ -597,10 +590,13 @@ export default function LyricStage(props: LyricStageProps) {
       {/* 顶栏：图标化极简（舞台形态等配置已收进设置中心）；刘海屏/状态栏安全区留白 */}
       <header className="relative z-10 flex items-center justify-between gap-2 px-3 pb-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[calc(0.75rem+env(safe-area-inset-top))] sm:px-6 sm:pt-4">
         <button
-          onClick={onClose}
+          onClick={() => {
+            if (stageLevel === "lyrics") setStageLevel(previousStageLevel(stageLevel));
+            else onClose();
+          }}
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white/85 transition hover:bg-white/20"
-          title="收起歌词页"
-          aria-label="收起歌词页"
+          title={stageLevel === "lyrics" ? "返回播放器" : "收起歌词页"}
+          aria-label={stageLevel === "lyrics" ? "返回播放器" : "收起歌词页"}
         >
           <ChevronDown className="h-4 w-4" />
         </button>
@@ -632,11 +628,18 @@ export default function LyricStage(props: LyricStageProps) {
                 { id: "lyric", Icon: AlignLeft, label: "单栏歌词" },
               ] as const
             ).map((v) => {
-              const on = viewMode === v.id;
+              const on = v.id === "lyric" ? lyricDetailOpen : viewMode === v.id;
               return (
                 <button
                   key={v.id}
-                  onClick={() => setViewMode(on ? "scene" : v.id)}
+                  onClick={() => {
+                    if (v.id === "lyric") {
+                      setStageLevel("lyrics");
+                    } else {
+                      setStageLevel("player");
+                      setViewMode(on ? "scene" : v.id);
+                    }
+                  }}
                   className={`flex h-7 w-7 items-center justify-center rounded-full transition ${
                     on ? "bg-white/25 text-white" : "text-white/55 hover:bg-white/10 hover:text-white/85"
                   }`}
@@ -684,7 +687,7 @@ export default function LyricStage(props: LyricStageProps) {
         className={`relative z-10 flex-1 overflow-hidden px-4 pb-2 transition-all duration-500 sm:px-10 sm:pb-4 ${
           leftColumnForced && leftColumnVisible
             ? "flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-10"
-            : effectiveProp === "none" || viewMode === "lyric"
+            : effectiveProp === "none" || lyricDetailOpen
               ? "grid grid-cols-1 gap-6 max-w-4xl mx-auto w-full"
               : "grid grid-cols-1 gap-6 sm:gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"
         }`}
@@ -718,7 +721,7 @@ export default function LyricStage(props: LyricStageProps) {
               // 键盘用户：Enter 看词，空格交给全局快捷键处理播放/暂停
               if (e.key === "Enter") {
                 e.preventDefault();
-                setViewMode(nextStageView(viewMode));
+                setStageLevel(nextStageLevel(stageLevel));
               }
             }}
             {...stageTap}
@@ -877,129 +880,144 @@ export default function LyricStage(props: LyricStageProps) {
         </div>
         )}
 
-        {/* 右：歌词 / 评论（图标化双页签） */}
-        <div className="relative flex h-full min-h-0 flex-col">
-          <div className="mb-2 flex shrink-0 justify-center gap-1.5">
-            {(
-              [
-                { id: "lyric", label: "歌词", Icon: ScrollText },
-                { id: "comments", label: "评论", Icon: MessageSquare },
-              ] as const
-            ).map((p) => {
-              const on = panel === p.id;
-              const badge = p.id === "comments" && commentCount !== null && commentCount > 0;
-              return (
-                <button
-                  key={p.id}
-                  onClick={() => setPanel(p.id)}
-                  className={`relative flex h-9 w-9 items-center justify-center rounded-full transition sm:h-8 sm:w-8 ${
-                    on ? "bg-white/20 text-white" : "text-white/50 hover:bg-white/10 hover:text-white/80"
-                  }`}
-                  title={p.label}
-                  aria-label={p.label}
-                  aria-pressed={on}
-                >
-                  <p.Icon className="h-4 w-4" />
-                  {/* 评论总数徽标（网易云播放页把评论数贴在图标下的数据位范式） */}
-                  {badge && (
-                    <span className="absolute -right-1.5 -top-1.5 min-w-[17px] rounded-full bg-[#c20c0c] px-1 text-center text-[8px] font-bold leading-[15px] text-white shadow ring-1 ring-black/25">
-                      {commentCount > 9999 ? `${Math.floor(commentCount / 10000)}w+` : commentCount > 999 ? "999+" : commentCount}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+        {!lyricDetailOpen && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-6 lg:bottom-8">
+            <button
+              type="button"
+              onClick={() => setStageLevel(nextStageLevel(stageLevel))}
+              className="pointer-events-auto flex max-w-[min(92vw,520px)] items-center gap-3 rounded-full border border-white/15 bg-black/25 px-4 py-2.5 text-left shadow-xl backdrop-blur-md transition hover:bg-black/35"
+              aria-label="打开歌词详情"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[11px] font-semibold text-white/90">正在播放</span>
+                <span className="block truncate text-sm font-bold text-white">{activeIndex >= 0 ? lyrics[activeIndex]?.text : "等待歌词…"}</span>
+              </span>
+              <span className="shrink-0 text-[10px] text-white/55">点击歌词查看全文</span>
+            </button>
           </div>
+        )}
 
-          {panel === "comments" && (
-            <div className="min-h-0 flex-1">
-              {/* 评论区独立错误边界：崩了只降级这一块，歌词/播放照常 */}
-              <HoloErrorBoundary label="评论区">
-                <CommentsPanel track={track} onTotalChange={setCommentCount} />
-              </HoloErrorBoundary>
+        {lyricDetailOpen && (
+          <div className="relative z-10 flex min-h-0 flex-1 flex-col">
+            <div className="mb-2 flex shrink-0 justify-center gap-1.5">
+              {(
+                [
+                  { id: "lyric", label: "歌词", Icon: ScrollText },
+                  { id: "comments", label: "评论", Icon: MessageSquare },
+                ] as const
+              ).map((p) => {
+                const on = panel === p.id;
+                const badge = p.id === "comments" && commentCount !== null && commentCount > 0;
+                return (
+                  <button
+                    key={p.id}
+                    onClick={() => setPanel(p.id)}
+                    className={`relative flex h-9 w-9 items-center justify-center rounded-full transition sm:h-8 sm:w-8 ${
+                      on ? "bg-white/20 text-white" : "text-white/50 hover:bg-white/10 hover:text-white/80"
+                    }`}
+                    title={p.label}
+                    aria-label={p.label}
+                    aria-pressed={on}
+                  >
+                    <p.Icon className="h-4 w-4" />
+                    {badge && (
+                      <span className="absolute -right-1.5 -top-1.5 min-w-[17px] rounded-full bg-[#c20c0c] px-1 text-center text-[8px] font-bold leading-[15px] text-white shadow ring-1 ring-black/25">
+                        {commentCount > 9999 ? `${Math.floor(commentCount / 10000)}w+` : commentCount > 999 ? "999+" : commentCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
-          )}
 
-
-          <div
-            ref={scrollRef}
-            onClick={onTogglePlay}
-            title="点击空白处可播放/暂停"
-            data-form={activeForm ? activeForm.id : "none"}
-            data-wave={waveOn ? "on" : "off"}
-            /* 移动端：上/下留白由 34vh 收窄到 22vh（把屏幕让给当前句），遮罩同样收窄 */
-            className={`holo-stage-lyric no-scrollbar relative min-h-0 flex-1 overflow-y-auto py-[22vh] sm:py-[34vh] ${panel === "lyric" ? "" : "hidden"}`}
-            style={{ maskImage: "linear-gradient(to bottom, transparent, black 12%, black 88%, transparent)" }}
-          >
-            {lyrics.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 pt-24 text-white/50">
-                {isResolving ? <Loader2 className="h-8 w-8 animate-spin" /> : <Loader className="h-8 w-8 animate-spin" />}
-                <p className="text-sm">纯音乐或平台未提供歌词</p>
+            {panel === "comments" ? (
+              <div className="min-h-0 flex-1">
+                <HoloErrorBoundary label="评论区">
+                  <CommentsPanel track={track} onTotalChange={setCommentCount} />
+                </HoloErrorBoundary>
               </div>
             ) : (
-              lyrics.map((line, idx) => {
-                const active = idx === activeIndex;
-                // 移动端字号整体下调一档（视口小，22px 起步已足够醒目；桌面保持原档）
-                const activeSize = Math.round(LYRIC_PX[lyricSize] * 0.88);
-                return (
-                  <div
-                    key={`${line.time}-${idx}`}
-                    ref={active ? activeRef : undefined}
-                    onClick={() => onSeek(line.time)}
-                    className={`cursor-pointer px-4 py-2.5 text-center transition-all duration-300 hover:text-white/80 sm:px-4 ${
-                     waveOn ? "transition-colors duration-300" : "transition-all duration-300"
-                    }`}
-                  >
-                    {active ? (
-                      <div
-                        className={waveOn ? "holo-wave-line" : undefined}
-                        style={waveOn ? ({ ["--wave-glow"]: `${lyricGlow}cc` } as React.CSSProperties) : undefined}
-                      >
-                      <LyricFlowText
-                        chars={line.chars}
-                        text={line.text}
-                        currentTime={currentTime}
-                        playing={isPlaying}
-                        enabled={appSettings.stageWordFlow}
-                        from={lyricFrom}
-                        to={lyricTo}
-                        idle="rgba(255,255,255,0.45)"
-                        className="holo-stage-line leading-relaxed"
-                        style={{
-                          fontFamily: lyricFamily,
-                          fontSize: `${Math.round(activeSize * (activeForm?.scale ?? 1))}px`,
-                          fontWeight: activeForm?.weight ?? 700,
-                          letterSpacing: activeForm?.tracking ?? "normal",
-                          textShadow:
-                            activeForm?.glow === "strong"
-                              ? `0 0 10px ${lyricGlow}ee, 0 0 26px ${lyricGlow}66`
-                              : `0 0 14px ${lyricGlow}cc`,
-                        }}
-                      />
-                      </div>
-                    ) : (
-                      <p
-                        className="leading-relaxed transition-all duration-300"
-                        style={{
-                          fontFamily: lyricFamily,
-                          fontSize: `${Math.max(12, Math.round((activeSize - 5) * (activeForm?.scale ?? 1)))}px`,
-                          fontWeight: activeForm?.idleWeight ?? 400,
-                          letterSpacing: activeForm?.idleTracking ?? "normal",
-                          color: `rgba(255,255,255,${activeForm?.idleOpacity ?? 0.45})`,
-                        }}
-                      >
-                        {line.text}
-                      </p>
-                    )}
-                    {showTranslation && line.translation && (
-                      <p className={`mt-1 text-xs ${active ? "text-white/80" : "text-white/30"}`}>{line.translation}</p>
-                    )}
+              <div
+                ref={scrollRef}
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) onTogglePlay();
+                }}
+                title="点击空白处可播放/暂停"
+                data-form={activeForm ? activeForm.id : "none"}
+                data-wave={waveOn ? "on" : "off"}
+                className="holo-stage-lyric no-scrollbar relative min-h-0 flex-1 overflow-y-auto py-[22vh] sm:py-[34vh]"
+                style={{ maskImage: "linear-gradient(to bottom, transparent, black 12%, black 88%, transparent)" }}
+              >
+                {lyrics.length === 0 ? (
+                  <div className="flex flex-col items-center gap-3 pt-24 text-white/50">
+                    {isResolving ? <Loader2 className="h-8 w-8 animate-spin" /> : <Loader className="h-8 w-8 animate-spin" />}
+                    <p className="text-sm">纯音乐或平台未提供歌词</p>
                   </div>
-                );
-              })
+                ) : (
+                  lyrics.map((line, idx) => {
+                    const active = idx === activeIndex;
+                    const activeSize = Math.round(LYRIC_PX[lyricSize] * 0.88);
+                    return (
+                      <div
+                        key={`${line.time}-${idx}`}
+                        ref={active ? activeRef : undefined}
+                        onClick={() => onSeek(line.time)}
+                        className={`cursor-pointer px-4 py-2.5 text-center transition-all duration-300 hover:text-white/80 sm:px-4 ${
+                          waveOn ? "transition-colors duration-300" : "transition-all duration-300"
+                        }`}
+                      >
+                        {active ? (
+                          <div
+                            className={waveOn ? "holo-wave-line" : undefined}
+                            style={waveOn ? ({ ["--wave-glow"]: `${lyricGlow}cc` } as React.CSSProperties) : undefined}
+                          >
+                            <LyricFlowText
+                              chars={line.chars}
+                              text={line.text}
+                              currentTime={currentTime}
+                              playing={isPlaying}
+                              enabled={appSettings.stageWordFlow}
+                              from={lyricFrom}
+                              to={lyricTo}
+                              idle="rgba(255,255,255,0.45)"
+                              className="holo-stage-line leading-relaxed"
+                              style={{
+                                fontFamily: lyricFamily,
+                                fontSize: `${Math.round(activeSize * (activeForm?.scale ?? 1))}px`,
+                                fontWeight: activeForm?.weight ?? 700,
+                                letterSpacing: activeForm?.tracking ?? "normal",
+                                textShadow:
+                                  activeForm?.glow === "strong"
+                                    ? `0 0 10px ${lyricGlow}ee, 0 0 26px ${lyricGlow}66`
+                                    : `0 0 14px ${lyricGlow}cc`,
+                              }}
+                            />
+                          </div>
+                        ) : (
+                          <p
+                            className="leading-relaxed transition-all duration-300"
+                            style={{
+                              fontFamily: lyricFamily,
+                              fontSize: `${Math.max(12, Math.round((activeSize - 5) * (activeForm?.scale ?? 1)))}px`,
+                              fontWeight: activeForm?.idleWeight ?? 400,
+                              letterSpacing: activeForm?.idleTracking ?? "normal",
+                              color: `rgba(255,255,255,${activeForm?.idleOpacity ?? 0.45})`,
+                            }}
+                          >
+                            {line.text}
+                          </p>
+                        )}
+                        {showTranslation && line.translation && (
+                          <p className={`mt-1 text-xs ${active ? "text-white/80" : "text-white/30"}`}>{line.translation}</p>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
             )}
           </div>
-        </div>
+        )}
       </main>
 
       {/* 底部控制区：只保留播放本质操作，全部图标化（倍速/字号/主题已进设置中心）。
@@ -1169,6 +1187,7 @@ export default function LyricStage(props: LyricStageProps) {
           onOpenSettings={onOpenSettings}
           onOpenComments={() => {
             setTrackMenuOpen(false);
+            setStageLevel("lyrics");
             setPanel("comments");
           }}
           onOpenPoster={() => {

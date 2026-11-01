@@ -853,6 +853,17 @@ export default function MusicHoloApp() {
     }
     return idx >= 0 ? (ls[idx]?.text ?? "") : "";
   })();
+  /** 首页迷你播放条始终展示当前句，不受锁屏歌词开关影响。 */
+  const miniPlayerLyric = (() => {
+    const ls = player.lyrics;
+    if (!ls.length) return "";
+    let idx = -1;
+    for (let i = 0; i < ls.length; i++) {
+      if (player.currentTime >= ls[i].time) idx = i;
+      else break;
+    }
+    return idx >= 0 ? (ls[idx]?.text ?? "") : "";
+  })();
   /** 下一句歌词：手机通知栏 / 锁屏只有有限文本位，用它做「预告」提升体验 */
   const nextLyricLine = (() => {
     if (!mediaLyricEnabled || mediaLyricLines < 2) return "";
@@ -1811,6 +1822,7 @@ export default function MusicHoloApp() {
         error={player.failure?.title ?? null}
         sourceName={player.resolved?.sourceName || sourceName}
         currentTime={player.currentTime}
+        currentLyric={miniPlayerLyric}
         duration={player.duration}
         volume={player.volume}
         playbackRate={player.playbackRate}

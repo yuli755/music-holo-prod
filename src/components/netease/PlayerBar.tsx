@@ -45,6 +45,8 @@ interface PlayerBarProps {
   error: string | null;
   sourceName: string;
   currentTime: number;
+  /** 首页迷你播放器展示的当前歌词句 */
+  currentLyric?: string | null;
   duration: number;
   volume: number;
   playbackRate: number;
@@ -258,9 +260,14 @@ export default function PlayerBar(props: PlayerBarProps) {
 
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="truncate text-[13px] font-bold tracking-tight text-[#25263a]">
+              <button
+                type="button"
+                onClick={props.onOpenStage}
+                className="truncate text-left text-[13px] font-bold tracking-tight text-[#25263a] transition-colors hover:text-[#c20c0c]"
+                title={track ? `展开《${track.name}》播放器` : "展开播放器"}
+              >
                 {track?.name ?? "未在播放"}
-              </span>
+              </button>
               {track && (
                 <span className="hidden shrink-0 rounded border border-[#dfe1ea] bg-white/70 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[#81859b] sm:inline">
                   {track.platform}
@@ -268,7 +275,16 @@ export default function PlayerBar(props: PlayerBarProps) {
               )}
             </div>
             <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-[#8b8ea1]">
-              {track && props.onArtistClick ? (
+              {props.currentLyric ? (
+                <button
+                  type="button"
+                  onClick={props.onOpenStage}
+                  className="truncate text-left transition-colors hover:text-[#c20c0c]"
+                  title="打开歌词播放器"
+                >
+                  {props.currentLyric}
+                </button>
+              ) : track && props.onArtistClick ? (
                 <button
                   onClick={() => props.onArtistClick?.(track.artist.split(" / ")[0])}
                   className="truncate transition-colors hover:text-[#c20c0c] hover:underline"

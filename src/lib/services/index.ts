@@ -10,6 +10,8 @@ import { Capacitor } from "@capacitor/core";
 import { CATALOG_PLATFORMS, PLATFORM_ADAPTERS } from "@/lib/adapters";
 import { appLocalStore } from "@/lib/appLocalStore";
 import { resolvePublicDirectLink } from "@/lib/publicChannels";
+import { resolveWithClientLx, disposeAllClientLxScripts } from "@/lib/clientLxHost";
+import { parseScriptMeta } from "@/lib/scriptMeta";
 import { resolveNeteasePlaylistId, fetchNeteasePlaylistMeta, fetchNeteasePlaylistTracks } from "@/lib/neteasePlaylist";
 import { toMusicInfo } from "@/lib/platforms";
 import { ERROR_CODE, toAppError, type AppError } from "@/lib/errors";
@@ -304,15 +306,75 @@ export interface ResolvePayload {
   publicFallback: boolean;
 }
 
+/**
+ * App 端选出用于端侧解析的音源脚本。
+ *
+ * 规则（与 Web 服务端的候选链语义保持一致）：
+ *  - 优先取**当前已启用**且支持该平台的音源；
+ *  - 用户明确指定 sourceId 时只取那一个；
+ *  - 找不到已启用的，就取第一个声明支持该平台的用户音源（用户导入了就是想用）；
+ *  - 内置占位源（id=0，code 为空）不参与端侧解析，它代表的是「走公开通道兜底」。
+ *
+ * 返回空字符串表示「App 内无可用端侧音源脚本」，调用方应直接走公开直链通道。
+ */
+function pickAppActiveSourceCode(platform: string): string {
+  let list: CustomSourceScript[];
+  try {
+    list = localSources();
+  } catch {
+    return "";
+  }
+  const usable = list.filter((item) => item.code && item.code.trim());
+  if (!usable.length) return "";
+
+  const supports = (item: CustomSourceScript) =>
+    !item.supportedPlatforms?.length || item.supportedPlatforms.includes(platform);
+
+  const enabled = usable.find((item) => item.enabled && supports(item));
+  if (enabled) return enabled.code;
+
+  const declared = usable.find(supports);
+  return declared ? declared.code : "";
+}
+
 export const resolveService = {
   /** 解析可播放直链 */
   async resolve(payload: ResolvePayload): Promise<ServiceResult<ResolvedAudioResult | null>> {
     if (APP_INTERNAL) {
+      // App 内独立运行：优先走用户授权的端侧 LX 音源脚本，
+      // 失败再退回宿主内置的公开直链通道（星海 / GD / 网易官方）。
+      const traces: string[] = [];
+      const lxCode = pickAppActiveSourceCode(payload.musicInfo.platform);
+      if (lxCode) {
+        try {
+          const { result, attempts } = await resolveWithClientLx(lxCode, payload.musicInfo, payload.quality);
+          traces.push(`端侧音源「${result.sourceName}」解析成功（${attempts.map((a) => a.quality).join("→")}）`);
+          return ok({ ...result, engine: "lx", attempts: attempts.map((a) => ({
+            sourceId: null,
+            sourceName: result.sourceName ?? "端侧音源",
+            quality: a.quality as QualityKey,
+            success: !a.error,
+            error: a.error,
+          })) });
+        } catch (e: any) {
+          traces.push(`端侧音源失败：${e?.message || String(e)}`);
+        }
+      } else {
+        traces.push("App 内无已授权的端侧音源脚本");
+      }
+
       try {
         const direct = await resolvePublicDirectLink(payload.musicInfo, payload.quality, { expectedDuration: payload.musicInfo.duration });
-        if (direct.result) return ok({ url: direct.result.url, quality: direct.result.quality, requestedQuality: payload.quality, sourceName: direct.result.channel, engine: "public-direct", probed: direct.result.probed, candidates: direct.candidates.map((item) => ({ url: item.url, channel: item.channel, quality: item.quality })) });
-        return fail(null, direct.trace.map((item) => `${item.channel}: ${item.detail || "失败"}`).join("；"));
-      } catch (e) { return fail(null, e); }
+        const detail = direct.trace.map((item) => `${item.channel}: ${item.detail || "失败"}`).join("；");
+        if (direct.result) {
+          return ok({ url: direct.result.url, quality: direct.result.quality, requestedQuality: payload.quality, sourceName: direct.result.channel, engine: "public-direct", probed: direct.result.probed, candidates: direct.candidates.map((item) => ({ url: item.url, channel: item.channel, quality: item.quality })) });
+        }
+        traces.push(detail);
+        return fail(null, traces.join(" | "));
+      } catch (e) {
+        traces.push(e instanceof Error ? e.message : String(e));
+        return fail(null, traces.join(" | "));
+      }
     }
     try {
       const json = await post<{
@@ -360,7 +422,46 @@ export const resolveService = {
 /* ============================ 音源服务 ============================ */
 
 const LOCAL_SOURCES_KEY = "music-holo-app-sources";
-function localSources(): CustomSourceScript[] { try { const current = JSON.parse(localStorage.getItem(LOCAL_SOURCES_KEY) || "null"); return current || [{ id: 0, name: "Holo 多通道高可用直链源", code: "", description: "App 内置公开直链通道", enabled: true, supportedPlatforms: ["netease"], createdAt: Date.now(), updatedAt: Date.now() }]; } catch { return []; } }
+
+/**
+ * App 端音源清单（存 localStorage）。
+ *
+ * 内置占位源 id=0 的 code 为空 —— 它代表「用宿主内置的公开直链通道」，
+ * 不是可执行的 LX 脚本，所以不会进入端侧解释器。
+ */
+function localSources(): CustomSourceScript[] {
+  const builtin: CustomSourceScript = {
+    id: 0,
+    name: "Holo 多通道高可用直链源",
+    code: "",
+    description: "App 内置公开直链通道",
+    version: "3.0.0",
+    author: "Music Holo",
+    enabled: true,
+    supportedPlatforms: ["netease"],
+    isBuiltin: true,
+  };
+  try {
+    const current = JSON.parse(localStorage.getItem(LOCAL_SOURCES_KEY) || "null");
+    if (!Array.isArray(current)) return [builtin];
+    // 逐条补齐缺失字段：早期版本写入的数据没有 version / author 等列
+    return current.map((item: any) => ({
+      ...builtin,
+      ...item,
+      id: Number(item?.id) || Date.now(),
+      name: String(item?.name || "未命名音源"),
+      code: String(item?.code || ""),
+      description: String(item?.description || ""),
+      version: String(item?.version || "1.0.0"),
+      author: String(item?.author || "本机用户"),
+      enabled: item?.enabled !== false,
+      supportedPlatforms: Array.isArray(item?.supportedPlatforms) ? item.supportedPlatforms : ["netease"],
+      isBuiltin: !!item?.isBuiltin,
+    }));
+  } catch {
+    return [builtin];
+  }
+}
 export const sourceService = {
   async list(): Promise<ServiceResult<CustomSourceScript[]>> {
     if (APP_INTERNAL) return ok(localSources());
@@ -376,15 +477,41 @@ export const sourceService = {
   },
 
   async importScript(code: string, name: string, description = ""): Promise<ServiceResult<CustomSourceScript | null>> {
-    if (APP_INTERNAL) { const item: CustomSourceScript = { id: Date.now(), name, code, description, enabled: true, supportedPlatforms: ["netease"], version: "1.0.0", author: "本机用户", isBuiltin: false }; const list = localSources().filter((source) => source.id !== 0); localStorage.setItem(LOCAL_SOURCES_KEY, JSON.stringify([item, ...list])); return ok(item); }
+    if (APP_INTERNAL) {
+      // 优先用脚本头部的 @name / @version / @author 注释，缺失时回退到调用方传入的名字
+      const meta = parseScriptMeta(code);
+      const item: CustomSourceScript = {
+        id: Date.now(),
+        name: meta.name || name || "未命名音源",
+        code,
+        description: description || meta.description,
+        enabled: true,
+        supportedPlatforms: ["netease"],
+        version: meta.version || "1.0.0",
+        author: meta.author || "本机用户",
+        isBuiltin: false,
+      };
+      const list = localSources().filter((source) => source.id !== 0);
+      localStorage.setItem(LOCAL_SOURCES_KEY, JSON.stringify([item, ...list]));
+      return ok(item);
+    }
     try { const json = await request<{ success: boolean; data?: CustomSourceScript; error?: string }>(API.sources, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, name, description }), timeoutMs: 20_000 }); return json.success ? ok(json.data ?? null) : fail(null, json.error); } catch (e) { return fail(null, e); }
   },
   async update(id: number, code: string, name: string, description: string): Promise<ServiceResult<CustomSourceScript | null>> {
-    if (APP_INTERNAL) { const list = localSources(); const item = list.find((source) => source.id === id); if (!item) return fail(null, "音源不存在"); Object.assign(item, { code, name, description }); localStorage.setItem(LOCAL_SOURCES_KEY, JSON.stringify(list)); return ok(item); }
+    if (APP_INTERNAL) {
+      const list = localSources();
+      const item = list.find((source) => source.id === id);
+      if (!item) return fail(null, "音源不存在");
+      // 脚本内容变了，旧的端侧 Worker 会话必须作废，否则仍在跑上一版代码
+      disposeAllClientLxScripts();
+      Object.assign(item, { code, name, description });
+      localStorage.setItem(LOCAL_SOURCES_KEY, JSON.stringify(list));
+      return ok(item);
+    }
     try { const json = await request<{ success: boolean; data?: CustomSourceScript; error?: string }>(API.sources, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, code, name, description }), timeoutMs: 20_000 }); return json.success ? ok(json.data ?? null) : fail(null, json.error); } catch (e) { return fail(null, e); }
   },
   async remove(id: number): Promise<ServiceResult<null>> {
-    if (APP_INTERNAL) { localStorage.setItem(LOCAL_SOURCES_KEY, JSON.stringify(localSources().filter((source) => source.id !== id))); return ok(null); }
+    if (APP_INTERNAL) { disposeAllClientLxScripts(); localStorage.setItem(LOCAL_SOURCES_KEY, JSON.stringify(localSources().filter((source) => source.id !== id))); return ok(null); }
     try { const json = await request<{ success: boolean; error?: string }>(`${API.sources}?id=${id}`, { method: "DELETE", timeoutMs: 20_000 }); return json.success ? ok(null) : fail(null, json.error); } catch (e) { return fail(null, e); }
   },
   async enable(id: number): Promise<ServiceResult<CustomSourceScript | null>> {

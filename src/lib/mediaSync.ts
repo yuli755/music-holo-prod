@@ -7,9 +7,9 @@
  * 基于错误状态操作）。事故级语义必须有单元测试钉住，而不是只靠验收台账。
  *
  * 载荷格式（"|" 分隔，**索引有意义**，前后都按同一约定解析）：
- *   0=title  1=subtitle  2=artwork  3=playing  4=duration  5=liked
- * 追加字段只允许加在**末尾**（liked 就是 2026-10-23 这样加进来的），
- * 否则旧会话遗留的 5 段载荷会被错位读出。
+ *   0=title  1=subtitle  2=artwork  3=playing  4=duration  5=liked  6=position(秒)
+ * 追加字段只允许加在**末尾**（liked 是 2026-10-23 这样加进来的，
+ * position 是 2026-11-04 加的），否则旧会话遗留的 5 段载荷会被错位读出。
  */
 
 export const NATIVE_SYNC_THROTTLE_MS = 1200;
@@ -21,11 +21,22 @@ export type MediaSyncSnapshot = {
   playing: boolean;
   duration?: number;
   liked?: boolean;
+  /**
+   * 播放位置（秒）。
+   *
+   * ★ 2026-11-04 真机事故：载荷里原本没有位置，原生 MediaSession 的
+   * position 永远是 0，通知栏 / 锁屏进度条一动不动 —— 用户看到的就是
+   * 「后台没在播」。位置必须随载荷下发，原生才知道进度条从哪开始。
+   *
+   * 位置以**秒**为粒度（整数秒）：既够显示，又让 payload 每秒最多变一次，
+   * 与 1.2s 节流窗配合后 IPC 频率约 1 次/秒，可接受。
+   */
+  position?: number;
 };
 
 /** 内容比对键：见文件头的索引约定 */
 export function buildMediaPayload(s: MediaSyncSnapshot): string {
-  return `${s.title}|${s.subtitle}|${s.artwork}|${s.playing}|${s.duration ?? 0}|${s.liked ?? false}`;
+  return `${s.title}|${s.subtitle}|${s.artwork}|${s.playing}|${s.duration ?? 0}|${s.liked ?? false}|${Math.floor(s.position ?? 0)}`;
 }
 
 export type SyncDecision = {

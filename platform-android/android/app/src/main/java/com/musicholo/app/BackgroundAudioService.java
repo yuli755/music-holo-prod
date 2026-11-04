@@ -143,6 +143,48 @@ public class BackgroundAudioService extends Service {
     /** 播放进度（毫秒），由网页同步过来，用于锁屏进度显示 */
     private long positionMs = 0;
 
+    /**
+     * ★ 后台进度冻结的根因与修法（真机实测 2026-11-04）★
+     * ------------------------------------------------------------------
+     * 现象：切到后台后通知栏 / 锁屏进度条冻结在同一个数值不动，
+     * 用户以为「后台没在播」，但解码其实一直在跑（ExoPlayer 的 progress
+     * 事件每 500ms 仍在推送）。
+     *
+     * 根因：页面被冻结 → 网页不再重渲染 → 不再把 position 同步过来 →
+     * MediaSession 的 lastPositionUpdateTime 停在旧值，系统按
+     * 「起点 + (now - 起点) × speed」外推的起点也是旧值，于是进度条不动。
+     *
+     * 修法：原生自己按 SystemClock.elapsedRealtime 外推位置并刷新
+     * MediaSession，完全不依赖网页推送。网页在前景时仍会推真实位置，
+     * 届时以真实值为准（外推只用于填补后台的空白）。
+     *
+     * 纯逻辑与网页侧 src/lib/mediaProgress.ts 的 projectPosition 等价，
+     * 语义由 operations-deployment/deploy/tests/mediaProgress.test.mjs 钉死。
+     */
+    /** positionMs 是何时收到的（elapsedRealtime 基准），用于外推 */
+    private long lastPositionStampMs = 0;
+    /** 后台进度心跳：播放中每秒刷新一次 MediaSession */
+    private final android.os.Handler progressHandler =
+            new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable progressTicker = new Runnable() {
+        @Override public void run() {
+            try {
+                if (!isPlaying) return;                       // 暂停不外推
+                long now = android.os.SystemClock.elapsedRealtime();
+                long elapsed = now - lastPositionStampMs;
+                if (elapsed < 0) elapsed = 0;
+                long projected = positionMs + (isPlaying ? elapsed : 0);
+                if (durationMs > 0 && projected > durationMs) projected = durationMs;
+                if (projected < 0) projected = 0;
+                // 只更新对外显示的位置，基准保持不变（外推是相对的）
+                updateMediaSessionWithPosition(projected, now);
+            } catch (Throwable t) {
+                Log.w(TAG, "进度心跳异常（不影响播放）：" + t);
+            }
+            progressHandler.postDelayed(this, 1000);
+        }
+    };
+
     /** 歌曲总时长（毫秒）。没有它，通知栏/锁屏的进度条不会渲染，也无法拖动。 */
     private long durationMs = 0;
 
@@ -184,6 +226,11 @@ public class BackgroundAudioService extends Service {
             if (ACTION_STOP.equals(action)) {
                 Log.i(TAG, "收到停止指令，服务退出");
                 running = false;
+                try {
+                    progressHandler.removeCallbacks(progressTicker);
+                } catch (Throwable ignored) {
+                    /* 定时器清理失败不影响退出 */
+                }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                     stopForeground(STOP_FOREGROUND_REMOVE);
                 } else {
@@ -268,6 +315,8 @@ public class BackgroundAudioService extends Service {
                 }
                 if (intent.hasExtra(EXTRA_POSITION)) {
                     positionMs = intent.getLongExtra(EXTRA_POSITION, 0);
+                    // 记录基准时刻：后台时网页冻结不再推送，靠它外推进度
+                    lastPositionStampMs = android.os.SystemClock.elapsedRealtime();
                 }
                 if (intent.hasExtra(EXTRA_DURATION)) {
                     durationMs = intent.getLongExtra(EXTRA_DURATION, 0);
@@ -284,6 +333,7 @@ public class BackgroundAudioService extends Service {
 
             // 先把数据喂给系统媒体会话：锁屏的歌名/歌词/进度都来自这里
             updateMediaSession();
+            syncProgressTicker();
 
             Notification notification;
             try {
@@ -337,6 +387,11 @@ public class BackgroundAudioService extends Service {
     public void onDestroy() {
         Log.i(TAG, "前台服务销毁");
         running = false;
+        try {
+            progressHandler.removeCallbacks(progressTicker);
+        } catch (Throwable ignored) {
+            /* 定时器清理失败不影响退出 */
+        }
         try {
             if (mediaSession != null) {
                 mediaSession.setActive(false);
@@ -537,7 +592,34 @@ public class BackgroundAudioService extends Service {
      * （见 src/hooks/usePlayer.ts 的 MediaMetadata 写入逻辑），
      * 于是锁屏副标题就变成了歌词。
      */
+    /**
+     * 按播放状态启停后台进度心跳。
+     *
+     * 播放中才需要：暂停时进度不该继续走（否则锁屏进度条会自己往前爬）。
+     * 重复调用是安全的 —— 先移除再按需挂上，不会叠加多个定时器。
+     */
+    private void syncProgressTicker() {
+        try {
+            progressHandler.removeCallbacks(progressTicker);
+            if (isPlaying) {
+                progressHandler.postDelayed(progressTicker, 1000);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "进度心跳启停失败（不影响播放）：" + t);
+        }
+    }
+
     private void updateMediaSession() {
+        updateMediaSessionWithPosition(positionMs, android.os.SystemClock.elapsedRealtime());
+    }
+
+    /**
+     * 用指定位置刷新系统媒体会话。
+     *
+     * @param displayPositionMs 这次要对外显示的位置（后台时是外推值）
+     * @param stampMs            本次位置对应的 elapsedRealtime 基准
+     */
+    private void updateMediaSessionWithPosition(long displayPositionMs, long stampMs) {
         ensureMediaSession();
         if (mediaSession == null) return;
 
@@ -661,10 +743,10 @@ public class BackgroundAudioService extends Service {
                  * 暂停时（speed=0）没有外推所以不受影响，
                  * 这也解释了为什么只有播放中出现清零。
                  */
-                pb.setState(state, positionMs, isPlaying ? 1.0f : 0.0f,
-                        android.os.SystemClock.elapsedRealtime());
+                pb.setState(state, displayPositionMs, isPlaying ? 1.0f : 0.0f,
+                        stampMs);
             } else {
-                pb.setState(state, positionMs, isPlaying ? 1.0f : 0.0f);
+                pb.setState(state, displayPositionMs, isPlaying ? 1.0f : 0.0f);
             }
             mediaSession.setMetadata(md.build());
             mediaSession.setPlaybackState(pb.build());

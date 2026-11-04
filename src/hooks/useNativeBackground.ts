@@ -415,6 +415,12 @@ export function useNativeBackground(
         playing: state.playing,
         duration: state.duration,
         liked: state.liked,
+        /**
+         * 播放位置必须进载荷：否则原生 MediaSession 的 position 恒为 0，
+         * 通知栏 / 锁屏进度条不动（真机事故 2026-11-04）。
+         * 秒级粒度即可，避免每秒多次 IPC。
+         */
+        position: Math.floor((state.position ?? 0) / 1000),
       };
       const decision = decideMediaSync(snapshot, lastPayloadRef.current, Date.now(), lastSyncAtRef.current);
       if (!decision.send) return;

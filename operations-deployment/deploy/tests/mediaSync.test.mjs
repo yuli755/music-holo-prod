@@ -15,16 +15,32 @@ console.log("decideMediaSync —— 原生通知同步决策\n");
 
 /* ---- 载荷格式（索引约定） ---- */
 check(
-  "payload 索引：3=playing，末位=liked",
+  "payload 索引：3=playing，5=liked，末位=position",
   buildMediaPayload(S({ playing: false, liked: true })),
-  "A|B||false|200|true"
+  "A|B||false|200|true|0"
 );
-check("duration/liked 缺省 → 0|false", buildMediaPayload({ title: "x", subtitle: "", artwork: "", playing: true }), "x|||true|0|false");
+check(
+  "duration/liked 缺省 → 0|false|0",
+  buildMediaPayload({ title: "x", subtitle: "", artwork: "", playing: true }),
+  "x|||true|0|false|0"
+);
 
 /* ---- 基础分支 ---- */
 const p0 = buildMediaPayload(S());
 check("内容未变 → 不发", decideMediaSync(S(), p0, 5000, 4000), { send: false, reason: "unchanged" });
 check("首次同步（无历史）→ first", decideMediaSync(S(), "", 5000, 0), { send: true, reason: "first" });
+
+/* ---- C. 播放位置必须进载荷（真机后台进度冻结的网页侧根因） ----
+ * 真机事故（2026-11-04）：原生 MediaSession 的 position 永远是 0，
+ * 通知栏进度条不动 —— 因为载荷里压根没有 position 字段，
+ * 网页位置变了但 payload 不变 → 被判为 unchanged → 永不下发。
+ * 位置追加在**末尾**（liked 之后），保持既有索引约定不变。 */
+check("position 进载荷末位", buildMediaPayload(S({ position: 42 })), "A|B||true|200|false|42");
+check(
+  "位置变化 → 节流窗到期后发送（让原生拿到新位置）",
+  decideMediaSync(S({ position: 41 }), p0, 4000 + NATIVE_SYNC_THROTTLE_MS, 4000),
+  { send: true, reason: "interval" }
+);
 
 /* ---- 节流与到期 ---- */
 check(

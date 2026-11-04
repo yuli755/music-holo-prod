@@ -17,6 +17,9 @@
 | `probe-phone-webview.mjs` | **真机 App 内 WebView** 端到端（页面水合/同源探活/搜索/起播进度/原生桥/渲染异常） | 7/7 |
 | `phone-set-server-url.mjs` | 真机「启动地址」切换/复位（免重打包切开发环境；`--reset` 回内置） | 配合 adb |
 | ↳ `baseline-verify.mjs` | 数据库首次初始化验证：执行 `database-migrations/db-init.sql` 后检查 8 张表 | `tables=8` |
+| `probe-stage-three-levels.mjs` | 真机三层递进（首页播放条→播放器层→歌词层→逐层返回），逐层断言 DOM 与播放心跳 | 配合 adb |
+| `probe-background-playback.mjs` | 真机后台播放：切后台后连采 MediaSession 位置，验证进度**持续推进** | 配合 adb |
+| `probe-service-matrix.mjs` | 真机服务矩阵：媒体按键 / 音频焦点抢占 / 失效源恢复 / 悬浮歌词开关 / 后台保活 | 配合 adb |
 
 ## 一次性准备
 

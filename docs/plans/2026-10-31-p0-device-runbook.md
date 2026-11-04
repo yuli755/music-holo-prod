@@ -184,3 +184,38 @@ APK 提交：
 音频焦点结果：
 结论：PASS / FAIL / BLOCKED
 ```
+
+## 服务验证状态台账（2026-11-05 更新）
+
+设备：Redmi K40（munch / 22021211RC），Android 13，1080×2400，density 440。
+无线调试：`192.168.0.194:<端口漂移>`，每轮需 `adb connect` + `adb forward` 重建隧道。
+
+| 服务 / 能力 | 状态 | 证据 |
+|---|---|---|
+| 三层递进（首页→播放器层→歌词层→逐层返回） | **PASS** | CDP 逐层断言：播放器层无完整歌词列、歌词层才挂载滚动歌词、返回逐层生效；全程播放心跳不中断 |
+| 后台播放进度推进（通知栏 / 锁屏） | **PASS** | 切后台连续采样 24s：MediaSession 全程 `PLAYING`，position 10312→34305（+23993ms，与真实时长一致） |
+| 通知栏常驻（前台服务 + MediaStyle） | **PASS** | `dumpsys activity services`：BackgroundAudioService `isForeground=true`、`types=00000002`（mediaPlayback）、`foregroundId=1001`；通知 `channel=music_holo_playback`、`category=transport` |
+| MediaSession 自定义动作（收藏 / 桌面歌词） | **PASS** | `dumpsys media_session`：`actions=822`、`custom actions=[收藏, 桌面歌词]` |
+| 媒体按键（PLAY/PAUSE） | **未验证** | 待 `probe-service-matrix.mjs` 跑通 |
+| 音频焦点抢占 | **未验证** | 待 `probe-service-matrix.mjs` 跑通 |
+| 失效源自动恢复（换源 / 进度损失 <1s） | **未验证** | 待 `probe-service-matrix.mjs` 跑通 |
+| 悬浮歌词窗口（OverlayLyricService 开/关） | **未验证** | 待 `probe-service-matrix.mjs` 跑通；历史证据见 `overlay-config-device.mjs` 链路 |
+| 锁屏键控（通知栏/锁屏按钮） | **未验证** | runbook 已记录：无线调试下锁屏瞬间 ADB 必断，锁屏内取证不可用，改用心跳回读 |
+| 后台保活服务存活（长时间 / 低内存回收） | **未验证** | 待长时间挂机验证；服务已确认 `START_STICKY` |
+
+复跑方式：
+
+```powershell
+# 1) 连手机（端口每轮都变，用 mDNS 发现）
+$adb = 'D:\SDK\APK\platform-tools\adb.exe'
+$addr = (& $adb mdns services | Select-String '_adb-tls-connect' | ForEach-Object { ($_ -split '\s+')[2] })
+& $adb connect $addr
+$serial = (& $adb devices | Select-String '\sdevice$' | Select-Object -First 1).Line.Split("`t")[0]
+
+# 2) 建 CDP 隧道（调试套接字 ID = 应用 PID，forward 掉线即失效，需重跑）
+$pid = (& $adb -s $serial shell pidof com.musicholo.app).Trim()
+& $adb -s $serial forward tcp:9222 "localabstract:webview_devtools_remote_$pid"
+
+# 3) 跑服务矩阵
+node quality-verification/verify/probe-service-matrix.mjs 9222 $serial
+```

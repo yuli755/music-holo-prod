@@ -38,8 +38,8 @@ REM ============================================================================
 title MusicHolo net-relay supervisor
 set "REPO=C:\Users\Ocelo\Desktop\Demo\music-aggregator-system-architecture"
 
-if not exist "%REPO%\deploy\net-relay.cjs" (
-  echo [supervisor] relay script not found: %REPO%\deploy\net-relay.cjs
+if not exist "%REPO%\operations-deployment\deploy\net-relay.cjs" (
+  echo [supervisor] relay script not found: %REPO%\operations-deployment\deploy\net-relay.cjs
   echo [supervisor] edit REPO in this file, then run it again.
   timeout /t 30 /nobreak >nul
   goto :eof
@@ -48,7 +48,7 @@ if not exist "%REPO%\deploy\net-relay.cjs" (
 cd /d "%REPO%"
 
 :loop
-node "%REPO%\deploy\net-relay.cjs"
+node "%REPO%\operations-deployment\deploy\net-relay.cjs"
 REM exit 2 = port already in use (another instance is serving): stop looping.
 if errorlevel 2 if not errorlevel 3 goto :eof
 REM anything else (crash, killed, clean exit) -> wait a moment and restart.

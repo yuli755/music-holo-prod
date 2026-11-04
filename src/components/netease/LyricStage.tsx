@@ -892,7 +892,6 @@ export default function LyricStage(props: LyricStageProps) {
                 <span className="block truncate text-[11px] font-semibold text-white/90">正在播放</span>
                 <span className="block truncate text-sm font-bold text-white">{activeIndex >= 0 ? lyrics[activeIndex]?.text : "等待歌词…"}</span>
               </span>
-              <span className="shrink-0 text-[10px] text-white/55">点击歌词查看全文</span>
             </button>
           </div>
         )}

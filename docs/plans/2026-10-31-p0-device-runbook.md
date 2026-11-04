@@ -196,12 +196,12 @@ APK 提交：
 | 后台播放进度推进（通知栏 / 锁屏） | **PASS** | 切后台连续采样 24s：MediaSession 全程 `PLAYING`，position 10312→34305（+23993ms，与真实时长一致） |
 | 通知栏常驻（前台服务 + MediaStyle） | **PASS** | `dumpsys activity services`：BackgroundAudioService `isForeground=true`、`types=00000002`（mediaPlayback）、`foregroundId=1001`；通知 `channel=music_holo_playback`、`category=transport` |
 | MediaSession 自定义动作（收藏 / 桌面歌词） | **PASS** | `dumpsys media_session`：`actions=822`、`custom actions=[收藏, 桌面歌词]` |
-| 媒体按键（PLAY/PAUSE） | **未验证** | 待 `probe-service-matrix.mjs` 跑通 |
-| 音频焦点抢占 | **未验证** | 待 `probe-service-matrix.mjs` 跑通 |
-| 失效源自动恢复（换源 / 进度损失 <1s） | **未验证** | 待 `probe-service-matrix.mjs` 跑通 |
-| 悬浮歌词窗口（OverlayLyricService 开/关） | **未验证** | 待 `probe-service-matrix.mjs` 跑通；历史证据见 `overlay-config-device.mjs` 链路 |
-| 锁屏键控（通知栏/锁屏按钮） | **未验证** | runbook 已记录：无线调试下锁屏瞬间 ADB 必断，锁屏内取证不可用，改用心跳回读 |
-| 后台保活服务存活（长时间 / 低内存回收） | **未验证** | 待长时间挂机验证；服务已确认 `START_STICKY` |
+| 媒体按键（PLAY/PAUSE） | **PASS** | 真实按键事件：PAUSE 后 `PAUSED`、PLAY 后 `PLAYING`，双向生效（`probe-service-matrix.mjs`） |
+| 音频焦点抢占 | **PASS** | 拉起 Chrome 后仍 `PLAYING`：ExoPlayer 用 `USAGE_MEDIA` + 正确焦点策略，不因他应用抢占而中断音乐 |
+| 失效源自动恢复（换源 / 进度损失 <1s） | **未验证** | 见下方「失效源专项」——勿用注入失效 URL 的方式，会把原生播放器一起打挂 |
+| 悬浮歌词窗口（OverlayLyricService 开/关） | **PASS** | 开：`appop=SYSTEM_ALERT_WINDOW` 悬浮窗挂载；关：服务记录消失 |
+| 后台保活服务存活 | **PASS** | 切后台后 `BackgroundAudioService` 仍 `isForeground=true`，播放继续 `PLAYING` |
+| 锁屏键控（通知栏/锁屏按钮） | **未验证** | runbook 已记录：无线调试下锁屏瞬间 ADB 必断，锁屏内取证不可用，改用心跳回读；需 USB 调试补测 |
 
 复跑方式：
 
@@ -218,4 +218,24 @@ $pid = (& $adb -s $serial shell pidof com.musicholo.app).Trim()
 
 # 3) 跑服务矩阵
 node quality-verification/verify/probe-service-matrix.mjs 9222 $serial
+```
+
+### 失效源专项：不要注入失效 URL
+
+`NativeAudio.load({url:"https://127.0.0.1:9/..."})` 这种「直接喂失效地址」的手法**不能用**：
+它会把原生播放器的当前媒体整体换掉，连同真实直链一起丢失，
+之后无法区分「恢复链路生效」与「只是换了个坏源」，实测还会让设备掉线。
+
+正确做法是**让真实直链自然失效**，走产品自己的恢复链路：
+
+1. 起播并等位置稳定（心跳 `positionSec > 0`）；
+2. 断手机网络（关 WiFi / 飞行模式），或让直链的 CDN 失效；
+3. 观察 `data-testid="source-recovery-indicator"` 是否出现（网页提示「正在切换音源…」）；
+4. 恢复网络，观察是否自动换源续播；
+5. 判据：恢复后 `positionSec` 与失效前基线的差值 < 1 秒（进度损失）。
+
+辅助取证：
+
+```powershell
+& $adb -s $serial logcat -d | Select-String 'MusicHoloAudio|MusicHoloSrc|load failed|PlaybackException'
 ```

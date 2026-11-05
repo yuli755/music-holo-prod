@@ -18,6 +18,28 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 @CapacitorPlugin(name = "NativeAudio")
 public class NativeAudioPlugin extends Plugin {
     private static final String TAG = "MusicHoloAudio";
+
+    /**
+     * ★ 后台媒体按键必须原生直控，不能只转发给网页 ★
+     * ------------------------------------------------------------------
+     * 真机故障（2026-11-05）：通知栏 / 锁屏的暂停键按下去没反应。
+     *
+     * 原因：MediaSession 回调原先只做一件事 —— 把指令
+     * `dispatchToWeb("pause")` 转发给网页。而 App 切到后台后，
+     * WebView 的 JS 定时器与事件处理被系统冻结，指令送到了却没人执行，
+     * 于是「按了暂停，音乐还在放」。
+     *
+     * 解法：ExoPlayer 就在这个插件里，把它暴露成静态单例，
+     * 让 BackgroundAudioService 直接控制音频，不再依赖网页是否活着。
+     * 转发给网页的那条路保留 —— 前台时网页需要知道状态变了。
+     */
+    private static volatile NativeAudioPlugin instance;
+
+    /** 取当前插件实例（未创建时返回 null） */
+    public static NativeAudioPlugin getInstance() {
+        return instance;
+    }
+
     private ExoPlayer player;
     private Handler handler;
     private SpectrumAudioProcessor spectrumProcessor;
@@ -61,6 +83,45 @@ public class NativeAudioPlugin extends Plugin {
     @Override public void load() {
         super.load();
         handler = new Handler(Looper.getMainLooper());
+        instance = this;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* 原生级播放控制（供 BackgroundAudioService 的媒体按键直接调用）      */
+    /* ------------------------------------------------------------------ */
+
+    /** 当前是否有可控制的播放器 */
+    public boolean hasPlayer() {
+        return player != null;
+    }
+
+    /** 原生直接暂停（后台媒体键专用，不经过网页） */
+    public void nativePause() {
+        if (player != null) player.pause();
+    }
+
+    /** 原生直接播放（后台媒体键专用，不经过网页） */
+    public void nativePlay() {
+        if (player != null) player.play();
+    }
+
+    /** 原生直接跳到下一首；没有下一首时返回 false */
+    public boolean nativeSeekNext() {
+        if (player == null || !player.hasNextMediaItem()) return false;
+        player.seekToNextMediaItem();
+        return true;
+    }
+
+    /** 原生直接跳到上一首；没有上一首时返回 false */
+    public boolean nativeSeekPrevious() {
+        if (player == null || !player.hasPreviousMediaItem()) return false;
+        player.seekToPreviousMediaItem();
+        return true;
+    }
+
+    /** 原生直接定位到指定毫秒 */
+    public void nativeSeekTo(long positionMs) {
+        if (player != null) player.seekTo(Math.max(0, positionMs));
     }
 
     private ExoPlayer ensurePlayer() {
@@ -220,6 +281,8 @@ public class NativeAudioPlugin extends Plugin {
     @Override protected void handleOnDestroy() {
         handler.removeCallbacksAndMessages(null);
         if (player != null) { player.release(); player = null; }
+        // 清掉静态单例：否则 service 会拿到已销毁插件的引用
+        if (instance == this) instance = null;
         super.handleOnDestroy();
     }
 }

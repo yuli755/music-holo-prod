@@ -445,33 +445,37 @@ public class BackgroundAudioService extends Service {
         mediaSession.setCallback(new MediaSessionCompat.Callback() {
             @Override
             public void onPlay() {
-                dispatchToWeb("play");
+                applyMediaCommand("play", true);
             }
 
             @Override
             public void onPause() {
-                dispatchToWeb("pause");
+                applyMediaCommand("pause", false);
             }
 
             @Override
             public void onSkipToNext() {
-                dispatchToWeb("next");
+                applyMediaCommand("next", true);
             }
 
             @Override
             public void onSkipToPrevious() {
-                dispatchToWeb("previous");
+                applyMediaCommand("previous", true);
             }
 
             @Override
             public void onSeekTo(long pos) {
                 /**
-                 * 用户拖了通知栏进度条：先把本地进度改成目标位置刷新一次状态，
-                 * 让进度条立刻落位 —— 否则要等网页侧下一次同步（可能要等歌词跳行）
-                 * 才更新，观感上就是「拖完弹回原位」。
-                 * 真正的跳转由网页执行（音源在网页），这里只是界面先行。
+                 * 用户拖了通知栏进度条：原生直接定位（后台时网页被冻结，
+                 * 只转发网页会没反应），同时把本地进度改成目标位置刷新一次
+                 * 状态，让进度条立刻落位。
                  */
+                NativeAudioPlugin audio = NativeAudioPlugin.getInstance();
+                if (audio != null && audio.hasPlayer()) {
+                    audio.nativeSeekTo(Math.max(0, pos));
+                }
                 positionMs = Math.max(0, pos);
+                lastPositionStampMs = android.os.SystemClock.elapsedRealtime();
                 updateMediaSession();
                 dispatchToWeb("seek:" + pos);
             }
@@ -562,6 +566,64 @@ public class BackgroundAudioService extends Service {
     }
 
     /** 把媒体按键事件转交给网页层。网页没接就静默忽略，绝不能因此崩溃。 */
+    /**
+     * 执行一条系统媒体指令。
+     *
+     * ★ 关键：原生直控优先，不依赖网页 ★
+     * ------------------------------------------------------------------
+     * 真机故障（2026-11-05）：App 在后台时，通知栏 / 锁屏的暂停键无效。
+     * 原因是旧实现只 `dispatchToWeb(...)`，而后台 WebView 的 JS 被冻结，
+     * 指令送到网页没人执行 —— 音乐照放。
+     *
+     * 现在：ExoPlayer 就在 NativeAudioPlugin 里，这里直接调它，
+     * 音频立刻响应；随后同步本地状态并刷新 MediaSession，
+     * 最后仍把指令转发给网页（前台时网页需要知道状态变了，
+     * 比如更新播放按钮文案；后台时网页冻结，转发无害）。
+     *
+     * @param command play / pause / next / previous / seek:<ms>
+     * @param playing  期望的播放状态（用于同步 MediaSession；null 表示不变）
+     */
+    private void applyMediaCommand(String command, Boolean playing) {
+        try {
+            NativeAudioPlugin audio = NativeAudioPlugin.getInstance();
+            boolean handled = false;
+            if (audio != null && audio.hasPlayer()) {
+                if ("play".equals(command)) {
+                    audio.nativePlay();
+                    handled = true;
+                } else if ("pause".equals(command)) {
+                    audio.nativePause();
+                    handled = true;
+                } else if ("next".equals(command)) {
+                    handled = audio.nativeSeekNext();
+                } else if ("previous".equals(command)) {
+                    handled = audio.nativeSeekPrevious();
+                } else if (command.startsWith("seek:")) {
+                    try {
+                        audio.nativeSeekTo(Long.parseLong(command.substring(5)));
+                    } catch (NumberFormatException ignored) {
+                        /* 解析失败就只做界面同步 */
+                    }
+                    handled = true;
+                }
+            }
+            if (handled && playing != null) {
+                isPlaying = playing;
+                // 位置基准同步刷新：原生直控后基准要跟着当前实际位置走
+                lastPositionStampMs = android.os.SystemClock.elapsedRealtime();
+                updateMediaSession();
+                syncProgressTicker();
+            } else if (handled) {
+                updateMediaSession();
+            }
+            // 无论原生是否处理，都通知网页：前台时它要更新按钮文案，后台时无害
+            dispatchToWeb(command);
+        } catch (Throwable t) {
+            Log.w(TAG, "媒体指令执行失败，转发网页兜底：" + t);
+            dispatchToWeb(command);
+        }
+    }
+
     private void dispatchToWeb(String command) {
         try {
             if (mediaCallback != null) {

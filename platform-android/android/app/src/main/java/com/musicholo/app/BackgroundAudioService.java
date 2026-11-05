@@ -586,6 +586,10 @@ public class BackgroundAudioService extends Service {
     private void applyMediaCommand(String command, Boolean playing) {
         try {
             NativeAudioPlugin audio = NativeAudioPlugin.getInstance();
+            boolean hasInstance = audio != null;
+            boolean hasPlayer = hasInstance && audio.hasPlayer();
+            // 诊断日志：区分「回调没触发」与「触发了但原生播放器不可用」
+            Log.i(TAG, "媒体指令到达: cmd=" + command + " instance=" + hasInstance + " player=" + hasPlayer);
             boolean handled = false;
             if (audio != null && audio.hasPlayer()) {
                 if ("play".equals(command)) {

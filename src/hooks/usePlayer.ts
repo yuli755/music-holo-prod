@@ -962,6 +962,36 @@ export function usePlayer(deps: PlayerDeps) {
   }, [play]);
 
   /**
+   * 与原生对齐播放状态（不操作音频）
+   * ------------------------------------------------------------------
+   * 背景（2026-11-05 真机事故）：通知栏 / 锁屏的播放键由**原生**直接
+   * 控制 ExoPlayer（后台时网页 JS 被冻结，只能原生直控才有效）。
+   * 网页收到这条命令后**不能再操作音频** —— 否则原生已经暂停、网页又
+   * toggle 一次，两边对着干，状态错乱。
+   *
+   * 网页该做的只是把界面状态对齐原生：向原生问一次真实状态，再更新
+   * 自己的 isPlaying / currentTime。原生随后也会通过 progress 事件推
+   * 真实状态过来，两边自然收敛。
+   */
+  const syncNativePlayingState = useCallback(async () => {
+    if (!isAppRuntime) return;
+    try {
+      const state = await NativeAudio.getState();
+      const playing = state?.playing;
+      if (typeof playing === "boolean") {
+        setIsPlaying((prev) => (prev === playing ? prev : playing));
+      }
+      const position = state?.position;
+      if (typeof position === "number" && position >= 0) {
+        const sec = position / 1000;
+        setCurrentTime((prev) => (Math.floor(prev) === Math.floor(sec) ? prev : sec));
+      }
+    } catch {
+      /* 原生不可达时保持现状：progress 事件会继续纠正 */
+    }
+  }, []);
+
+  /**
    * 冷启动续播（对外动作）
    * ------------------------------------------------------------------
    * 由 page.tsx 在「上一次会话还留着队列」时自动调用：直接从上次那首、
@@ -1307,6 +1337,7 @@ export function usePlayer(deps: PlayerDeps) {
     // 操作
     play,
     toggle,
+    syncNativePlayingState,
     step,
     seek,
     changeVolume,

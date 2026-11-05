@@ -36,6 +36,7 @@ import { usePlayer } from "@/hooks/usePlayer";
 import { useNativeBackground, useNativeMediaCommands, useNativeOverlayLyric, requestNativeOverlayPermission, useServerUrlSelfHeal } from "@/hooks/useNativeBackground";
 import { FLOATING_COLOR_STYLES } from "@/lib/floatingLyric";
 import { applyOverlayWriteback, OVERLAY_SET_PREFIX } from "@/lib/overlayWriteback";
+import { resolveMediaCommandAction } from "@/lib/mediaCommand";
 
 import { Alert, Button, EmptyState, SectionHeader, SegmentedControl, Surface, Toast } from "@/components/ui";
 import NeteaseHeader, { type SubNavItem } from "@/components/netease/NeteaseHeader";
@@ -1001,9 +1002,15 @@ export default function MusicHoloApp() {
    * WebView 不会把 navigator.mediaSession 桥接到系统，所以锁屏上的按钮
    * 实际由原生 MediaSession 捕获，再通过插件推给这里。
    *
-   * 关键原则：**网页仍是唯一音源**。
-   * 原生只转发「用户按了什么」，真正的播放控制全部由下面这几个函数执行，
-   * 避免原生和网页两套播放状态互相打架（那会导致暂停后自己又响、进度错乱）。
+   * ★ 职责划分（2026-11-05 真机事故后明确）★
+   *   · **原生管音频真的动**：通知栏 / 锁屏的按键由原生直接控制 ExoPlayer。
+   *     必须原生直控 —— App 在后台时 WebView 的 JS 被系统冻结，
+   *     只靠网页执行的话，按了暂停音乐照放。
+   *   · **网页管界面跟着变**：收到命令后只同步自己的播放状态，
+   *     **不再操作音频**。否则原生已暂停、网页又 toggle 一次，
+   *     两边对着干，状态错乱。
+   *
+   * 决策逻辑抽在 lib/mediaCommand.ts，由单元测试钉死。
    */
   useNativeMediaCommands((command) => {
     // 进度调整：形如 "seek:12345"（毫秒）
@@ -1024,11 +1031,11 @@ export default function MusicHoloApp() {
       if (floating) saveSettings({ floating });
       return;
     }
-    switch (command) {
-      case "play":
-      case "pause":
-        // 不做状态判断，交给 toggle 自己决定：原生只知道"按钮被按了"
-        player.toggle();
+    switch (resolveMediaCommandAction(command)) {
+      case "sync-playing":
+      case "sync-paused":
+        // 音频已由原生操作，这里只把界面状态对齐原生
+        void player.syncNativePlayingState();
         break;
       case "next":
         player.step(1);
@@ -1036,6 +1043,10 @@ export default function MusicHoloApp() {
       case "previous":
         player.step(-1);
         break;
+      default:
+        break;
+    }
+    switch (command) {
       /**
        * 通知栏红心（收藏）—— 复刻网易云通知栏最左那颗红心。
        * 原生只负责说"用户点了一下"，落库、切换、刷新列表全在网页侧，

@@ -213,12 +213,12 @@ APK 提交：
 | 后台播放进度推进（通知栏 / 锁屏） | **PASS** | 切后台连续采样 24s：MediaSession 全程 `PLAYING`，position 10312→34305（+23993ms，与真实时长一致） |
 | 通知栏常驻（前台服务 + MediaStyle） | **PASS** | `dumpsys activity services`：BackgroundAudioService `isForeground=true`、`types=00000002`（mediaPlayback）、`foregroundId=1001`；通知 `channel=music_holo_playback`、`category=transport` |
 | MediaSession 自定义动作（收藏 / 桌面歌词） | **PASS** | `dumpsys media_session`：`actions=822`、`custom actions=[收藏, 桌面歌词]` |
-| 媒体按键（PLAY/PAUSE） | **PASS** | 真实按键事件：PAUSE 后 `PAUSED`、PLAY 后 `PLAYING`，双向生效（`probe-service-matrix.mjs`） |
+| 媒体按键（PLAY/PAUSE） | **前台 PASS；后台已修复待复测** | 前台：真实按键 PAUSE→`PAUSED`、PLAY→`PLAYING`（`probe-service-matrix.mjs`）。**后台复测发现缺陷**：指令只转发给网页，而 MIUI 冻结后台 WebView 的 JS → 暂停无效（`probe-bg-mediacontrol.mjs` 实测 FAIL，位置 4360→17131 持续推进）。修复：原生直控 ExoPlayer（`804e613`）+ 网页侧不再二次 toggle（`1290d2b`），**待无线调试恢复后复测** |
 | 音频焦点抢占 | **PASS** | 拉起 Chrome 后仍 `PLAYING`：ExoPlayer 用 `USAGE_MEDIA` + 正确焦点策略，不因他应用抢占而中断音乐 |
 | 失效源自动恢复（换源 / 进度损失 <1s） | **PASS** | 真实触发 `ExoPlaybackException: Source error` → 网页收到 error → 自动换源续播：日志连续 `loaded: 明年依然好时节` → `loaded: 回到你身边`，新直链来自 `m801.music.126.net`；恢复后 `MediaSession` = `PLAYING(3), position=162306`，progress 事件持续 695 次 |
 | 悬浮歌词窗口（OverlayLyricService 开/关） | **PASS** | 开：`appop=SYSTEM_ALERT_WINDOW` 悬浮窗挂载；关：服务记录消失 |
 | 后台保活服务存活 | **PASS** | 切后台后 `BackgroundAudioService` 仍 `isForeground=true`，播放继续 `PLAYING` |
-| 锁屏键控（通知栏/锁屏按钮） | **PASS（等价通道）** | 无线调试下**真锁屏不可取证**（按电源键瞬间 adb 必断，见下）；改用系统媒体按键通道 `cmd media_session dispatch play/pause/next/previous` —— 它派发的正是锁屏播放条 / 通知栏播放器 / 耳机按键发出的同一组 MediaButton 事件，走同一个「Media button session」，被本 App 的 MediaSessionCompat 消费，落点与锁屏按钮完全一致 |
+| 锁屏键控（通知栏/锁屏按钮） | **上下曲 PASS；播放/暂停待复测** | 无线调试下**真锁屏不可取证**（按电源键瞬间 adb 必断，见下）；改用系统媒体按键通道 `cmd media_session dispatch play/pause/next/previous`（与锁屏按钮走同一个「Media button session」）。实测：next/previous 歌名连续变化 ✅；play/pause 暴露出与上行相同的后台缺陷（当时 play 按下后仍 PAUSED）→ 已随 `804e613`+`1290d2b` 修复，**待复测** |
 
 复跑方式：
 

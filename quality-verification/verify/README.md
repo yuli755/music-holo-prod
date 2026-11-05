@@ -20,6 +20,10 @@
 | `probe-stage-three-levels.mjs` | 真机三层递进（首页播放条→播放器层→歌词层→逐层返回），逐层断言 DOM 与播放心跳 | 配合 adb |
 | `probe-background-playback.mjs` | 真机后台播放：切后台后连采 MediaSession 位置，验证进度**持续推进** | 配合 adb |
 | `probe-service-matrix.mjs` | 真机服务矩阵：媒体按键 / 音频焦点抢占 / 失效源恢复 / 悬浮歌词开关 / 后台保活 | 配合 adb |
+| `probe-bg-mediacontrol.mjs` | 真机**后台态**媒体键控（pause→PAUSED、play→PLAYING 且位置推进）；原生直控修复的验证探针 | 配合 adb |
+| `probe-lockscreen-keys.mjs` | 系统媒体按键通道等价验证锁屏键控（上下曲 / 播放暂停 + 通知可渲染性证据） | 配合 adb |
+| `probe-mediaplay-pause.mjs` | 播放/暂停往返的聚焦复测（起播→暂停→恢复 + 原生日志） | 配合 adb |
+| `probe-source-recovery.mjs` | 真机失效源自动恢复：制造失效 → error 事件 → 自动换源续播 + 心跳对比 | 配合 adb |
 
 ## 一次性准备
 

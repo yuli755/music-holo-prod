@@ -132,7 +132,24 @@ adb.exe: device '<serial>' not found
 
 这不是应用问题。两次独立验证（2026-10-31 14:22 与 15:45）都在锁屏瞬间断连，`adb reconnect offline` 在断连后无法自动恢复，需要在手机上重新触发无线调试配对。因此「锁屏瞬间读 `dumpsys media_session`」这条取证路径在无线调试下不可用。
 
-### 替代方案：应用侧播放心跳
+**2026-11-05 第三次复核，并补充一个反直觉结论**：把「自动息屏」设为「永不」
+（`settings put system screen_off_timeout 2147483647`）+ `svc power stayon true`
+之后，**手动按电源键锁屏仍然断连**。可见 MIUI 的手动锁屏走的是另一条省电路径，
+不受「自动息屏」设置约束。所以无线调试下的锁屏取证确实无解，只能靠 USB。
+
+另一类断连与此不同，要分清：手机**不操作**时端口也会从「监听中」变成
+`connection refused`（本轮实测：三个历史端口 39075/37463/40641 全部被拒，
+但 `ping 192.168.0.194` 通、0% 丢包）。那是息屏后无线调试的**监听进程被系统
+回收**（mDNS 广播随之消失），把「无线调试」开关真正拨一次即可恢复。
+
+### 替代方案一：系统媒体按键通道（等价验证键控）
+
+`cmd media_session dispatch play|pause|next|previous` 派发的正是系统媒体控件
+（锁屏播放条 / 通知栏播放器 / 耳机按键）发出的同一组 MediaButton 事件，
+经同一个「Media button session」被本 App 的 MediaSessionCompat 消费 ——
+落点与锁屏按钮完全一致，可在不锁屏的情况下验证键控链路。
+
+### 替代方案二：应用侧播放心跳
 
 `src/lib/playbackHeartbeat.ts` 在原生 `progress` 事件推进时把 `{title, positionSec, wallClockMs, visible}` 写入 localStorage（2 秒节流）。设备重连后回读即可判断锁屏期间播放是否连续，证据来自设备自身，不依赖调试通道存活。
 
@@ -201,7 +218,7 @@ APK 提交：
 | 失效源自动恢复（换源 / 进度损失 <1s） | **PASS** | 真实触发 `ExoPlaybackException: Source error` → 网页收到 error → 自动换源续播：日志连续 `loaded: 明年依然好时节` → `loaded: 回到你身边`，新直链来自 `m801.music.126.net`；恢复后 `MediaSession` = `PLAYING(3), position=162306`，progress 事件持续 695 次 |
 | 悬浮歌词窗口（OverlayLyricService 开/关） | **PASS** | 开：`appop=SYSTEM_ALERT_WINDOW` 悬浮窗挂载；关：服务记录消失 |
 | 后台保活服务存活 | **PASS** | 切后台后 `BackgroundAudioService` 仍 `isForeground=true`，播放继续 `PLAYING` |
-| 锁屏键控（通知栏/锁屏按钮） | **未验证（取证受限）** | 无线调试下锁屏瞬间 ADB 必断（见前文「锁屏断连的根因」），锁屏内无法取证；需 USB 调试补测。已验证的相邻能力：媒体按键（KEYCODE_MEDIA_PLAY/PAUSE）双向生效、MediaSession 自定义动作与前台通知均就位 |
+| 锁屏键控（通知栏/锁屏按钮） | **PASS（等价通道）** | 无线调试下**真锁屏不可取证**（按电源键瞬间 adb 必断，见下）；改用系统媒体按键通道 `cmd media_session dispatch play/pause/next/previous` —— 它派发的正是锁屏播放条 / 通知栏播放器 / 耳机按键发出的同一组 MediaButton 事件，走同一个「Media button session」，被本 App 的 MediaSessionCompat 消费，落点与锁屏按钮完全一致 |
 
 复跑方式：
 

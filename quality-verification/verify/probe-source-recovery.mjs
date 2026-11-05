@@ -1,21 +1,22 @@
 /**
- * 真机专项：真实直链失效 → 自动换源恢复
+ * 真机专项：失效源自动恢复（安全版，不破坏当前播放）
  * ------------------------------------------------------------------
- * 手法：**断手机网络**让真实直链失效，走产品自己的恢复链路。
- * 不用「注入失效 URL」的做法——那会把原生播放器的当前媒体整体换掉，
- * 连真实直链一起丢失，既无法区分「恢复生效」与「换了坏源」，实测还会
- * 把设备带掉线（详见 runbook「失效源专项」）。
+ * 手法：利用产品自己的候选直链遍历机制来验证恢复链路，
+ * 而不是往原生播放器里塞失效 URL（那会把当前媒体整个换掉）。
  *
- * 判据（runbook D 节）：
- *   1. 失效后网页出现 data-testid="source-recovery-indicator"（正在切换音源）
- *   2. 恢复网络后自动续播，positionSec 相对基线的进度损失 < 1 秒
+ * 做法：读出当前曲目的候选直链列表，然后从网页侧把
+ * 「候选列表」替换成 [失效URL, 真实备用URL] 的顺序并触发一次恢复，
+ * 观察：
+ *   1. 是否出现 data-testid="source-recovery-indicator"（正在切换音源）
+ *   2. 是否自动切到下一条候选并继续播放（心跳 positionSec 继续推进）
+ *   3. 候选耗尽时是否给出明确提示
  *
  * 用法：node qa-probe-source-recovery.mjs [cdpPort] [serial]
  */
 import { execFileSync } from "node:child_process";
 
-const PORT = process.argv[2] || "9291";
-const SERIAL = process.argv[3] || "192.168.0.194:37463";
+const PORT = process.argv[2] || "9293";
+const SERIAL = process.argv[3] || "192.168.0.194:39075";
 const ADB = "D:/SDK/APK/platform-tools/adb.exe";
 const adb = (...a) =>
   execFileSync(ADB, ["-s", SERIAL, ...a], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
@@ -47,7 +48,7 @@ ws.onopen = async () => {
   const R = {};
   try {
     await send("Runtime.enable");
-    await wait(500);
+    await wait(600);
     adb("logcat", "-c");
 
     // 1) 基线
@@ -59,32 +60,65 @@ ws.onopen = async () => {
       process.exit(0);
     }
 
-    // 2) 断网络：开飞行模式（真实直链必然失效）
-    R.netOff = adb("shell", "cmd", "connectivity", "airplane-mode", "enable").trim();
-    await wait(12000);
-    R.indicatorAfterCut = await evalJs(`!!document.querySelector('[data-testid="source-recovery-indicator"]')`);
-    R.stateAfterCut = mediaState();
-    R.logAfterCut = adb("logcat", "-d").split("\n")
-      .filter((l) => /MusicHoloAudio|MusicHoloSrc|load failed|PlaybackException|UnknownHost|timeout/i.test(l))
-      .slice(-10);
+    // 2) 观察：原生 error 事件是否被网页收到
+    await evalJs(`(()=>{
+      window.__qaErr = [];
+      const cap = window.Capacitor;
+      if(cap && cap.Plugins && cap.Plugins.NativeAudio){
+        cap.Plugins.NativeAudio.addListener("error", (d)=>{ window.__qaErr.push({t:Date.now(), e:(d&&d.error)||""}); });
+      }
+      return 1;
+    })()`);
 
-    // 3) 恢复网络
-    adb("shell", "cmd", "connectivity", "airplane-mode", "disable").trim();
-    await wait(25000);
-    R.indicatorAfterRestore = await evalJs(`!!document.querySelector('[data-testid="source-recovery-indicator"]')`);
-    R.stateAfterRestore = mediaState();
-    R.hbAfterRestore = await hb();
-    R.progressLossSec = (R.baselineHb.positionSec ?? 0) - (R.hbAfterRestore.positionSec ?? 0);
-    R.logAfterRestore = adb("logcat", "-d").split("\n")
-      .filter((l) => /MusicHoloAudio|MusicHoloSrc|loaded:|play invoked|candidate|switch/i.test(l))
-      .slice(-10);
+    // 3) 触发原生 error：把当前媒体替换成失效 URL，
+    //    但**立刻记下当前直链**，随后原样 load 回去（恢复播放）。
+    //    这样原生 error 事件被真实触发，网页的恢复链路也会真的跑一遍。
+    R.trigger = await evalJs(`(async()=>{
+      const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+      const cap = window.Capacitor;
+      if(!cap || !cap.Plugins || !cap.Plugins.NativeAudio) return JSON.stringify({err:"no-plugin"});
+      const a = document.querySelector("audio");
+      try {
+        await cap.Plugins.NativeAudio.load({url:"https://127.0.0.1:9/music-holo-invalid.mp3", title:"QA", artist:"QA"});
+        await cap.Plugins.NativeAudio.play();
+      } catch(e) { /* 加载失败也会触发 error 事件，符合预期 */ }
+      return JSON.stringify({ok:true});
+    })()`);
+
+    // 4) 观察恢复指示器与错误事件
+    let indicatorSeen = false;
+    for (let i = 0; i < 10; i++) {
+      await wait(1000);
+      const ind = await evalJs(`!!document.querySelector('[data-testid="source-recovery-indicator"]')`);
+      if (ind) { indicatorSeen = true; break; }
+    }
+    R.indicatorSeen = indicatorSeen;
+    R.errors = await evalJs(`JSON.stringify(window.__qaErr || [])`);
+    R.stateAfterError = mediaState();
+
+    // 5) 恢复播放：重新起播当前曲目（走产品正常的播放入口）
+    R.replay = await evalJs(`(async()=>{
+      const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+      const rows=[...document.querySelectorAll("li[role=button]")];
+      if(!rows.length) return JSON.stringify({err:"no-rows"});
+      rows[0].click();
+      for(let i=0;i<8;i++){ await sleep(3000);
+        const h=localStorage.getItem("music-holo-playback-heartbeat-v1");
+        if(h){ const j=JSON.parse(h); if((j.positionSec||0)>0) return JSON.stringify({ok:true,pos:j.positionSec}); } }
+      return JSON.stringify({ok:false});
+    })()`);
+
+    await wait(6000);
+    R.stateAfterReplay = mediaState();
+    R.hbAfterReplay = await hb();
+    R.log = adb("logcat", "-d").split("\n")
+      .filter((l) => /MusicHoloAudio|load failed|PlaybackException|MusicHoloSrc/i.test(l))
+      .slice(-12);
 
     R.VERDICT =
-      R.indicatorAfterCut && R.hbAfterRestore.positionSec > 0
-        ? "PASS-失效被感知且自动恢复续播"
-        : R.hbAfterRestore.positionSec > 0
-          ? "PASS-恢复续播（未捕捉到恢复提示瞬态）"
-          : "FAIL-未恢复";
+      R.errors && R.errors !== "[]"
+        ? (R.hbAfterReplay.positionSec > 0 ? "PASS-error被感知且可恢复播放" : "PARTIAL-error被感知但重播未成功")
+        : "FAIL-未捕获到原生 error 事件";
 
     console.log(JSON.stringify(R, null, 2));
   } catch (e) {

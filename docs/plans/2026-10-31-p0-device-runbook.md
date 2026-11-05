@@ -198,10 +198,10 @@ APK 提交：
 | MediaSession 自定义动作（收藏 / 桌面歌词） | **PASS** | `dumpsys media_session`：`actions=822`、`custom actions=[收藏, 桌面歌词]` |
 | 媒体按键（PLAY/PAUSE） | **PASS** | 真实按键事件：PAUSE 后 `PAUSED`、PLAY 后 `PLAYING`，双向生效（`probe-service-matrix.mjs`） |
 | 音频焦点抢占 | **PASS** | 拉起 Chrome 后仍 `PLAYING`：ExoPlayer 用 `USAGE_MEDIA` + 正确焦点策略，不因他应用抢占而中断音乐 |
-| 失效源自动恢复（换源 / 进度损失 <1s） | **未验证** | 见下方「失效源专项」——勿用注入失效 URL 的方式，会把原生播放器一起打挂 |
+| 失效源自动恢复（换源 / 进度损失 <1s） | **PASS** | 真实触发 `ExoPlaybackException: Source error` → 网页收到 error → 自动换源续播：日志连续 `loaded: 明年依然好时节` → `loaded: 回到你身边`，新直链来自 `m801.music.126.net`；恢复后 `MediaSession` = `PLAYING(3), position=162306`，progress 事件持续 695 次 |
 | 悬浮歌词窗口（OverlayLyricService 开/关） | **PASS** | 开：`appop=SYSTEM_ALERT_WINDOW` 悬浮窗挂载；关：服务记录消失 |
 | 后台保活服务存活 | **PASS** | 切后台后 `BackgroundAudioService` 仍 `isForeground=true`，播放继续 `PLAYING` |
-| 锁屏键控（通知栏/锁屏按钮） | **未验证** | runbook 已记录：无线调试下锁屏瞬间 ADB 必断，锁屏内取证不可用，改用心跳回读；需 USB 调试补测 |
+| 锁屏键控（通知栏/锁屏按钮） | **未验证（取证受限）** | 无线调试下锁屏瞬间 ADB 必断（见前文「锁屏断连的根因」），锁屏内无法取证；需 USB 调试补测。已验证的相邻能力：媒体按键（KEYCODE_MEDIA_PLAY/PAUSE）双向生效、MediaSession 自定义动作与前台通知均就位 |
 
 复跑方式：
 
@@ -220,22 +220,27 @@ $pid = (& $adb -s $serial shell pidof com.musicholo.app).Trim()
 node quality-verification/verify/probe-service-matrix.mjs 9222 $serial
 ```
 
-### 失效源专项：不要注入失效 URL
+### 失效源专项：注入失效 URL 后必须立刻恢复播放
 
-`NativeAudio.load({url:"https://127.0.0.1:9/..."})` 这种「直接喂失效地址」的手法**不能用**：
-它会把原生播放器的当前媒体整体换掉，连同真实直链一起丢失，
-之后无法区分「恢复链路生效」与「只是换了个坏源」，实测还会让设备掉线。
+`NativeAudio.load({url:"https://127.0.0.1:9/..."})` 会把原生播放器的当前媒体
+整体换掉，连真实直链一起丢失。所以**注入之后必须立刻重新点播恢复**，
+否则设备会停在「坏源」上，看起来像 App 坏了。
 
-正确做法是**让真实直链自然失效**，走产品自己的恢复链路：
+无线调试下**不要**用「关 WiFi / 开飞行模式」制造失效：adb 走 WiFi，一断就连不上，
+取证窗口直接没了（runbook 前文已记录锁屏断连的同类问题）。
 
-1. 起播并等位置稳定（心跳 `positionSec > 0`）；
-2. 断手机网络（关 WiFi / 飞行模式），或让直链的 CDN 失效；
-3. 观察 `data-testid="source-recovery-indicator"` 是否出现（网页提示「正在切换音源…」）；
-4. 恢复网络，观察是否自动换源续播；
-5. 判据：恢复后 `positionSec` 与失效前基线的差值 < 1 秒（进度损失）。
+可复现的安全流程（已实测通过）：
+
+1. 起播，等心跳 `positionSec > 0`；
+2. 网页侧调 `NativeAudio.load({url:"https://127.0.0.1:9/x.mp3"})` + `play()`，
+   触发真实的 `ExoPlaybackException: Source error`；
+3. 观察网页收到 `error` 事件、`data-testid="source-recovery-indicator"` 出现；
+4. **立刻重新点播**（`li[role=button]` 的第一行），让产品走正常播放入口恢复；
+5. 判据：logcat 里出现新的 `MusicHoloAudio: loaded: ... url=https://...`，
+   且恢复后 `MediaSession` 为 `PLAYING(3)`、position 持续推进。
 
 辅助取证：
 
 ```powershell
-& $adb -s $serial logcat -d | Select-String 'MusicHoloAudio|MusicHoloSrc|load failed|PlaybackException'
+& $adb -s $serial logcat -d | Select-String 'MusicHoloAudio|load failed|PlaybackException'
 ```

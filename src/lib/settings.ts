@@ -1,11 +1,12 @@
 import { useCallback, useSyncExternalStore } from "react";
-import type { QualityKey, PlayMode, ResolveStrategy } from "./platforms";
+import type { QualityKey, PlayMode, ResolveStrategy } from "./platforms.ts";
 import {
   DEFAULT_FLOATING_SETTINGS,
   readLegacyFloatingSettings,
   type FloatingLyricSettings,
-} from "./floatingLyric";
-import { LYRIC_SCENE_LIST, type LyricSceneId } from "./lyricScene";
+} from "./floatingLyric.ts";
+import { DEFAULT_CLIENT_CONFIG } from "./defaultConfig.ts";
+import { LYRIC_SCENE_LIST, type LyricSceneId } from "./lyricScene.ts";
 
 /**
  * 舞台歌词配色 key（与浮窗歌词色板共用一套体系，见 floatingLyric.FLOATING_COLOR_STYLES）。
@@ -297,32 +298,16 @@ export function clearPlaybackProgress(): void {
 
 const STORAGE_KEY = "music-holo-settings-v1";
 
+/**
+ * 客户端默认偏好。
+ *
+ * 字面量统一从 defaultConfig.ts 取（全站唯一的默认值事实来源），
+ * 这里只负责把浮窗子对象拼进来 —— 两者分属不同模块，各自定义一次就
+ * 会漂移（改了一处忘了另一处，用户拿到的是半新半旧的初始状态）。
+ */
 export const DEFAULT_SETTINGS: PersistedSettings = {
-  visualTheme: "crimson",
-  strategy: "auto",
-  quality: "320k",
-  // 默认开启自动选档：WiFi 下自动享受无损，移动数据下自动收敛
-  autoQuality: true,
-  autoTrustSources: true,
-  publicFallback: true,
-  volume: 0.8,
-  playMode: "order",
-  playbackRate: 1,
-  floatingLyric: false,
+  ...DEFAULT_CLIENT_CONFIG,
   floating: { ...DEFAULT_FLOATING_SETTINGS },
-  stageScene: "auto",
-  motionTier: "on",
-  stageLyricSize: 1,
-  stageShowTranslation: true,
-  stageWordFlow: true,
-  stageLyricWave: true,
-  stageAnimSpeed: 1,
-  stageBgDataUrl: "",
-  stageBgMotion: true,
-  lyricSceneColor: true,
-  lyricSceneForm: true,
-  nickname: "音乐旅人",
-  serverUrl: "",
 };
 
 /** 兼容历史字段：确保 floating 始终是完整对象 */
@@ -462,6 +447,27 @@ export function saveSettings(patch: Partial<PersistedSettings>): PersistedSettin
   const next = normalize({ ...loadSettings(), ...patch });
   writeRaw(next);
   // 通知本页所有订阅者（悬浮窗 / 设置中心 / 歌词舞台）立即同步
+  settingsCache = null;
+  emitSettingsChange();
+  return next;
+}
+
+/**
+ * 一键恢复默认配置。
+ *
+ * 语义：**整份重来**而不是「合并」——用户在设置中心攒了一堆改动想回到
+ * 出厂状态时，逐项清空既慢又容易漏。这里直接把 DEFAULT_SETTINGS 写回，
+ * 浮窗子对象也一并回到默认。
+ *
+ * 注意不碰 serverUrl：它是「安卓壳连哪台服务器」的救急项，属于环境信息
+ * 而不是显示偏好，恢复默认时保留用户填的地址（清掉反而可能让 App 白屏）。
+ */
+export function resetSettings(): PersistedSettings {
+  const next = normalize({
+    ...DEFAULT_SETTINGS,
+    serverUrl: loadServerUrlOverride(),
+  });
+  writeRaw(next);
   settingsCache = null;
   emitSettingsChange();
   return next;

@@ -1,4 +1,7 @@
 import type { CSSProperties } from "react";
+// 带 .ts 扩展名：本文件会被测试直接以 ESM 加载（node --experimental-strip-types），
+// 裸相对路径在 ESM 下无法解析。
+import { DEFAULT_FLOATING_CONFIG } from "./defaultConfig.ts";
 
 /**
  * 悬浮歌词美学与后台保活配置
@@ -109,37 +112,7 @@ export interface FloatingLyricSettings {
   sceneFx: boolean;
 }
 
-export const DEFAULT_FLOATING_SETTINGS: FloatingLyricSettings = {
-  fontSize: 22,
-  fontFamily: "rounded",
-  color: "cyan",
-  bgStyle: "transparent",
-  mode: "dual",
-  opacity: 0,
-  locked: false,
-  wordWrap: false,
-  textStroke: true,
-  wordFlow: true,
-  lineFade: true,
-  depthOfField: true,
-  idleFade: true,
-  docPip: true,
-  autoPip: true,
-  mediaLyric: true,
-  mobileKeepAlive: true,
-  /**
-   * 默认关：跨应用悬浮窗需要用户去系统设置里手动授权，
-   * 默认开着只会让首次使用时莫名其妙地被引导去授权页。
-   */
-  overlayLyric: false,
-  overlayAlpha: 100,
-  overlayBg: 0,
-  overlayLock: false,
-  overlayControls: false,
-  mediaLyricLines: 2,
-  autoSkipSec: 30,
-  sceneFx: true,
-};
+export const DEFAULT_FLOATING_SETTINGS: FloatingLyricSettings = { ...DEFAULT_FLOATING_CONFIG };
 
 /** 旧版独立存储 key：仅用于一次性迁移 */
 export const LEGACY_FLOATING_STORAGE_KEY = "music-holo-floating-lyric-settings-v3";

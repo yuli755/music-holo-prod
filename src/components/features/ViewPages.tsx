@@ -48,12 +48,15 @@ import {
   ChevronDown,
   MonitorPlay,
   Server,
+  Settings2,
+  RotateCcw,
 } from "lucide-react";
 import { Alert, SectionHeader, SegmentedControl, Surface } from "@/components/ui";
 import HoloThemeSwitch from "@/components/netease/HoloThemeSwitch";
 import { FloatingLyricConfig, LyricStageConfig } from "@/components/netease/FloatingLyricSettings";
 import { SCENE_LIBRARY_GROUPS } from "@/components/netease/LyricScene";
-import { useSettings, sanitizeServerUrl, type HoloThemeId, type StageLyricColorKey } from "@/lib/settings";
+import { useSettings, sanitizeServerUrl, resetSettings, type HoloThemeId, type StageLyricColorKey } from "@/lib/settings";
+import { DEFAULT_CONFIG, serializeDefaultConfig } from "@/lib/defaultConfig";
 import type { FloatingLyricSettings } from "@/lib/floatingLyric";
 import type { HoloThemeOption } from "@/components/netease/HoloThemeSwitch";
 import { QUALITY_OPTIONS, type PlayMode, type QualityKey } from "@/lib/platforms";
@@ -550,6 +553,37 @@ export function SettingsPage({
   const [backupMsg, setBackupMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [backupOpen, setBackupOpen] = useState(false);
   const restoreInputRef = useRef<HTMLInputElement | null>(null);
+
+  /** 默认初始化配置：折叠卡片 + 操作结果提示 */
+  const [defaultConfigOpen, setDefaultConfigOpen] = useState(false);
+  const [defaultConfigMsg, setDefaultConfigMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  /** 一键恢复默认配置：只重置本机偏好，收藏/歌单/历史不动 */
+  const restoreDefaults = () => {
+    try {
+      resetSettings();
+      setDefaultConfigMsg({ type: "ok", text: "已恢复默认配置，主题、播放、歌词与音源策略均回到出厂状态" });
+    } catch (e) {
+      setDefaultConfigMsg({ type: "err", text: `恢复失败：${e instanceof Error ? e.message : String(e)}` });
+    }
+  };
+
+  /** 导出默认配置清单（JSON 文件），供部署核对与文档化 */
+  const exportDefaults = () => {
+    try {
+      const blob = new Blob([serializeDefaultConfig()], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `music-holo-default-config-${stamp}.json`;
+      a.click();
+      globalThis.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setDefaultConfigMsg({ type: "ok", text: "已导出默认配置清单" });
+    } catch (e) {
+      setDefaultConfigMsg({ type: "err", text: `导出失败：${e instanceof Error ? e.message : String(e)}` });
+    }
+  };
 
   /** 导出为 JSON 文件下载 */
   const exportBackup = async () => {
@@ -1502,6 +1536,58 @@ export function SettingsPage({
                 ))}
               </ol>
             </Surface>
+
+            {/* 默认初始化配置：一键回到出厂状态 + 导出清单。
+                「恢复默认」只重置本机偏好，不动收藏 / 歌单 / 历史 ——
+                那些是用户数据不是配置，清掉等于数据丢失。 */}
+            <Surface className="overflow-hidden">
+              <CollapsibleCard
+                icon={Settings2}
+                title="默认初始化配置"
+                desc="出厂设定清单：把本机偏好一键恢复到预设值，或导出清单供部署核对"
+                preview={
+                  <span className="rounded-full bg-[#eef1f7] px-1.5 py-0.5 font-mono text-[9px] text-[#6b6f83]">
+                    {Object.keys(DEFAULT_CONFIG.client).length + Object.keys(DEFAULT_CONFIG.floating).length} 项
+                  </span>
+                }
+                isOpen={defaultConfigOpen}
+                onToggle={() => setDefaultConfigOpen((v) => !v)}
+              >
+                <div className="flex flex-col gap-2 px-4 pb-3">
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      onClick={restoreDefaults}
+                      data-testid="settings-restore-defaults"
+                      className="flex h-8 items-center gap-1.5 rounded-lg border border-[#e2e4ee] bg-white px-3 text-[11px] font-bold text-[#4a4d61] transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)]"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      恢复默认设置
+                    </button>
+                    <button
+                      onClick={exportDefaults}
+                      className="flex h-8 items-center gap-1.5 rounded-lg border border-[#e2e4ee] bg-white px-3 text-[11px] font-bold text-[#4a4d61] transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)]"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      导出默认清单
+                    </button>
+                  </div>
+                  <p className="text-[10px] leading-relaxed text-[#a0a3b1]">
+                    恢复默认只影响本机偏好（主题 / 播放 / 歌词 / 音源策略），收藏、歌单与播放历史不受影响；
+                    安卓壳的启动地址也会保留，避免 App 连不上服务器。
+                  </p>
+                  {defaultConfigMsg && (
+                    <p
+                      className={`text-[10px] leading-relaxed ${
+                        defaultConfigMsg.type === "ok" ? "text-emerald-600" : "text-rose-500"
+                      }`}
+                    >
+                      {defaultConfigMsg.text}
+                    </p>
+                  )}
+                </div>
+              </CollapsibleCard>
+            </Surface>
+
             <Surface className="p-4">
               <SectionHeader icon={Info} title="关于 Music Holo" className="mb-2" />
               <p className="text-[11px] leading-relaxed text-[#6b6f83]">

@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
+import { DEFAULT_SERVER_CONFIG } from "@/lib/defaultConfig";
 import { ensureSchemaReady } from "@/lib/ensureSchema";
 import { hashPassword } from "@/lib/session";
 
@@ -19,9 +20,9 @@ import { hashPassword } from "@/lib/session";
  *   - 失败（例如数据库尚未就绪、表还没建好）不缓存结果，下次调用自动重试。
  */
 
-const DEFAULT_ADMIN_USERNAME = "admin";
-const DEFAULT_ADMIN_PASSWORD = "Admin_Holo_Music_2025!";
-const DEFAULT_ADMIN_DISPLAY_NAME = "超级管理员";
+const DEFAULT_ADMIN_USERNAME = DEFAULT_SERVER_CONFIG.adminUsername;
+const DEFAULT_ADMIN_PASSWORD = DEFAULT_SERVER_CONFIG.adminPassword;
+const DEFAULT_ADMIN_DISPLAY_NAME = DEFAULT_SERVER_CONFIG.adminDisplayName;
 
 /** 进行中/已完成的初始化任务；失败时会被置空以便重试 */
 let seedPromise: Promise<void> | null = null;

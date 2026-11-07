@@ -32,7 +32,6 @@ import {
 } from "lucide-react";
 import Holo3DVisualizer from "@/components/Holo3DVisualizer";
 import Galaxy3DVisualizer from "@/components/Galaxy3DVisualizer";
-import ParticleFieldVisualizer from "@/components/ParticleFieldVisualizer";
 import SceneCoreVisual from "./SceneCoreVisual";
 import LyricPosterModal from "./LyricPosterModal";
 import { LyricLine, MusicInfo, RawPlatformTrack } from "@/types/music";
@@ -45,7 +44,7 @@ import { LyricFlowText } from "./LyricFlow";
 import { useLyricWaveVars } from "@/hooks/useLyricEnergy";
 import { useDragSeek } from "@/hooks/useDragSeek";
 import { isAppRuntime, setNativeSpectrumEnabled } from "@/lib/appRuntime";
-import { nextStageLevel, previousStageLevel, shouldMount3D, type StageLevel } from "@/lib/stageLayers";
+import { nextStageLevel, previousStageLevel, shouldMount3D, isLeftColumnVisible, type StageLevel } from "@/lib/stageLayers";
 import { useTapLayer } from "@/hooks/useTapLayer";
 import { cx } from "@/components/ui";
 import { LyricSceneLayer } from "./LyricScene";
@@ -233,14 +232,22 @@ export default function LyricStage(props: LyricStageProps) {
   const [posterOpen, setPosterOpen] = useState(false);
   /**
    * 播放页三视图（对标网易云播放页实测：黑胶 / 封面 / 歌词三容器共存切换）
-   * - scene: 跟随场景总纲（默认，现有行为不变）
-   * - vinyl: 强制黑胶唱片 + 唱针
+   * - vinyl: 默认视图 = 黑胶唱片 + 唱针（产品定调：播放器样式与舞台场景是
+   *   两个维度——播放器样式归这里，舞台场景只做歌词信息下方的背景层）
+   * - scene: 跟随场景总纲（点击当前黑胶 pill 可切回，由场景自带左视觉）
    * - cover: 强制巨幅封面（QQ 播放页的封面占比范式）
-   * - lyric: 单栏歌词（隐藏左视觉）
+   * - lyric: 隐藏左视觉单栏读词（App 端由层级导航承担，Web 端由该 pill 切换）
    */
-  const [viewMode, setViewMode] = useState<"scene" | "vinyl" | "cover" | "lyric">("scene");
+  const [viewMode, setViewMode] = useState<"scene" | "vinyl" | "cover" | "lyric">("vinyl");
   /** 三层交互中的舞台内层级：首页播放条由父级负责，这里从沉浸播放器开始。 */
   const [stageLevel, setStageLevel] = useState<StageLevel>("player");
+  /**
+   * 层次递进导航仅 App 端（手机窄屏，一屏装不下播放器 + 完整歌词）：
+   *   App：播放器层 → 点「正在播放」→ 歌词详情层（递进展示详细歌词信息）
+   *   Web：不做层级——左置播放器样式 + 右侧歌词信息同屏平铺，
+   *        舞台场景置底于歌词信息下方当背景（用户明确的产品差异）
+   */
+  const layeredNav = isAppRuntime;
   /** 歌曲操作面板（对标网易云「更多菜单」/ QQ 歌曲面板） */
   const [trackMenuOpen, setTrackMenuOpen] = useState(false);
   /** 音质与音源切换面板（QQ 音质阶梯 + 聚合器跨平台换源） */
@@ -263,21 +270,28 @@ export default function LyricStage(props: LyricStageProps) {
   const motionActive = motionOn || motionLite;
   const holoOn = shouldMount3D("holo", effectiveProp, motionActive, !!getAudio);
   const galaxyOn = shouldMount3D("galaxy", effectiveProp, motionActive, !!getAudio);
-  // 声场矩阵：与 holo / galaxy 并列为第三种 WebGL 形态，同一时刻仍只有一个上下文
-  const fieldOn = shouldMount3D("field", effectiveProp, motionActive, !!getAudio);
-  /** 歌词详情层隐藏左视觉；播放器层保留唱片/封面/场景。 */
-  const lyricDetailOpen = stageLevel === "lyrics";
-  const leftColumnVisible = !lyricDetailOpen && effectiveProp !== "none";
+  /**
+   * 歌词详情（歌词/评论面板）何时在场：
+   *   App：播放器层 → 点击后进入歌词详情层（层次递进）
+   *   Web：始终在场（与左置播放器同屏平铺，不做层级）
+   */
+  const lyricDetailOpen = !layeredNav || stageLevel === "lyrics";
+  /** 左视觉的展示阶段：Web 恒在场；App 仅播放器层展示（歌词详情层让位给歌词） */
+  const leftPhase = layeredNav ? !lyricDetailOpen : true;
+  const leftColumnVisible = leftPhase && isLeftColumnVisible(viewMode, effectiveProp);
   /** 播放器层保留视觉主体；歌词详情层只展示歌词内容。 */
-  const leftColumnForced = !lyricDetailOpen && (viewMode === "vinyl" || viewMode === "cover" || viewMode === "scene");
+  const leftColumnForced = leftPhase && (viewMode === "vinyl" || viewMode === "cover" || viewMode === "scene");
+  /** 舞台点击语义：App 单击进入歌词详情（Web 歌词同屏常显，单击不导航），双击播放/暂停 */
+  const stageHint = layeredNav ? "单击查看歌词，双击播放或暂停" : "双击播放或暂停";
 
   /**
    * 舞台点击语义：播放器层单击进入歌词详情，双击播放/暂停。
    * 歌词详情层不再继续导航，避免用户点击歌词时被送入未知状态。
+   * Web 端没有层级（歌词同屏），单击保持空闲，只留双击播放/暂停。
    */
   const stageTap = useTapLayer(
     () => {
-      if (stageLevel === "player") setStageLevel(nextStageLevel(stageLevel));
+      if (layeredNav && stageLevel === "player") setStageLevel(nextStageLevel(stageLevel));
     },
     onTogglePlay
   );
@@ -342,13 +356,13 @@ export default function LyricStage(props: LyricStageProps) {
     };
   }, [animSpeed, motionTier, motionLite, isOpen, activeScene.id, prop]);
 
-  /** 每次打开舞台都从沉浸播放器层开始，保证入口顺序稳定。 */
+  /** 每次打开舞台都回到默认视图：黑胶唱片播放器样式（产品定调的出厂形态）。 */
   useEffect(() => {
     if (!isOpen) return;
     // 延迟一轮重置，避免 effect 内同步 setState 触发级联渲染。
     const t = globalThis.setTimeout(() => {
       setStageLevel("player");
-      setViewMode("scene");
+      setViewMode("vinyl");
     }, 0);
     return () => globalThis.clearTimeout(t);
   }, [isOpen]);
@@ -359,10 +373,11 @@ export default function LyricStage(props: LyricStageProps) {
       if (e.key === "Escape") {
         // 阻止外层 page.tsx 监听器同时执行（外层会无条件直接退出歌词页）
         e.stopImmediatePropagation();
-        // 层层递进退出：海报 → 面板 → 歌词详情 → 沉浸播放器 → 关闭舞台
+        // 层层递进退出（App）：海报 → 面板 → 歌词详情 → 沉浸播放器 → 关闭舞台
+        // Web 无歌词详情层级，海报/面板收起后直接关闭舞台
         if (posterOpen) setPosterOpen(false);
         else if (queueOpen) setQueueOpen(false);
-        else if (stageLevel === "lyrics") setStageLevel(previousStageLevel(stageLevel));
+        else if (layeredNav && stageLevel === "lyrics") setStageLevel(previousStageLevel(stageLevel));
         else onClose();
         return;
       }
@@ -378,7 +393,7 @@ export default function LyricStage(props: LyricStageProps) {
     // 不抢占的话按一次 Esc 会直接跳出歌词页，来不及先收海报 / 播放列表。
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [isOpen, onClose, onTogglePlay, queueOpen, posterOpen, stageLevel]);
+  }, [isOpen, onClose, onTogglePlay, queueOpen, posterOpen, stageLevel, layeredNav]);
 
   // 退出沉浸页时收起面板，避免下次打开残留上一次的开合状态。
   // 收合动作放到下一轮微/宏任务里落地，避免在 effect 体内同步 setState（会触发级联渲染告警）。
@@ -568,7 +583,12 @@ export default function LyricStage(props: LyricStageProps) {
           style={{ backgroundImage: `url(${stageTrack.picUrl})` }}
         />
       )}
-      <LyricSceneLayer sceneId={devSceneId ?? appSettings.stageScene} track={track ?? stageTrack} playing={isPlaying && motionTier !== "off"} getAudio={getAudio} />
+      {/* 舞台场景背景层：App 端全屏铺底（播放器层与歌词详情层共用）；
+          Web 端不在此处渲染——场景置底于右侧歌词信息下方（见歌词面板内），
+          左侧播放器样式区只留专辑色晕氛围，播放器样式与舞台场景两轴分离。 */}
+      {layeredNav && (
+        <LyricSceneLayer sceneId={devSceneId ?? appSettings.stageScene} track={track ?? stageTrack} playing={isPlaying && motionTier !== "off"} getAudio={getAudio} />
+      )}
       {/* 用户自定义歌词背景图：铺满舞台，Ken Burns 缓推（场景 3D 左视觉/粒子仍在图上） */}
       {bgImage && (
         <>
@@ -591,12 +611,12 @@ export default function LyricStage(props: LyricStageProps) {
       <header className="relative z-10 flex items-center justify-between gap-2 px-3 pb-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[calc(0.75rem+env(safe-area-inset-top))] sm:px-6 sm:pt-4">
         <button
           onClick={() => {
-            if (stageLevel === "lyrics") setStageLevel(previousStageLevel(stageLevel));
+            if (layeredNav && stageLevel === "lyrics") setStageLevel(previousStageLevel(stageLevel));
             else onClose();
           }}
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white/85 transition hover:bg-white/20"
-          title={stageLevel === "lyrics" ? "返回播放器" : "收起歌词页"}
-          aria-label={stageLevel === "lyrics" ? "返回播放器" : "收起歌词页"}
+          title={layeredNav && stageLevel === "lyrics" ? "返回播放器" : "收起歌词页"}
+          aria-label={layeredNav && stageLevel === "lyrics" ? "返回播放器" : "收起歌词页"}
         >
           <ChevronDown className="h-4 w-4" />
         </button>
@@ -628,13 +648,20 @@ export default function LyricStage(props: LyricStageProps) {
                 { id: "lyric", Icon: AlignLeft, label: "单栏歌词" },
               ] as const
             ).map((v) => {
-              const on = v.id === "lyric" ? lyricDetailOpen : viewMode === v.id;
+              const on =
+                v.id === "lyric"
+                  ? layeredNav
+                    ? lyricDetailOpen
+                    : viewMode === "lyric"
+                  : viewMode === v.id;
               return (
                 <button
                   key={v.id}
                   onClick={() => {
                     if (v.id === "lyric") {
-                      setStageLevel("lyrics");
+                      if (layeredNav) setStageLevel("lyrics");
+                      // Web 无层级：单栏歌词 = 收起左视觉、歌词通栏（再次点击回到黑胶）
+                      else setViewMode(viewMode === "lyric" ? "vinyl" : "lyric");
                     } else {
                       setStageLevel("player");
                       setViewMode(on ? "scene" : v.id);
@@ -716,12 +743,12 @@ export default function LyricStage(props: LyricStageProps) {
             style={sceneStyleVars(activeScene)}
             role="button"
             tabIndex={0}
-            aria-label="单击查看歌词，双击播放或暂停"
+            aria-label={stageHint}
             onKeyDown={(e) => {
-              // 键盘用户：Enter 看词，空格交给全局快捷键处理播放/暂停
+              // 键盘用户：Enter 看词（仅 App 层级导航），空格交给全局快捷键处理播放/暂停
               if (e.key === "Enter") {
                 e.preventDefault();
-                setStageLevel(nextStageLevel(stageLevel));
+                if (layeredNav && stageLevel === "player") setStageLevel(nextStageLevel(stageLevel));
               }
             }}
             {...stageTap}
@@ -741,27 +768,11 @@ export default function LyricStage(props: LyricStageProps) {
               </HoloErrorBoundary>
             </div>
           )}
-          {fieldOn && (
-            <div className="pointer-events-none absolute inset-0 z-10 m-auto h-[500px] w-[560px] opacity-90">
-              <HoloErrorBoundary label="声场矩阵" decorative>
-                <ParticleFieldVisualizer
-                  isPlaying={isPlaying}
-                  intensity={1.15}
-                  getAudio={getAudio}
-                  pace={motionLite ? 0.6 * animSpeed : animSpeed}
-                  lite={motionLite}
-                />
-              </HoloErrorBoundary>
-            </div>
-          )}
           {/* 3D 场景在无音频实例 / WebGL 不可用时的兜底：场景核心（纯 CSS，形态仍由场景自带） */}
           {effectiveProp === "holo" && !holoOn && (
             <SceneCoreVisual scene={activeScene} isPlaying={isPlaying} getAudio={getAudio} live={motionOn || motionLite} speed={animSpeed} />
           )}
           {effectiveProp === "galaxy" && !galaxyOn && (
-            <SceneCoreVisual scene={activeScene} isPlaying={isPlaying} getAudio={getAudio} live={motionOn || motionLite} speed={animSpeed} />
-          )}
-          {effectiveProp === "field" && !fieldOn && (
             <SceneCoreVisual scene={activeScene} isPlaying={isPlaying} getAudio={getAudio} live={motionOn || motionLite} speed={animSpeed} />
           )}
           {effectiveProp === "holo" && (
@@ -809,7 +820,7 @@ export default function LyricStage(props: LyricStageProps) {
           {effectiveProp === "vinyl" && (
             <div
               className="group/disc relative z-10 h-[340px] w-[340px] cursor-pointer max-lg:scale-[0.85]"
-              title="单击看歌词 · 双击播放/暂停 (快捷键: 空格)"
+              title={stageHint}
             >
               <div
                 className="vinyl-disc absolute inset-0 rounded-full shadow-[0_0_80px_rgba(0,0,0,0.75)] transition-transform duration-300 group-hover/disc:scale-[1.02]"
@@ -847,7 +858,7 @@ export default function LyricStage(props: LyricStageProps) {
           {effectiveProp === "cover" && (
             <div
               className="group/cover relative z-10 flex h-full max-h-[52vh] w-full max-w-[420px] cursor-pointer items-center justify-center"
-              title="单击看歌词 · 双击播放/暂停 (快捷键: 空格)"
+              title={stageHint}
             >
               {/* 封面同色晕（背景层已提供，这里补一重近身光） */}
               <div
@@ -897,8 +908,17 @@ export default function LyricStage(props: LyricStageProps) {
         )}
 
         {lyricDetailOpen && (
-          <div className="relative z-10 flex min-h-0 flex-1 flex-col">
-            <div className="mb-2 flex shrink-0 justify-center gap-1.5">
+          <div
+            className="relative z-10 flex min-h-0 flex-1 flex-col"
+            style={sceneStyleVars(activeScene)}
+          >
+            {/* Web 端舞台场景置底：背景层压在歌词信息下方（右栏内铺满），
+                左侧播放器样式区不叠场景 —— 播放器样式与舞台场景两轴分离。
+                App 端场景在根部全屏铺底，这里不重复渲染。 */}
+            {!layeredNav && (
+              <LyricSceneLayer sceneId={devSceneId ?? appSettings.stageScene} track={track ?? stageTrack} playing={isPlaying && motionTier !== "off"} getAudio={getAudio} />
+            )}
+            <div className="relative z-10 mb-2 flex shrink-0 justify-center gap-1.5">
               {(
                 [
                   { id: "lyric", label: "歌词", Icon: ScrollText },
@@ -930,7 +950,7 @@ export default function LyricStage(props: LyricStageProps) {
             </div>
 
             {panel === "comments" ? (
-              <div className="min-h-0 flex-1">
+              <div className="relative z-10 min-h-0 flex-1">
                 <HoloErrorBoundary label="评论区">
                   <CommentsPanel track={track} onTotalChange={setCommentCount} />
                 </HoloErrorBoundary>
@@ -944,7 +964,7 @@ export default function LyricStage(props: LyricStageProps) {
                 title="点击空白处可播放/暂停"
                 data-form={activeForm ? activeForm.id : "none"}
                 data-wave={waveOn ? "on" : "off"}
-                className="holo-stage-lyric no-scrollbar relative min-h-0 flex-1 overflow-y-auto py-[22vh] sm:py-[34vh]"
+                className="holo-stage-lyric no-scrollbar relative z-10 min-h-0 flex-1 overflow-y-auto py-[22vh] sm:py-[34vh]"
                 style={{ maskImage: "linear-gradient(to bottom, transparent, black 12%, black 88%, transparent)" }}
               >
                 {lyrics.length === 0 ? (
@@ -1186,7 +1206,8 @@ export default function LyricStage(props: LyricStageProps) {
           onOpenSettings={onOpenSettings}
           onOpenComments={() => {
             setTrackMenuOpen(false);
-            setStageLevel("lyrics");
+            // App 层级导航：进入歌词详情层；Web 歌词面板同屏常显，只切到评论页签
+            if (layeredNav) setStageLevel("lyrics");
             setPanel("comments");
           }}
           onOpenPoster={() => {

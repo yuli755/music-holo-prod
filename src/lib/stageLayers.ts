@@ -12,10 +12,10 @@
  */
 
 /** 左视觉实体形态 */
-export type StageProp = "none" | "vinyl" | "cover" | "holo" | "galaxy" | "field";
+export type StageProp = "none" | "vinyl" | "cover" | "holo" | "galaxy";
 
 /** WebGL 形态：同一时刻只允许其中一个在场（移动端对上下文数量与显存都敏感） */
-export const WEBGL_PROPS = ["holo", "galaxy", "field"] as const;
+export const WEBGL_PROPS = ["holo", "galaxy"] as const;
 export type WebGLProp = (typeof WEBGL_PROPS)[number];
 
 /** 用户显式选择的视图 */

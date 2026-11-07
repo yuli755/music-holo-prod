@@ -110,7 +110,6 @@ const SCENE_ICON: Record<LyricSceneId, React.ElementType> = {
   orbit: Orbit,
   tape: Radio,
   nebula: Telescope,
-  field: Waves,
 };
 
 const MODE_ICON: Record<FloatingLyricMode, React.ElementType> = {

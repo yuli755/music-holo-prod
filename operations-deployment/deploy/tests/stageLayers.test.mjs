@@ -18,7 +18,9 @@ import {
   classifyTap,
   nextStageLevel,
   previousStageLevel,
+  WEBGL_PROPS,
 } from "../../../src/lib/stageLayers.ts";
+import { LYRIC_SCENE_LIST, STAGE_TOTAL } from "../../../src/lib/lyricScene.ts";
 
 let pass = 0;
 let fail = 0;
@@ -77,22 +79,11 @@ check("动效关闭时不挂载", shouldMount3D("holo", "holo", false, true), fa
 check("无音频源时不挂载", shouldMount3D("holo", "holo", true, false), false);
 check("形态不匹配时不挂载", shouldMount3D("galaxy", "holo", true, true), false);
 
-console.log("声场矩阵（粒子场）与既有形态同样互斥");
-
-check("field 场景保持 scene 视图则挂载", shouldMount3D("field", resolveEffectiveProp("scene", "field"), true, true), true);
-check("field 场景切黑胶后不挂载", shouldMount3D("field", resolveEffectiveProp("vinyl", "field"), true, true), false);
-check("field 场景切封面后不挂载", shouldMount3D("field", resolveEffectiveProp("cover", "field"), true, true), false);
-check("field 动效关闭时不挂载", shouldMount3D("field", "field", false, true), false);
-check("field 无音频源时不挂载", shouldMount3D("field", "field", true, false), false);
-check("holo 场景下 field 不挂载", shouldMount3D("field", "holo", true, true), false);
-check("field 场景下 galaxy 不挂载", shouldMount3D("galaxy", "field", true, true), false);
-check("field 场景左栏可见", isLeftColumnVisible("scene", "field"), true);
-
 console.log("实体层同时最多只有一个形态在场");
 
 const combos = [];
 for (const viewMode of ["scene", "vinyl", "cover", "lyric"]) {
-  for (const sceneProp of ["none", "vinyl", "cover", "holo", "galaxy", "field"]) {
+  for (const sceneProp of ["none", "vinyl", "cover", "holo", "galaxy"]) {
     for (const motionActive of [true, false]) {
       for (const hasAudio of [true, false]) {
         const eff = resolveEffectiveProp(viewMode, sceneProp);
@@ -164,6 +155,20 @@ check("纯歌词视图隐藏左栏", isLeftColumnVisible("lyric", "holo"), false
 check("none 形态隐藏左栏", isLeftColumnVisible("scene", "none"), false);
 check("黑胶视图显示左栏", isLeftColumnVisible("vinyl", "vinyl"), true);
 check("holo 场景显示左栏", isLeftColumnVisible("scene", "holo"), true);
+
+console.log("声场矩阵已下架，场景库与左视觉不再有 field");
+
+check("WebGL 形态只剩 holo 与 galaxy", JSON.stringify(WEBGL_PROPS), JSON.stringify(["holo", "galaxy"]));
+check(
+  "场景库不含声场矩阵",
+  LYRIC_SCENE_LIST.some((s) => s.id === "field"),
+  false
+);
+check(
+  "每个场景的左视觉都不是 field",
+  LYRIC_SCENE_LIST.every((s) => STAGE_TOTAL[s.id].prop !== "field"),
+  true
+);
 
 console.log(`\n结果: ${pass} 通过 / ${fail} 失败`);
 process.exit(fail === 0 ? 0 : 1);

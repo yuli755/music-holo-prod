@@ -36,6 +36,14 @@ export default function PwaPrompts() {
   const [showIosHint, setShowIosHint] = useState(false);
   const [offline, setOffline] = useState(false);
   const [updateReady, setUpdateReady] = useState(false);
+  /**
+   * 沉浸歌词舞台是否正开着。
+   *
+   * 舞台是 z-[60] 全屏层，而安装浮条是 z-[76]——不抑制的话会压在舞台上面，
+   * 挡住歌词与控制区（窄屏尤其明显，Only 一屏就更挤）。
+   * LyricStage 开关时派发 holo-stage-open 事件，这里订阅即可，两组件互不 import。
+   */
+  const [stageOpen, setStageOpen] = useState(false);
 
   /* ---------- ① 安装引导 ---------- */
   useEffect(() => {
@@ -126,6 +134,16 @@ export default function PwaPrompts() {
     };
   }, []);
 
+  /* ---------- ④ 沉浸舞台开合：舞台开着就别拿安装浮条去压它 ---------- */
+  useEffect(() => {
+    const onStage = (e: Event) => {
+      const detail = (e as CustomEvent<{ open?: boolean }>).detail;
+      setStageOpen(Boolean(detail?.open));
+    };
+    window.addEventListener("holo-stage-open", onStage);
+    return () => window.removeEventListener("holo-stage-open", onStage);
+  }, []);
+
   const applying = useCallback(() => {
     // 用户显式点击才刷新——绝不在播放中自动跳转
     window.location.reload();
@@ -158,8 +176,8 @@ export default function PwaPrompts() {
         </div>
       )}
 
-      {/* 安装引导（Android / 桌面 Chrome） */}
-      {showInstall && installEvt && (
+      {/* 安装引导（Android / 桌面 Chrome）；舞台开着时让位给沉浸体验 */}
+      {showInstall && installEvt && !stageOpen && (
         <div className="fixed inset-x-3 bottom-[132px] z-[76] flex items-center gap-2.5 rounded-2xl border border-white/15 bg-[#1b1d2b]/95 p-3 text-white shadow-2xl backdrop-blur sm:inset-x-auto sm:right-4 sm:w-96">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#ff1e42] via-[#e6005c] to-[#6710db]">
             <Download className="h-5 w-5" />
@@ -180,8 +198,8 @@ export default function PwaPrompts() {
         </div>
       )}
 
-      {/* 安装引导（iOS Safari 手动指引） */}
-      {showIosHint && (
+      {/* 安装引导（iOS Safari 手动指引）；同样在舞台开着时让位 */}
+      {showIosHint && !stageOpen && (
         <div className="fixed inset-x-3 bottom-[132px] z-[76] rounded-2xl border border-white/15 bg-[#1b1d2b]/95 p-3.5 text-white shadow-2xl backdrop-blur sm:inset-x-auto sm:right-4 sm:w-96">
           <div className="flex items-start gap-2.5">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#ff1e42] via-[#e6005c] to-[#6710db]">

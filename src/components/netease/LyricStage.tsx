@@ -367,6 +367,23 @@ export default function LyricStage(props: LyricStageProps) {
     return () => globalThis.clearTimeout(t);
   }, [isOpen]);
 
+  /**
+   * 向 PWA 安装提示广播舞台开合状态。
+   *
+   * 沉浸舞台是 z-[60] 的全屏层，安装浮条（z-[76]）会压在它上面挡住歌词与控制区。
+   * 这里不 import PwaPrompts（避免组件互相耦合），只派一个自定义事件；
+   * PwaPrompts 订阅后自行决定「舞台开着就不提示」。关闭时不补弹——
+   * 安装引导本就是低优先级营销位，错过这一次比打断沉浸体验好。
+   */
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.dispatchEvent(new CustomEvent("holo-stage-open", { detail: { open: isOpen } }));
+    } catch {
+      /* 老浏览器无 CustomEvent 构造：忽略，安装提示仍按旧行为 */
+    }
+  }, [isOpen]);
+
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -714,7 +731,7 @@ export default function LyricStage(props: LyricStageProps) {
       <main
         className={`relative z-10 flex-1 overflow-hidden px-4 pb-2 transition-all duration-500 sm:px-10 sm:pb-4 ${
           leftColumnForced && leftColumnVisible
-            ? // 窄屏竖版专属：一个 relative 舞台容器内「唱片居中偏上 + 歌词卡片叠其下」，
+            ? // 窄屏竖版专属：relative 舞台容器内「唱片居中偏上 + 歌词卡片限高叠其下」，
               // 平板/桌面（lg+）才回到左右双栏 —— 窄屏不再是把桌面双栏等比缩小。
               "flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-10"
             : effectiveProp === "none" || lyricDetailOpen
@@ -739,7 +756,8 @@ export default function LyricStage(props: LyricStageProps) {
           <div
             className={cx(
               "stage-prop-root relative items-center justify-center",
-              leftColumnForced ? "flex h-[42vh] shrink-0 lg:h-auto" : "hidden lg:flex"
+              // 窄屏 38vh 与歌词面板的 top-[38vh] 对齐：唱片在上、歌词卡片接其下，互不盖死
+              leftColumnForced ? "flex h-[38vh] shrink-0 lg:h-auto" : "hidden lg:flex"
             )}
             data-prop={effectiveProp}
             data-anim={motionOn ? "full" : motionLite ? "lite" : "off"}
@@ -911,10 +929,10 @@ export default function LyricStage(props: LyricStageProps) {
         )}
 
         {lyricDetailOpen && (
-          /* 窄屏竖版：歌词面板脱离常规流、绝对定位叠到唱片下方（网易云手机端范式），
+          /* 窄屏竖版：歌词面板限高叠在唱片下半（top 从唱片底部起算，绝不盖死唱片），
              桌面 lg+ 恢复流内右栏；App 层级导航仍走整块切换，这里只影响 Web。 */
           <div
-            className="absolute inset-x-3 bottom-2 z-10 flex min-h-0 flex-1 flex-col rounded-2xl border border-white/10 bg-black/25 shadow-[0_-8px_30px_rgba(0,0,0,0.35)] backdrop-blur-md lg:relative lg:inset-auto lg:bottom-auto lg:z-10 lg:border-0 lg:bg-transparent lg:shadow-none lg:backdrop-blur-none"
+            className="absolute inset-x-3 top-[38vh] z-10 flex min-h-0 max-h-[calc(100%-38vh)] flex-col rounded-2xl border border-white/10 bg-black/25 shadow-[0_-8px_30px_rgba(0,0,0,0.35)] backdrop-blur-md lg:relative lg:inset-auto lg:top-auto lg:z-10 lg:max-h-none lg:border-0 lg:bg-transparent lg:shadow-none lg:backdrop-blur-none"
             style={sceneStyleVars(activeScene)}
           >
             <div className="relative z-10 mb-2 flex shrink-0 justify-center gap-1.5">

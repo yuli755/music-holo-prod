@@ -583,12 +583,12 @@ export default function LyricStage(props: LyricStageProps) {
           style={{ backgroundImage: `url(${stageTrack.picUrl})` }}
         />
       )}
-      {/* 舞台场景背景层：App 端全屏铺底（播放器层与歌词详情层共用）；
-          Web 端不在此处渲染——场景置底于右侧歌词信息下方（见歌词面板内），
-          左侧播放器样式区只留专辑色晕氛围，播放器样式与舞台场景两轴分离。 */}
-      {layeredNav && (
-        <LyricSceneLayer sceneId={devSceneId ?? appSettings.stageScene} track={track ?? stageTrack} playing={isPlaying && motionTier !== "off"} getAudio={getAudio} />
-      )}
+      {/* 舞台场景：整页置底（absolute inset-0，DOM 序在 header/main 之下），
+          黑胶播放器与右侧歌词信息都压在它上方 —— 场景是全页背景层，
+          播放器样式（黑胶/封面）是左栏实体，两轴分离、互不挤占。
+          bare：只渲染场景元素（星轨/颗粒/星云/粒子），基调与压暗层透明，
+          页面暗底与专辑色晕直接透上来，场景不盖不透明底色。 */}
+      <LyricSceneLayer sceneId={devSceneId ?? appSettings.stageScene} track={track ?? stageTrack} playing={isPlaying && motionTier !== "off"} getAudio={getAudio} bare />
       {/* 用户自定义歌词背景图：铺满舞台，Ken Burns 缓推（场景 3D 左视觉/粒子仍在图上） */}
       {bgImage && (
         <>
@@ -912,12 +912,6 @@ export default function LyricStage(props: LyricStageProps) {
             className="relative z-10 flex min-h-0 flex-1 flex-col"
             style={sceneStyleVars(activeScene)}
           >
-            {/* Web 端舞台场景置底：背景层压在歌词信息下方（右栏内铺满），
-                左侧播放器样式区不叠场景 —— 播放器样式与舞台场景两轴分离。
-                App 端场景在根部全屏铺底，这里不重复渲染。 */}
-            {!layeredNav && (
-              <LyricSceneLayer sceneId={devSceneId ?? appSettings.stageScene} track={track ?? stageTrack} playing={isPlaying && motionTier !== "off"} getAudio={getAudio} />
-            )}
             <div className="relative z-10 mb-2 flex shrink-0 justify-center gap-1.5">
               {(
                 [

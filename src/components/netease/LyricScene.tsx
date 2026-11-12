@@ -60,6 +60,7 @@ export function LyricSceneLayer({
   track,
   playing,
   lite = false,
+  bare = false,
   getAudio,
 }: {
   sceneId: LyricSceneId;
@@ -67,6 +68,12 @@ export function LyricSceneLayer({
   playing: boolean;
   /** 卡片 / 小窗的轻量模式：压低背景、隐藏压暗层 */
   lite?: boolean;
+  /**
+   * 裸场景模式（歌词页舞台专用）：只保留场景元素（背景动效元件 / 粒子 /
+   * 星云 canvas），基调渐变与压暗层全部透明 —— 整页置底时底下透出的是
+   * 页面自身暗底与专辑色晕，场景像“浮”在页面上，而不是盖一层不透明底色。
+   */
+  bare?: boolean;
   /** 当前播放的音频元素（深空星云 canvas 层读取真实频谱） */
   getAudio?: () => HTMLAudioElement | null;
 }) {
@@ -79,6 +86,7 @@ export function LyricSceneLayer({
       className="holo-scene-root"
       data-scene={scene.id}
       data-lite={lite ? "true" : "false"}
+      data-bare={bare ? "true" : "false"}
       data-playing={playing ? "true" : "false"}
       data-drift={scene.hueDrift ? "true" : "false"}
       data-vista="none"

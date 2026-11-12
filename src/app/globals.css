@@ -566,6 +566,11 @@ select option:checked { background: #fdeaea; color: var(--holo-red); font-weight
 }
 .holo-scene-root[data-lite="true"] .holo-scene-base { opacity: 0.42; }
 
+/* 裸场景（歌词页整页置底）：基调渐变与压暗层全透明，只留场景元素
+   （动效元件 / 粒子 / 星云 canvas），底下透出页面暗底与专辑色晕 */
+.holo-scene-root[data-bare="true"] .holo-scene-base { opacity: 0; }
+.holo-scene-root[data-bare="true"] .holo-scene-veil { display: none; }
+
 .holo-scene-veil {
   position: absolute;
   inset: 0;

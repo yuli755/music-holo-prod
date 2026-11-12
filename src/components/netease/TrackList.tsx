@@ -7,6 +7,7 @@ import { formatTime } from "@/lib/lrcParser";
 import { getPlatform, trackKey } from "@/lib/platforms";
 import { HISTORY_TEXT } from "@/lib/constants";
 import TrackCover from "./TrackCover";
+import SwipeRow from "@/components/ui/SwipeRow";
 
 interface TrackListProps {
   tracks: RawPlatformTrack[];
@@ -71,14 +72,49 @@ export default function TrackList({ tracks, currentKey, isPlaying, favKeys, fail
        * #(序号/播放动效) | 44px 圆角封面 | 歌名(常规字重) + 「歌手 · 专辑」一行灰字 | 时长 | ♥ ⋮
        * 之前是 封面 | 三行文案（含平台徽标行 + 时长行）| 右侧 2~4 个竖排按钮，
        * 一行里塞了两层信息密度，视觉上像三行表——正是用户反馈的"高度压缩、不美观"根源。
-       * 加入队列/加入歌单收进 ⋮ 面板（TrackActionSheet 已有对应动作），行内只留收藏。 */
-      <li key={`m-${key}-${i}`} onClick={()=>onPlay(t,i)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onPlay(t,i)}}} role="button" tabIndex={0} className={`group flex min-h-[58px] cursor-pointer items-center gap-3 border-b border-[#f0f1f5] px-3 py-2.5 last:border-0 ${active?"bg-[#fff5f6]":"bg-white"}`}>
+       * 加入队列/加入歌单除了收进 ⋮ 面板，也可直接左滑行唤出（SwipeRow），
+       * 单手听歌时不必精确点到右侧那两个 18px 图标。 */
+      <SwipeRow
+        className="border-b border-[#f0f1f5] last:border-0"
+        ariaLabel={`播放 ${t.name}`}
+        onOpen={() => onPlay(t, i)}
+        onLongPress={onMore ? () => onMore(t) : undefined}
+        actions={[
+          ...(onAddQueue
+            ? [{
+                key: "queue",
+                label: "下一首",
+                icon: <ListPlus className="h-4 w-4" />,
+                tone: "neutral" as const,
+                onTrigger: () => onAddQueue(t),
+              }]
+            : []),
+          {
+            key: "fav",
+            label: fav ? "取消收藏" : "收藏",
+            icon: <Heart className={`h-4 w-4 ${fav ? "fill-current" : ""}`} />,
+            tone: "accent" as const,
+            onTrigger: () => onToggleFav(t),
+          },
+          ...(onAddPlaylist
+            ? [{
+                key: "playlist",
+                label: "歌单",
+                icon: <FolderPlus className="h-4 w-4" />,
+                tone: "neutral" as const,
+                onTrigger: () => onAddPlaylist(t),
+              }]
+            : []),
+        ]}
+      >
+        <div className={`group flex min-h-[58px] cursor-pointer items-center gap-3 px-3 py-2.5 ${active ? "bg-[#fff5f6]" : "bg-white"}`}>
         <span className="w-6 shrink-0 text-center font-mono text-[11px] text-[#b0b3c2]">{active&&isPlaying?<EqBars/>:<b className={showRank&&i<3?"text-[var(--holo-red)]":"font-normal"}>{String(i+1).padStart(2,"0")}</b>}</span>
         <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-md"><TrackCover src={t.picUrl||t.album?.picUrl} alt={t.name} className="h-full w-full"/><span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100"><Play className="h-4 w-4 fill-white text-white"/></span></span>
         <span className="min-w-0 flex-1"><span className={`flex items-center gap-1 truncate text-[14px] leading-tight ${active?"font-semibold text-[var(--holo-red)]":"font-normal text-[#333546]"}`}><b className="shrink-0 rounded-[3px] px-1 py-px font-mono text-[8px] not-italic leading-none text-white" style={{background:p?.color}}>{p?.short}</b><span className="truncate">{t.name}</span>{countBadge(t)}{failed&&<AlertTriangle className="h-3 w-3 shrink-0 text-rose-500"/>}</span><span className="mt-1 block truncate text-[11px] leading-tight text-[#9a9dab]">{artists} · {t.album?.name||"未知专辑"}</span></span>
         <em className="shrink-0 self-end pb-0.5 font-mono text-[10px] not-italic text-[#c3c6d4]">{formatTime(t.duration||0)}</em>
-        <span className="flex shrink-0 items-center gap-0.5"><button onClick={e=>{e.stopPropagation();onToggleFav(t)}} aria-label={fav?"取消收藏":"收藏"} className={`rounded-full p-1.5 ${fav?"text-[var(--holo-red)]":"text-[#b6b9c6]"}`}><Heart className={`h-[18px] w-[18px] ${fav?"fill-current":""}`}/></button>{onMore&&<button onClick={e=>{e.stopPropagation();onMore(t)}} aria-label={`更多操作：${t.name}`} className="rounded-full p-1.5 text-[#b6b9c6]"><MoreHorizontal className="h-[18px] w-[18px]"/></button>}</span>
-      </li>
+          <span className="flex shrink-0 items-center gap-0.5"><button onClick={e=>{e.stopPropagation();onToggleFav(t)}} aria-label={fav?"取消收藏":"收藏"} className={`rounded-full p-1.5 ${fav?"text-[var(--holo-red)]":"text-[#b6b9c6]"}`}><Heart className={`h-[18px] w-[18px] ${fav?"fill-current":""}`}/></button>{onMore&&<button onClick={e=>{e.stopPropagation();onMore(t)}} aria-label={`更多操作：${t.name}`} className="rounded-full p-1.5 text-[#b6b9c6]"><MoreHorizontal className="h-[18px] w-[18px]"/></button>}</span>
+        </div>
+      </SwipeRow>
     );
     return (
       <li key={`${key}-${i}`} onClick={()=>onPlay(t,i)} tabIndex={0} className={`group grid min-h-[62px] cursor-pointer grid-cols-[34px_minmax(210px,2.4fr)_minmax(100px,1fr)_52px_82px] items-center gap-3 border-b border-[#f0f1f5] px-3 last:border-0 xl:grid-cols-[34px_minmax(220px,2.3fr)_minmax(110px,.9fr)_minmax(110px,1fr)_52px_82px] ${active?"bg-[#fff5f6]":"bg-white hover:bg-[#f8f9fc]"}`}>

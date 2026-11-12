@@ -348,7 +348,9 @@ export default function Galaxy3DVisualizer({
     }
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const clock = new THREE.Clock();
+    // THREE.Timer 取代已弃用的 THREE.Clock：必须先 update() 再读 delta，
+    // 且 update 要落在 animate 的节流早退之前，跳过的帧才不会丢时间。
+    const timer = new THREE.Timer();
     /** 频谱平滑读数：bass=恒星/公转，mid=尘带亮度，treble=闪烁 */
     const band = { bass: 0, mid: 0, treble: 0 };
     const readSpectrum = () => {
@@ -377,11 +379,13 @@ export default function Galaxy3DVisualizer({
     const animate = (now: number) => {
       if (disposed) return;
       animationFrameId = requestAnimationFrame(animate);
+      // 节流跳过的帧仍需累计 delta，否则恢复可见时差速旋转会跳变
+      timer.update();
       if (!visible || document.hidden) return;
       const fpsInterval = reducedMotion.matches ? 1000 : playingRef.current ? 33 : 90;
       if (now - lastPaint < fpsInterval) return;
       lastPaint = now;
-      const dt = Math.min(clock.getDelta(), 0.1);
+      const dt = Math.min(timer.getDelta(), 0.1);
 
       const active = playingRef.current && !reducedMotion.matches;
       const pace = paceRef.current;

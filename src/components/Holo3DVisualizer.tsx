@@ -152,7 +152,9 @@ export default function Holo3DVisualizer({
     group.add(new THREE.Points(particleGeo, particleMat));
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const clock = new THREE.Clock();
+    // THREE.Timer 取代已弃用的 THREE.Clock：Timer 必须先 update() 再读，
+    // 语义与 Clock 等价（autoStart 首帧 delta=0），且不受弃用警告刷屏。
+    const timer = new THREE.Timer();
     /** 频谱平滑读数：bass/mid/treble 经快攻慢放，驱动形变与光效 */
     const band = { bass: 0, mid: 0, treble: 0 };
     const readSpectrum = () => {
@@ -178,6 +180,9 @@ export default function Holo3DVisualizer({
     const animate = (now: number) => {
       if (disposed) return;
       animationFrameId = requestAnimationFrame(animate);
+      // Timer.update 必须在所有早退之前：被节流跳过的帧仍要累计 delta，
+      // 否则画面会在重新进入时一次性跳变。
+      timer.update();
       if (!visible || document.hidden) return;
       const fpsInterval = reducedMotion.matches ? 1000 : playingRef.current ? 33 : 80;
       if (now - lastPaint < fpsInterval) return;
@@ -195,7 +200,7 @@ export default function Holo3DVisualizer({
         particleMat.color.setHex(palette.particle);
       }
 
-      const time = clock.getElapsedTime();
+      const time = timer.getElapsed();
       const active = playingRef.current && !reducedMotion.matches;
       const pace = paceRef.current;
       const t = time * pace; // 微档（pace<1）→ 全部节奏等比放慢，3D 与 CSS 同步

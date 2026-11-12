@@ -478,6 +478,32 @@ export default function MusicHoloApp() {
       library.loadHistory(library.historyMode, 1, library.historyWindow)
     );
 
+  /**
+   * 视图切换方向（供过渡动画选前进 / 返回两种滑向）。
+   *
+   * 按导航深度排序：发现/音乐库是浅层，个人中心、搜索、歌手、榜单详情是深层；
+   * 序号变大 = 往深里走（内容从左滑入），变小 = 返回（从右滑入）。
+   * 只用 key 存在与否判断"是否同一层"不够——搜索与歌手也算深层返回。
+   */
+  const VIEW_DEPTH: Record<ViewKey, number> = {
+    discover: 0,
+    library: 0,
+    settings: 1,
+    me: 1,
+    search: 2,
+    favorites: 3,
+    history: 3,
+    artist: 3,
+  };
+  const [viewDir, setViewDir] = useState<"forward" | "back">("forward");
+  const prevViewRef = useRef<ViewKey>(catalog.view);
+  useEffect(() => {
+    const prev = prevViewRef.current;
+    if (prev === catalog.view) return;
+    prevViewRef.current = catalog.view;
+    setViewDir(VIEW_DEPTH[catalog.view] >= VIEW_DEPTH[prev] ? "forward" : "back");
+  }, [catalog.view]);
+
   /** 设置中心小节定位：悬浮歌词 / 歌词页的「设置」入口直达「播放与歌词」；
       开发校验可用 ?view=settings&section=playback 直达指定小节 */
   const [settingsFocus, setSettingsFocus] = useState<{
@@ -1214,8 +1240,15 @@ export default function MusicHoloApp() {
       </NeteaseHeader>
 
       <main className="relative z-10 mx-auto mt-3 w-full max-w-[1240px] px-2.5 pb-10 sm:mt-6 sm:px-5">
-        {/* 主内容区（左右侧栏已删除：导航在顶栏，工具在播放器/设置中心） */}
-        <section className="mx-auto min-w-0 max-w-[1180px] space-y-5">
+        {/* 主内容区（左右侧栏已删除：导航在顶栏，工具在播放器/设置中心）
+            以当前视图为 key：切换视图即重新挂载，配合 view-enter 过渡
+            制造「翻页连续感」；方向由浏览深度决定（见 VIEW_DEPTH）。 */}
+        <section
+          key={catalog.view}
+          className={`mx-auto min-w-0 max-w-[1180px] space-y-5 ${
+            viewDir === "back" ? "holo-view-enter-back" : "holo-view-enter"
+          }`}
+        >
           {openPlaylistId !== null ? (
             <PlaylistDetail
               playlistId={openPlaylistId}

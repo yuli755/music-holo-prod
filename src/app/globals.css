@@ -369,6 +369,40 @@ button { -webkit-tap-highlight-color: transparent; }
 }
 .animate-slide-in { animation: slide-in 280ms var(--ease-holo); }
 
+/* ==========================================================================
+   视图切换过渡（追网易云的「翻页连续感」）
+   --------------------------------------------------------------------------
+   主内容以视图 id 为 key 重新挂载，切换时整页做一个极轻的横向滑入 + 淡入：
+   往左滑（进入更深一级的视图）与返回（往右滑）方向相反，用户能感知到
+   「我在往前翻 / 往回退」，而不是内容被硬切掉。
+   位移刻意压到 12px：再大就会晃眼，也容易和列表滚动混在一起。
+   ========================================================================== */
+@keyframes view-enter-forward {
+  from { opacity: 0; transform: translate3d(12px, 0, 0); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes view-enter-back {
+  from { opacity: 0; transform: translate3d(-12px, 0, 0); }
+  to { opacity: 1; transform: none; }
+}
+.holo-view-enter { animation: view-enter-forward 260ms var(--ease-holo) both; }
+.holo-view-enter-back { animation: view-enter-back 260ms var(--ease-holo) both; }
+
+/* 列表逐项入场（stagger）：行与行之间 24ms 的接力，比整块一次性淡入
+   更有「数据正在铺开」的层次感。延迟由 --i 索引变量给， capped 在 12 项内，
+   长列表越往后越快齐平，不会让最后一等半天。 */
+.holo-stagger > * {
+  animation: slide-up 240ms var(--ease-holo) both;
+  animation-delay: calc(var(--i, 0) * 24ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .holo-view-enter,
+  .holo-view-enter-back,
+  .holo-stagger > * {
+    animation: none !important;
+  }
+}
+
 @keyframes holo-drift {
   0%, 100% { transform: translate3d(0, 0, 0); }
   50% { transform: translate3d(0, -9px, 0); }

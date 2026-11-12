@@ -621,8 +621,9 @@ export default function LyricStage(props: LyricStageProps) {
           <ChevronDown className="h-4 w-4" />
         </button>
         <div className="min-w-0 flex-1 text-center">
-          <div className="truncate text-sm font-semibold sm:text-base">{stageTrack.name}</div>
-          <div className="truncate text-[11px] text-white/60 sm:text-xs">
+          {/* 沉浸态：标题退成辅助信息（缩小 + 降透明度），视觉重心让给歌词与唱片 */}
+          <div className="truncate text-[13px] font-semibold text-white/85 sm:text-sm">{stageTrack.name}</div>
+          <div className="truncate text-[10px] text-white/45 sm:text-[11px] sm:text-white/60">
             {stageTrack.artist} · {stageTrack.album}
           </div>
         </div>
@@ -713,7 +714,9 @@ export default function LyricStage(props: LyricStageProps) {
       <main
         className={`relative z-10 flex-1 overflow-hidden px-4 pb-2 transition-all duration-500 sm:px-10 sm:pb-4 ${
           leftColumnForced && leftColumnVisible
-            ? "flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-10"
+            ? // 窄屏竖版专属：一个 relative 舞台容器内「唱片居中偏上 + 歌词卡片叠其下」，
+              // 平板/桌面（lg+）才回到左右双栏 —— 窄屏不再是把桌面双栏等比缩小。
+              "flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-10"
             : effectiveProp === "none" || lyricDetailOpen
               ? "grid grid-cols-1 gap-6 max-w-4xl mx-auto w-full"
               : "grid grid-cols-1 gap-6 sm:gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"
@@ -908,8 +911,10 @@ export default function LyricStage(props: LyricStageProps) {
         )}
 
         {lyricDetailOpen && (
+          /* 窄屏竖版：歌词面板脱离常规流、绝对定位叠到唱片下方（网易云手机端范式），
+             桌面 lg+ 恢复流内右栏；App 层级导航仍走整块切换，这里只影响 Web。 */
           <div
-            className="relative z-10 flex min-h-0 flex-1 flex-col"
+            className="absolute inset-x-3 bottom-2 z-10 flex min-h-0 flex-1 flex-col rounded-2xl border border-white/10 bg-black/25 shadow-[0_-8px_30px_rgba(0,0,0,0.35)] backdrop-blur-md lg:relative lg:inset-auto lg:bottom-auto lg:z-10 lg:border-0 lg:bg-transparent lg:shadow-none lg:backdrop-blur-none"
             style={sceneStyleVars(activeScene)}
           >
             <div className="relative z-10 mb-2 flex shrink-0 justify-center gap-1.5">
@@ -956,29 +961,56 @@ export default function LyricStage(props: LyricStageProps) {
                   if (e.target === e.currentTarget) onTogglePlay();
                 }}
                 title="点击空白处可播放/暂停"
-                data-form={activeForm ? activeForm.id : "none"}
-                data-wave={waveOn ? "on" : "off"}
-                className="holo-stage-lyric no-scrollbar relative z-10 min-h-0 flex-1 overflow-y-auto py-[22vh] sm:py-[34vh]"
-                style={{ maskImage: "linear-gradient(to bottom, transparent, black 12%, black 88%, transparent)" }}
+                  data-form={activeForm ? activeForm.id : "none"}
+                  data-wave={waveOn ? "on" : "off"}
+                  /* 歌词面板毛玻璃底：场景背景从底下透上来，歌词不再是"贴在图上的一层字"，
+                     与左栏黑胶形成纵深层次；不透明度刻意压低，保证歌词与唱片区隔但不发灰。 */
+                  className="holo-stage-lyric no-scrollbar relative z-10 min-h-0 flex-1 overflow-y-auto rounded-2xl border border-white/5 bg-black/15 px-1 py-[22vh] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-[3px] sm:py-[34vh] sm:backdrop-blur-md"
+                  style={{ maskImage: "linear-gradient(to bottom, transparent, black 12%, black 88%, transparent)" }}
               >
                 {lyrics.length === 0 ? (
                   <div className="flex flex-col items-center gap-3 pt-24 text-white/50">
-                    {isResolving ? <Loader2 className="h-8 w-8 animate-spin" /> : <Loader className="h-8 w-8 animate-spin" />}
-                    <p className="text-sm">纯音乐或平台未提供歌词</p>
+                    {isResolving ? <Loader2 className="h-8 w-8 animate-spin" /> : <Disc3 className="h-10 w-10 text-white/25" />}
+                    {isResolving ? (
+                      <p className="text-sm">正在获取歌词…</p>
+                    ) : (
+                      <>
+                        <p className="text-sm">这首是纯音乐</p>
+                        <p className="max-w-[240px] text-center text-[11px] leading-relaxed text-white/35">
+                          平台未提供歌词文本，先安心听这首吧
+                        </p>
+                      </>
+                    )}
                   </div>
                 ) : (
                   lyrics.map((line, idx) => {
                     const active = idx === activeIndex;
                     const activeSize = Math.round(LYRIC_PX[lyricSize] * 0.88);
+                    // 焦点与景深：当前句满不透明 + 左侧色条标记；邻句按与当前句的
+                    // 距离逐级降透明度（1 句内 0.42 / 2 句 0.3 / 3 句外 0.2），
+                    // 读词时视线自然被当前句带走，不再一行行抢焦点。
+                    const dist = Math.abs(idx - activeIndex);
+                    const idleOpacity = dist <= 1 ? 0.42 : dist === 2 ? 0.3 : 0.2;
                     return (
                       <div
                         key={`${line.time}-${idx}`}
                         ref={active ? activeRef : undefined}
                         onClick={() => onSeek(line.time)}
-                        className={`cursor-pointer px-4 py-2.5 text-center transition-all duration-300 hover:text-white/80 sm:px-4 ${
-                          waveOn ? "transition-colors duration-300" : "transition-all duration-300"
+                        className={`relative cursor-pointer px-4 py-2.5 text-center transition-all duration-300 sm:px-4 ${
+                          active ? "holo-lyric-active" : ""
                         }`}
                       >
+                        {/* 当前句焦点标记：左侧短色条，随逐字流光同步呼吸 */}
+                        {active && (
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute left-0 top-1/2 h-[1.4em] w-[3px] -translate-y-1/2 rounded-full sm:left-2"
+                            style={{
+                              background: `linear-gradient(to bottom, ${lyricFrom}, ${lyricTo})`,
+                              boxShadow: `0 0 12px ${lyricGlow}aa`,
+                            }}
+                          />
+                        )}
                         {active ? (
                           <div
                             className={waveOn ? "holo-wave-line" : undefined}
@@ -1014,14 +1046,14 @@ export default function LyricStage(props: LyricStageProps) {
                               fontSize: `${Math.max(12, Math.round((activeSize - 5) * (activeForm?.scale ?? 1)))}px`,
                               fontWeight: activeForm?.idleWeight ?? 400,
                               letterSpacing: activeForm?.idleTracking ?? "normal",
-                              color: `rgba(255,255,255,${activeForm?.idleOpacity ?? 0.45})`,
+                              color: `rgba(255,255,255,${Math.min(idleOpacity, activeForm?.idleOpacity ?? 1)})`,
                             }}
                           >
                             {line.text}
                           </p>
                         )}
                         {showTranslation && line.translation && (
-                          <p className={`mt-1 text-xs ${active ? "text-white/80" : "text-white/30"}`}>{line.translation}</p>
+                          <p className={`mt-1 text-xs ${active ? "text-white/80" : "text-white/30"}`} style={{ color: active ? undefined : `rgba(255,255,255,${idleOpacity * 0.7})` }}>{line.translation}</p>
                         )}
                       </div>
                     );
@@ -1041,9 +1073,10 @@ export default function LyricStage(props: LyricStageProps) {
           <span className="w-10 shrink-0 text-right font-mono text-[11px] tabular-nums text-white/60 sm:w-11 sm:text-xs">
             {formatTime(currentTime)}
           </span>
+          {/* 进度条加粗 + 拖拽时的时间气泡（对标网易云：拖到哪里，气泡就跟到哪里） */}
           <div
             {...dragSeek.handlers}
-            className="group relative flex flex-1 cursor-pointer touch-none select-none items-center py-2.5"
+            className="group relative flex flex-1 cursor-pointer touch-none select-none items-center py-3"
             role="slider"
             aria-label="播放进度"
             aria-valuemin={0}
@@ -1055,8 +1088,20 @@ export default function LyricStage(props: LyricStageProps) {
               if (e.key === "ArrowLeft") onSeek(Math.max(0, currentTime - 5));
             }}
           >
-            <div className="relative h-1 w-full rounded-full bg-white/20 group-hover:h-1.5">
-              <div className="absolute inset-y-0 left-0 rounded-full bg-[#c20c0c]" style={{ width: `${pct}%` }} />
+            <div className="relative h-1.5 w-full rounded-full bg-white/15 transition-all group-hover:h-2 group-active:h-2">
+              <div
+                className="absolute inset-y-0 left-0 rounded-full bg-[var(--holo-red,#c20c0c)] shadow-[0_0_12px_rgba(194,12,12,0.55)] transition-all"
+                style={{ width: `${pct}%` }}
+              />
+              {/* 拖拽气泡：只在拖拽中出现，跟随当前预览位置 */}
+              {dragSeek.isSeeking && (
+                <div
+                  className="pointer-events-none absolute -top-9 z-20 -translate-x-1/2 -translate-y-1 rounded-full bg-black/80 px-2 py-1 font-mono text-[11px] tabular-nums text-white shadow-lg ring-1 ring-white/15 backdrop-blur-sm"
+                  style={{ left: `${pct}%` }}
+                >
+                  {formatTime(displayTime)}
+                </div>
+              )}
             </div>
           </div>
           <span className="w-10 shrink-0 font-mono text-[11px] tabular-nums text-white/60 sm:w-11 sm:text-xs">
@@ -1064,25 +1109,23 @@ export default function LyricStage(props: LyricStageProps) {
           </span>
         </div>
 
-        {/* 音质读数：进度条下方居中（对标网易云「极高音质」数据位）。
-            原先放在顶栏右上角，窄屏被标题挤出视口直接点不到。
-            数据位只给音质一项，音源/引擎属诊断信息，收进悬浮提示。 */}
+        {/* 音质读数：胶囊徽标（与顶栏角标同一视觉语言），音源/引擎留作悬浮诊断 */}
         {props.actualQuality && (
           <div className="mt-1 flex items-center justify-center">
             <span
               title={`实际播放音质 · 音源：${sourceName}${props.engine ? ` · 引擎：${props.engine}` : ""}`}
-              className="text-[11px] font-medium text-white/55"
+              className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-white/70 backdrop-blur-sm"
             >
               {QUALITY_OPTIONS.find((o) => o.value === props.actualQuality)?.label ?? props.actualQuality}
             </span>
           </div>
         )}
 
-        <div className="mt-1.5 flex items-center justify-center gap-1 sm:gap-5">
+        <div className="mt-2 flex items-center justify-center gap-2 sm:gap-4">
           {/* 播放模式：图标随模式切换（顺序 / 单曲 / 随机 / 心动），点按循环 */}
           <button
             onClick={onCycleMode}
-            className={`rounded-full p-2.5 transition hover:text-white sm:p-2 ${
+            className={`flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 backdrop-blur-sm transition hover:bg-white/15 hover:text-white sm:h-9 sm:w-9 ${
               playMode === "heartbeat" ? "animate-pulse text-rose-400" : "text-white/70"
             }`}
             title={MODE_LABEL[playMode]}
@@ -1092,7 +1135,9 @@ export default function LyricStage(props: LyricStageProps) {
           </button>
           <button
             onClick={onToggleFav}
-            className="rounded-full p-2.5 text-white/70 transition hover:text-white sm:p-2"
+            className={`flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 backdrop-blur-sm transition hover:bg-white/15 hover:text-white sm:h-9 sm:w-9 ${
+              isFav ? "text-[#ff4d4d]" : "text-white/70"
+            }`}
             title={isFav ? "取消收藏" : "收藏"}
             aria-label={isFav ? "取消收藏" : "收藏"}
           >
@@ -1100,39 +1145,40 @@ export default function LyricStage(props: LyricStageProps) {
           </button>
           <button
             onClick={onPrev}
-            className="rounded-full p-2.5 text-white/80 transition hover:text-white sm:p-2"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/80 backdrop-blur-sm transition hover:bg-white/15 hover:text-white sm:h-9 sm:w-9"
             title="上一首"
             aria-label="上一首"
           >
-            <SkipBack className="h-6 w-6 fill-current" />
+            <SkipBack className="h-5 w-5 fill-current" />
           </button>
+          {/* 播放键：唯一的高饱和实心圆，双层阴影（近距实影 + 主题色外发光）撑起沉浸感 */}
           <button
             onClick={onTogglePlay}
             disabled={isResolving}
-            className="flex h-14 w-14 items-center justify-center rounded-full bg-[#c20c0c] text-white shadow-xl shadow-black/50 transition hover:scale-105 disabled:opacity-40"
+            className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--holo-red,#c20c0c)] text-white shadow-[0_10px_30px_rgba(0,0,0,0.55),0_0_28px_color-mix(in_srgb,var(--holo-red,#c20c0c)_45%,transparent)] transition hover:scale-105 active:scale-95 disabled:opacity-40"
             title={isResolving ? "正在解析" : isPlaying ? "暂停" : "播放"}
             aria-label={isResolving ? "正在解析" : isPlaying ? "暂停" : "播放"}
           >
             {isResolving ? (
-              <Loader2 className="h-6 w-6 animate-spin" />
+              <Loader2 className="h-7 w-7 animate-spin" />
             ) : isPlaying ? (
-              <Pause className="h-6 w-6 fill-current" />
+              <Pause className="h-7 w-7 fill-current" />
             ) : (
-              <Play className="h-6 w-6 translate-x-[2px] fill-current" />
+              <Play className="h-7 w-7 translate-x-[2px] fill-current" />
             )}
           </button>
           <button
             onClick={onNext}
-            className="rounded-full p-2.5 text-white/80 transition hover:text-white sm:p-2"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/80 backdrop-blur-sm transition hover:bg-white/15 hover:text-white sm:h-9 sm:w-9"
             title="下一首"
             aria-label="下一首"
           >
-            <SkipForward className="h-6 w-6 fill-current" />
+            <SkipForward className="h-5 w-5 fill-current" />
           </button>
           {/* 播放列表：紧跟「下一首」右侧，与播放条上「队列列表在控制区最右」的惯例一致 */}
           <button
             onClick={() => setQueueOpen((v) => !v)}
-            className={`relative rounded-full p-2.5 transition hover:text-white sm:p-2 ${
+            className={`relative flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 backdrop-blur-sm transition hover:bg-white/15 hover:text-white sm:h-9 sm:w-9 ${
               queueOpen ? "text-[var(--holo-red)]" : "text-white/70"
             }`}
             title={`播放列表${queue.length ? ` · 共 ${queue.length} 首` : "（空）"}`}
@@ -1141,7 +1187,7 @@ export default function LyricStage(props: LyricStageProps) {
           >
             <ListMusic className="h-5 w-5" />
             {queue.length > 0 && (
-              <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--holo-red)] px-1 text-[9px] font-bold leading-none text-white">
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--holo-red)] px-1 text-[9px] font-bold leading-none text-white ring-1 ring-black/25">
                 {queue.length > 99 ? "99+" : queue.length}
               </span>
             )}

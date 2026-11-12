@@ -762,6 +762,41 @@ select option:checked { background: #fdeaea; color: var(--holo-red); font-weight
   }
 }
 
+/* ==========================================================================
+   歌词焦点与景深
+   --------------------------------------------------------------------------
+   当前句：满不透明 + 左侧色条标记（标记的呼吸由组件内联样式给渐变与光晕），
+   并做一次极轻的横向位移，让"焦点行"从齐整的文字块里被提出来；
+   邻句不在这里写死透明度——按与当前句的距离由组件逐级计算（1/2/3 句外
+   三档），这样调景深配方不必改 CSS。
+   ========================================================================== */
+.holo-stage-lyric .holo-lyric-active {
+  /* 焦点行轻微右移，破掉等宽文字块的呆板感（reduced-motion 下自动取消） */
+  animation: holo-lyric-focus 320ms var(--ease-holo, ease) both;
+}
+.holo-stage-lyric .holo-lyric-active > * {
+  /* 只动内容不动点击区域，行高不变、命中范围不缩水 */
+  transform: translateX(2px);
+}
+@keyframes holo-lyric-focus {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+
+/* 焦点行的描边/阴影在浅色场景下要够：给一层极淡的文字底衬，避免深字被吃掉 */
+.holo-stage-lyric .holo-lyric-active .holo-stage-line {
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .holo-stage-lyric .holo-lyric-active {
+    animation: none;
+  }
+  .holo-stage-lyric .holo-lyric-active > * {
+    transform: none;
+  }
+}
+
 
 /* 场景切换时让旧场景平滑退场（透明度过渡已由 .holo-scene-root transition 承担） */
 @media (prefers-reduced-motion: reduce) {

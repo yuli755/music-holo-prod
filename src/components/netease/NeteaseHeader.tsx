@@ -114,6 +114,15 @@ function SearchSuggestPanel({
     setHistory([]);
   };
 
+  /** 删除单条搜索历史（网易云的单条清理；不必为了去一条而清空全部） */
+  const handleRemove = (e: React.MouseEvent, kw: string) => {
+    e.stopPropagation();
+    e.preventDefault();
+    const next = loadHistory().filter((x) => x !== kw);
+    saveHistory(next);
+    setHistory(next);
+  };
+
   const displayedHot = hotExpanded ? HOT_SEARCH_TERMS : HOT_SEARCH_TERMS.slice(0, 5);
 
   return (
@@ -138,17 +147,28 @@ function SearchSuggestPanel({
           </div>
           <div className="max-h-[130px] overflow-y-auto no-scrollbar">
             {filtered.slice(0, 5).map((h) => (
-              <button
-                key={h}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  onSelect(h);
-                }}
-                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] text-[#3d4053] transition hover:bg-[#f4f5fa]"
-              >
-                <Search className="h-3 w-3 shrink-0 text-[#c3c6d4]" />
-                <span className="truncate">{h}</span>
-              </button>
+              <div key={h} className="group flex w-full items-center rounded-lg transition hover:bg-[#f4f5fa]">
+                <button
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    onSelect(h);
+                  }}
+                  className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-[12px] text-[#3d4053]"
+                >
+                  <Search className="h-3 w-3 shrink-0 text-[#c3c6d4]" />
+                  <span className="truncate">{h}</span>
+                </button>
+                {/* 单条删除：常驻可见（触屏没有 hover），弱化到不抢视觉 */}
+                <span
+                  role="button"
+                  tabIndex={-1}
+                  aria-label={`删除搜索历史 ${h}`}
+                  onMouseDown={(e) => handleRemove(e, h)}
+                  className="mr-1 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#c3c6d4] opacity-60 transition hover:bg-black/5 hover:text-[var(--holo-red)] hover:opacity-100"
+                >
+                  <X className="h-3 w-3" />
+                </span>
+              </div>
             ))}
           </div>
         </div>
@@ -225,6 +245,26 @@ export default function NeteaseHeader({
   const blurTimer = useRef<number | null>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const subNavScrollRef = useRef<HTMLDivElement>(null);
+  /** 移动端 / 桌面端两个搜索框（同一时刻只有一个可见） */
+  const mobileSearchRef = useRef<HTMLInputElement | null>(null);
+  const desktopSearchRef = useRef<HTMLInputElement | null>(null);
+  const prevViewRef = useRef(view);
+
+  /**
+   * 进入搜索视图时自动聚焦输入框（对标网易云：从小窗/其他页跳到搜索
+   * 直接就能打字，不必再点一下）。两个搜索框按可见性挑一个。
+   */
+  useEffect(() => {
+    if (prevViewRef.current !== view && view === "search") {
+      const el =
+        desktopSearchRef.current && desktopSearchRef.current.offsetParent
+          ? desktopSearchRef.current
+          : mobileSearchRef.current;
+      el?.focus();
+      el?.select();
+    }
+    prevViewRef.current = view;
+  }, [view]);
 
   const scrollSubNav = (dir: -1 | 1) => {
     subNavScrollRef.current?.scrollBy({ left: dir * 180, behavior: "smooth" });
@@ -328,6 +368,7 @@ export default function NeteaseHeader({
         >
           <Search className="h-[14px] w-[14px] shrink-0 text-[#9a6370]" />
           <input
+            ref={mobileSearchRef}
             value={keyword}
             onChange={(e) => onKeywordChange(e.target.value)}
             onFocus={() => {
@@ -362,6 +403,7 @@ export default function NeteaseHeader({
         >
           <Search className="h-[14px] w-[14px] shrink-0 text-[#9a6370]" />
           <input
+            ref={desktopSearchRef}
             value={keyword}
             onChange={(e) => onKeywordChange(e.target.value)}
             onFocus={() => {

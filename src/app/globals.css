@@ -908,13 +908,15 @@ select option:checked { background: #fdeaea; color: var(--holo-red); font-weight
   top: 50%;
   width: min(88%, 620px);
   height: 220%;
-  transform: translate(-50%, -50%);
+  /* 光斑随低频缩放、随中频提亮：当前句像在跟着鼓点呼吸 */
+  transform: translate(-50%, -50%) scale(calc(1 + var(--wave-bass, 0) * 0.08));
   background: radial-gradient(
     ellipse at center,
     color-mix(in srgb, var(--scene-accent, #ffffff) 26%, transparent) 0%,
     color-mix(in srgb, var(--scene-accent, #ffffff) 10%, transparent) 42%,
     transparent 72%
   );
+  opacity: calc(0.72 + var(--wave-mid, 0) * 0.45);
   filter: blur(20px);
   pointer-events: none;
   z-index: -1;

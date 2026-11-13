@@ -403,6 +403,32 @@ button { -webkit-tap-highlight-color: transparent; }
   }
 }
 
+/* ==========================================================================
+   播放条 → 歌词页共享元素过渡（View Transition）
+   --------------------------------------------------------------------------
+   播放条的 44px 封面与歌词页的唱片/巨幅封面都叫 holo-cover，
+   浏览器会对两张快照做几何补间 —— 缩略图"长成"唱片，而不是两边硬切。
+   时长略长于页面根淡入，让形变是主角、整体淡入做陪衬。
+   ========================================================================== */
+::view-transition-old(holo-cover),
+::view-transition-new(holo-cover) {
+  animation-duration: 300ms;
+  animation-timing-function: var(--ease-holo);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 240ms;
+  animation-timing-function: var(--ease-holo);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
 @keyframes holo-drift {
   0%, 100% { transform: translate3d(0, 0, 0); }
   50% { transform: translate3d(0, -9px, 0); }

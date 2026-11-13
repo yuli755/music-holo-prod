@@ -30,6 +30,7 @@ import { sourceService } from "@/lib/services";
 import { loadSession, loadSettings, saveSession, saveSettings, useSettings, type HoloThemeId } from "@/lib/settings";
 
 import { useToast } from "@/hooks/useToast";
+import { useViewTransition } from "@/hooks/useViewTransition";
 import { useCatalog } from "@/hooks/useCatalog";
 import { useLibrary } from "@/hooks/useLibrary";
 import { usePlayer } from "@/hooks/usePlayer";
@@ -69,6 +70,24 @@ import FloatingLyric from "@/components/netease/FloatingLyric";
 import MobileBottomNav from "@/components/netease/MobileBottomNav";
 import AuthModal from "@/components/netease/AuthModal";
 import StageProbe from "@/components/dev/StageProbe";
+
+/**
+ * 视图切换方向（供过渡动画选前进 / 返回两种滑向）。
+ *
+ * 按导航深度排序：发现/音乐库是浅层，个人中心、搜索、歌手、详情是深层；
+ * 序号变大 = 往深里走（内容从左滑入），变小 = 返回（从右滑入）。
+ * 放在模块级：它是纯常量，放进组件会让 useEffect 依赖表里多一个不稳定引用。
+ */
+const VIEW_DEPTH: Record<ViewKey, number> = {
+  discover: 0,
+  library: 0,
+  settings: 1,
+  me: 1,
+  search: 2,
+  favorites: 3,
+  history: 3,
+  artist: 3,
+};
 
 export default function MusicHoloApp() {
   /* ======================= 基础设施 ======================= */
@@ -297,6 +316,10 @@ export default function MusicHoloApp() {
   // （服务端无 window 恒为 false，客户端首帧为 true），React 水合失败后整页降级，
   // 头less环境里表现为舞台永远打不开、按钮点了没反应。
   const [stageOpen, setStageOpen] = useState(false);
+  /** 舞台开合走 View Transition：播放条封面「长到」全屏歌词页（不支持时静默降级） */
+  const runViewTransition = useViewTransition();
+  const openStageWithTransition = useCallback(() => runViewTransition(() => setStageOpen(true)), [runViewTransition]);
+  const closeStageWithTransition = useCallback(() => runViewTransition(() => setStageOpen(false)), [runViewTransition]);
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("stage") !== "1") return;
     // 延迟一轮再开：与 LyricStage 的收合动画同一模式，避免在 effect 体内同步 setState
@@ -478,23 +501,6 @@ export default function MusicHoloApp() {
       library.loadHistory(library.historyMode, 1, library.historyWindow)
     );
 
-  /**
-   * 视图切换方向（供过渡动画选前进 / 返回两种滑向）。
-   *
-   * 按导航深度排序：发现/音乐库是浅层，个人中心、搜索、歌手、榜单详情是深层；
-   * 序号变大 = 往深里走（内容从左滑入），变小 = 返回（从右滑入）。
-   * 只用 key 存在与否判断"是否同一层"不够——搜索与歌手也算深层返回。
-   */
-  const VIEW_DEPTH: Record<ViewKey, number> = {
-    discover: 0,
-    library: 0,
-    settings: 1,
-    me: 1,
-    search: 2,
-    favorites: 3,
-    history: 3,
-    artist: 3,
-  };
   const [viewDir, setViewDir] = useState<"forward" | "back">("forward");
   const prevViewRef = useRef<ViewKey>(catalog.view);
   useEffect(() => {
@@ -1883,7 +1889,8 @@ export default function MusicHoloApp() {
         onQuality={(q: QualityKey) => player.changeQuality(q)}
         onPlaybackRate={player.changePlaybackRate}
         onToggleQueue={() => setQueueOpen((v) => !v)}
-        onOpenStage={() => setStageOpen(true)}
+        onOpenStage={() => openStageWithTransition()}
+        stageOpen={stageOpen}
         onToggleFav={() => void library.toggleFavorite(player.currentRaw.current)}
         onShowError={() => setDiagnosticsOpen(true)}
         onArtistClick={(name) => void catalog.openArtist(name)}
@@ -2005,7 +2012,7 @@ export default function MusicHoloApp() {
 
       <LyricStage
         isOpen={stageOpen}
-        onClose={() => setStageOpen(false)}
+        onClose={() => closeStageWithTransition()}
         track={player.currentTrack}
         lyrics={player.lyrics}
         currentTime={player.currentTime}

@@ -75,6 +75,8 @@ interface PlayerBarProps {
   engine?: string | null;
   /** 跨平台换源提示 */
   substitute?: string | null;
+  /** 全屏歌词页是否正打开：用于在过渡帧里摘下封面的 view-transition-name（避免同名冲突） */
+  stageOpen?: boolean;
   sleepMinutes: number;
   onSleepMinutes: (n: number) => void;
   /**
@@ -232,6 +234,11 @@ export default function PlayerBar(props: PlayerBarProps) {
         <div className="flex min-w-[168px] flex-1 items-center gap-2.5 sm:min-w-0 sm:flex-[2] sm:gap-3">
           <button
             onClick={props.onOpenStage}
+            /* holo-cover 与 LyricStage 的同名元素配对，浏览器对二者做形变补间
+               （播放条封面「长到」全屏歌词页）。名字全局唯一：
+               歌词页打开时此按钮仍在 DOM，靠 stageOpen 传入的 vtActive 摘除命名，
+               否则同名元素同时存在会让整次过渡被浏览器静默丢弃。 */
+            style={props.stageOpen ? undefined : ({ ["view-transition-name"]: "holo-cover" } as React.CSSProperties)}
             className="group relative h-11 w-11 sm:h-14 sm:w-14 shrink-0 overflow-hidden rounded-xl bg-[#e7e9f0] shadow-sm ring-1 ring-black/5"
             title={track ? `展开《${track.name}》全屏歌词` : "展开全屏歌词"}
             aria-label="展开全屏歌词"

@@ -845,7 +845,11 @@ export default function LyricStage(props: LyricStageProps) {
             >
               <div
                 className="vinyl-disc absolute inset-0 rounded-full shadow-[0_0_80px_rgba(0,0,0,0.75)] transition-transform duration-300 group-hover/disc:scale-[1.02]"
-                style={{ animationPlayState: isPlaying && motionTier !== "off" ? "running" : "paused" }}
+                style={{
+                  animationPlayState: isPlaying && motionTier !== "off" ? "running" : "paused",
+                  // 与播放条封面配对：缩略图「长成」这张唱片（View Transition 共享元素）
+                  viewTransitionName: "holo-cover",
+                }}
               >
                 <div
                   className="absolute inset-0 rounded-full"
@@ -886,7 +890,10 @@ export default function LyricStage(props: LyricStageProps) {
                 className="pointer-events-none absolute inset-[8%] rounded-full opacity-55 blur-[60px]"
                 style={{ background: `url(${stageTrack.picUrl}) center/cover` }}
               />
-              <div className="relative aspect-square h-full overflow-hidden rounded-[28px] shadow-[0_24px_80px_rgba(0,0,0,0.55)] ring-1 ring-white/10">
+              <div
+                className="relative aspect-square h-full overflow-hidden rounded-[28px] shadow-[0_24px_80px_rgba(0,0,0,0.55)] ring-1 ring-white/10"
+                style={{ viewTransitionName: "holo-cover" }}
+              >
                 <HoloImage
                   src={stageTrack.picUrl}
                   alt={stageTrack.name}

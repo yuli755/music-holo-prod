@@ -44,6 +44,7 @@ import { LyricFlowText } from "./LyricFlow";
 import { useLyricWaveVars } from "@/hooks/useLyricEnergy";
 import { useDragSeek } from "@/hooks/useDragSeek";
 import { isAppRuntime, setNativeSpectrumEnabled } from "@/lib/appRuntime";
+import { useStageParallax } from "@/hooks/useStageParallax";
 import { nextStageLevel, previousStageLevel, shouldMount3D, isLeftColumnVisible, type StageLevel } from "@/lib/stageLayers";
 import { useTapLayer } from "@/hooks/useTapLayer";
 import { cx } from "@/components/ui";
@@ -53,6 +54,25 @@ import { FLOATING_COLOR_STYLES, FLOATING_FONT_OPTIONS } from "@/lib/floatingLyri
 import { extractDominantColor, type DominantColor } from "@/lib/dominantColor";
 
 const LYRIC_PX = [15, 18, 22, 26] as const;
+
+/**
+ * 近景光点：视差最前层。depth 越大离镜头越近、跟随指针移动得越远。
+ * 位置刻意避开正中央（不挡歌词），分布在四周，形成"镜头在空间里移动"的错觉。
+ */
+const NEAR_DOTS = [
+  { x: 6, y: 16, d: 1.9, s: 3 },
+  { x: 14, y: 62, d: 1.4, s: 2 },
+  { x: 22, y: 84, d: 2.2, s: 3 },
+  { x: 34, y: 10, d: 1.2, s: 2 },
+  { x: 47, y: 90, d: 1.7, s: 2 },
+  { x: 58, y: 6, d: 2.0, s: 3 },
+  { x: 66, y: 38, d: 1.3, s: 2 },
+  { x: 74, y: 74, d: 1.8, s: 3 },
+  { x: 84, y: 14, d: 1.5, s: 2 },
+  { x: 92, y: 52, d: 2.1, s: 3 },
+  { x: 88, y: 88, d: 1.2, s: 2 },
+  { x: 41, y: 30, d: 1.6, s: 2 },
+] as const;
 
 /** 舞台歌词色板顺序（设置面板展示用；"scene" 哨兵单独渲染为「跟随场景」） */
 const STAGE_COLOR_ORDER = ["cyan", "crimson", "gold", "aurora", "white", "violet", "emerald", "sunset"] as const;
@@ -337,6 +357,16 @@ export default function LyricStage(props: LyricStageProps) {
   // document.getAnimations() 覆盖声明式 CSS 动画；挂载/场景切换后重扫一次即可，
   // 动画周期本身不变（回退只需移除 playbackRate 覆盖），实现零重建、即改即生效。
   const rootRef = useRef<HTMLDivElement>(null);
+  /** 视差：把归一化指针位写进 --px/--py，供场景/唱片/歌词/近景光点分层消费 */
+  const parallaxRef = useStageParallax(isOpen && motionTier !== "off");
+  /** 同一个 DOM 既要给动画变速用，也要给视差写变量，用回调 ref 合并 */
+  const setStageRoot = useCallback(
+    (node: HTMLDivElement | null) => {
+      rootRef.current = node;
+      parallaxRef.current = node;
+    },
+    [parallaxRef]
+  );
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
@@ -591,10 +621,12 @@ export default function LyricStage(props: LyricStageProps) {
 
   return (
     <div
-      ref={rootRef}
+      ref={setStageRoot}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className="animate-fade-in fixed inset-0 z-[60] flex touch-manipulation flex-col overflow-hidden bg-[#0b0c16] text-white"
+      /* 场景色板也注入根节点：近景光点等根级装饰要消费 --scene-accent */
+      style={sceneStyleVars(activeScene)}
+      className="holo-stage-root animate-fade-in fixed inset-0 z-[60] flex touch-manipulation flex-col overflow-hidden bg-[#0b0c16] text-white"
     >
       {/* 移动端手势切歌瞬态提示浮层 */}
       {swipeHint && (
@@ -627,6 +659,24 @@ export default function LyricStage(props: LyricStageProps) {
           bare：只渲染场景元素（星轨/颗粒/星云/粒子），基调与压暗层透明，
           页面暗底与专辑色晕直接透上来，场景不盖不透明底色。 */}
       <LyricSceneLayer sceneId={devSceneId ?? appSettings.stageScene} track={track ?? stageTrack} playing={isPlaying && motionTier !== "off"} getAudio={getAudio} bare />
+      {/* 近景光点层：视差最前，指针移动时比场景跑得更快，制造镜头纵深 */}
+      {motionTier !== "off" && (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1]">
+          {NEAR_DOTS.map((d, i) => (
+            <span
+              key={i}
+              className="holo-near-dot"
+              style={{
+                left: `${d.x}%`,
+                top: `${d.y}%`,
+                width: d.s,
+                height: d.s,
+                ["--depth" as string]: d.d,
+              } as React.CSSProperties}
+            />
+          ))}
+        </div>
+      )}
       {/* 用户自定义歌词背景图：铺满舞台，Ken Burns 缓推（场景 3D 左视觉/粒子仍在图上） */}
       {bgImage && (
         <>
@@ -718,6 +768,40 @@ export default function LyricStage(props: LyricStageProps) {
               );
             })}
           </div>
+          {/* 歌词 / 评论切换：对标网易云——内容切换收在右上角胶囊里，
+              不再浮在歌词列顶部占一行视觉重量 */}
+          {lyricDetailOpen && (
+            <div className="flex items-center gap-0.5 rounded-full bg-white/10 p-0.5" role="group" aria-label="歌词与评论切换">
+              {(
+                [
+                  { id: "lyric", label: "歌词", Icon: ScrollText },
+                  { id: "comments", label: "评论", Icon: MessageSquare },
+                ] as const
+              ).map((p) => {
+                const on = panel === p.id;
+                const badge = p.id === "comments" && commentCount !== null && commentCount > 0;
+                return (
+                  <button
+                    key={p.id}
+                    onClick={() => setPanel(p.id)}
+                    className={`relative flex h-7 w-7 items-center justify-center rounded-full transition ${
+                      on ? "bg-white/25 text-white" : "text-white/55 hover:bg-white/10 hover:text-white/85"
+                    }`}
+                    title={p.label}
+                    aria-label={p.label}
+                    aria-pressed={on}
+                  >
+                    <p.Icon className="h-3.5 w-3.5" />
+                    {badge && (
+                      <span className="absolute -right-1 -top-1 min-w-[15px] rounded-full bg-[#c20c0c] px-1 text-center text-[8px] font-bold leading-[14px] text-white shadow ring-1 ring-black/25">
+                        {commentCount > 9999 ? `${Math.floor(commentCount / 10000)}w+` : commentCount > 999 ? "999+" : commentCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {/* 歌曲操作面板（对标网易云「更多菜单」/ QQ 歌曲面板：快捷图标 + 列表行） */}
           <button
             onClick={() => setTrackMenuOpen(true)}
@@ -861,7 +945,7 @@ export default function LyricStage(props: LyricStageProps) {
           */}
           {effectiveProp === "vinyl" && (
             <div
-              className="group/disc relative z-10 h-[260px] w-[260px] cursor-pointer max-lg:scale-[0.9]"
+              className="group/disc holo-disc-tilt relative z-10 h-[260px] w-[260px] cursor-pointer max-lg:scale-[0.9]"
               title={stageHint}
             >
               <div
@@ -960,40 +1044,9 @@ export default function LyricStage(props: LyricStageProps) {
           /* 窄屏竖版：歌词面板限高叠在唱片下半（top 从唱片底部起算，绝不盖死唱片），
              桌面 lg+ 恢复流内右栏；App 层级导航仍走整块切换，这里只影响 Web。 */
           <div
-            className="absolute inset-x-3 top-[38vh] z-10 flex min-h-0 max-h-[calc(100%-38vh)] flex-col lg:relative lg:inset-auto lg:top-auto lg:z-10 lg:max-h-none"
+            className="holo-lyric-depth absolute inset-x-3 top-[38vh] z-10 flex min-h-0 max-h-[calc(100%-38vh)] flex-col lg:relative lg:inset-auto lg:top-auto lg:z-10 lg:max-h-none"
             style={sceneStyleVars(activeScene)}
           >
-            <div className="relative z-10 mb-2 flex shrink-0 justify-center gap-1.5">
-              {(
-                [
-                  { id: "lyric", label: "歌词", Icon: ScrollText },
-                  { id: "comments", label: "评论", Icon: MessageSquare },
-                ] as const
-              ).map((p) => {
-                const on = panel === p.id;
-                const badge = p.id === "comments" && commentCount !== null && commentCount > 0;
-                return (
-                  <button
-                    key={p.id}
-                    onClick={() => setPanel(p.id)}
-                    className={`relative flex h-9 w-9 items-center justify-center rounded-full transition sm:h-8 sm:w-8 ${
-                      on ? "bg-white/20 text-white" : "text-white/50 hover:bg-white/10 hover:text-white/80"
-                    }`}
-                    title={p.label}
-                    aria-label={p.label}
-                    aria-pressed={on}
-                  >
-                    <p.Icon className="h-4 w-4" />
-                    {badge && (
-                      <span className="absolute -right-1.5 -top-1.5 min-w-[17px] rounded-full bg-[#c20c0c] px-1 text-center text-[8px] font-bold leading-[15px] text-white shadow ring-1 ring-black/25">
-                        {commentCount > 9999 ? `${Math.floor(commentCount / 10000)}w+` : commentCount > 999 ? "999+" : commentCount}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
             {panel === "comments" ? (
               <div className="relative z-10 min-h-0 flex-1">
                 <HoloErrorBoundary label="评论区">

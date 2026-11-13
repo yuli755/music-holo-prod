@@ -429,6 +429,61 @@ button { -webkit-tap-highlight-color: transparent; }
   }
 }
 
+/* ==========================================================================
+   舞台 3D 视差
+   --------------------------------------------------------------------------
+   useStageParallax 把归一化指针位（-1..1）写进根节点的 --px / --py，
+   各层按自己的倍率消费，形成「背景慢、唱片倾斜、歌词微逆、近景快」的分层——
+   这是"视觉盛宴"的骨架，不依赖 WebGL，移动端也跑得动。
+
+   倍率是刻意不对称的：背景负向（远离镜头）、歌词小负向（夹在中间）、
+   近景点正向放大（贴近镜头）。任何一层跟得太齐，纵深就塌了。
+   ========================================================================== */
+.holo-stage-root .stage-prop-root { perspective: 1200px; }
+
+.holo-stage-root .holo-scene-root {
+  transform: translate3d(calc(var(--px, 0) * -16px), calc(var(--py, 0) * -12px), 0) scale(1.05);
+  will-change: transform;
+}
+
+.holo-stage-root .holo-disc-tilt {
+  transform: rotateX(calc(var(--py, 0) * -6deg)) rotateY(calc(var(--px, 0) * 7deg));
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.holo-stage-root .holo-lyric-depth {
+  transform: translate3d(calc(var(--px, 0) * -8px), calc(var(--py, 0) * -6px), 0);
+  will-change: transform;
+}
+
+.holo-near-dot {
+  position: absolute;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--scene-accent, #ffffff) 85%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--scene-accent, #ffffff) 65%, transparent);
+  transform: translate3d(
+    calc(var(--px, 0) * var(--depth, 1) * 30px),
+    calc(var(--py, 0) * var(--depth, 1) * 22px),
+    0
+  );
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .holo-stage-root .holo-scene-root,
+  .holo-stage-root .holo-disc-tilt,
+  .holo-stage-root .holo-lyric-depth,
+  .holo-near-dot {
+    transform: none !important;
+  }
+}
+
+/* 按压反馈：对标网易云 / QQ，舞台上所有按钮按下有缩放回弹。
+   用独立的 scale 属性（不影响已有的 transform / 唱片倾斜）。 */
+.holo-stage-root button { transition: scale 130ms var(--ease-holo); }
+.holo-stage-root button:active { scale: 0.94; }
+
 @keyframes holo-drift {
   0%, 100% { transform: translate3d(0, 0, 0); }
   50% { transform: translate3d(0, -9px, 0); }

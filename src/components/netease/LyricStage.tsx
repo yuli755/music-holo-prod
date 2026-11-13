@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import HoloErrorBoundary from "@/components/HoloErrorBoundary";
 import CommentsPanel from "./CommentsPanel";
 import HoloImage from "./HoloImage";
@@ -426,15 +426,35 @@ export default function LyricStage(props: LyricStageProps) {
     else break;
   }
 
-  useEffect(() => {
+  /** 把当前句滚到容器垂直中央 */
+  const centerActiveLine = useCallback((behavior: ScrollBehavior) => {
     const container = scrollRef.current;
     const el = activeRef.current;
     if (!container || !el) return;
     container.scrollTo({
-      top: el.offsetTop - container.clientHeight / 2 + el.clientHeight / 2,
-      behavior: "smooth",
+      top: Math.max(0, el.offsetTop - container.clientHeight / 2 + el.clientHeight / 2),
+      behavior,
     });
-  }, [activeIndex]);
+  }, []);
+
+  // 换句 / 歌词刚到达时跟随（平滑）
+  useEffect(() => {
+    centerActiveLine("smooth");
+    // lyrics 入依赖：暂停时打开（当前句不变）也要在歌词到达后定位一次，
+    // 否则会停在列表顶部的版权信息处，当前句在几屏之外。
+  }, [activeIndex, lyrics, centerActiveLine]);
+
+  // 舞台打开后的补定位：View Transition 播放期间浏览器会合并掉平滑滚动，
+  // 打开瞬间的定位经常被吞掉，快照结束后（≈320ms）再瞬时落位一次兜底。
+  useEffect(() => {
+    if (!isOpen) return;
+    const t1 = globalThis.setTimeout(() => centerActiveLine("auto"), 80);
+    const t2 = globalThis.setTimeout(() => centerActiveLine("auto"), 400);
+    return () => {
+      globalThis.clearTimeout(t1);
+      globalThis.clearTimeout(t2);
+    };
+  }, [isOpen, centerActiveLine]);
 
   // 移动端手势滑动切歌：左滑下一首，右滑上一首
   const touchStartX = useRef<number | null>(null);
@@ -939,7 +959,7 @@ export default function LyricStage(props: LyricStageProps) {
           /* 窄屏竖版：歌词面板限高叠在唱片下半（top 从唱片底部起算，绝不盖死唱片），
              桌面 lg+ 恢复流内右栏；App 层级导航仍走整块切换，这里只影响 Web。 */
           <div
-            className="absolute inset-x-3 top-[38vh] z-10 flex min-h-0 max-h-[calc(100%-38vh)] flex-col rounded-2xl border border-white/10 bg-black/25 shadow-[0_-8px_30px_rgba(0,0,0,0.35)] backdrop-blur-md lg:relative lg:inset-auto lg:top-auto lg:z-10 lg:max-h-none lg:border-0 lg:bg-transparent lg:shadow-none lg:backdrop-blur-none"
+            className="absolute inset-x-3 top-[38vh] z-10 flex min-h-0 max-h-[calc(100%-38vh)] flex-col lg:relative lg:inset-auto lg:top-auto lg:z-10 lg:max-h-none"
             style={sceneStyleVars(activeScene)}
           >
             <div className="relative z-10 mb-2 flex shrink-0 justify-center gap-1.5">
@@ -988,9 +1008,10 @@ export default function LyricStage(props: LyricStageProps) {
                 title="点击空白处可播放/暂停"
                   data-form={activeForm ? activeForm.id : "none"}
                   data-wave={waveOn ? "on" : "off"}
-                  /* 歌词面板毛玻璃底：场景背景从底下透上来，歌词不再是"贴在图上的一层字"，
-                     与左栏黑胶形成纵深层次；不透明度刻意压低，保证歌词与唱片区隔但不发灰。 */
-                  className="holo-stage-lyric no-scrollbar relative z-10 min-h-0 flex-1 overflow-y-auto rounded-2xl border border-white/5 bg-black/15 px-1 py-[22vh] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-[3px] sm:py-[34vh] sm:backdrop-blur-md"
+                  /* 歌词直接浮在场景里：不再用毛玻璃卡片，避免在歌词与舞台之间
+                     隔出一层"模糊纸"。可读性交给文字自身的描边/光晕（见 .holo-stage-line），
+                     场景的星轨/星云因此能连续穿过歌词区，保留 3D 纵深。 */
+                  className="holo-stage-lyric no-scrollbar relative z-10 min-h-0 flex-1 overflow-y-auto px-1 py-[22vh] sm:py-[34vh]"
                   style={{ maskImage: "linear-gradient(to bottom, transparent, black 12%, black 88%, transparent)" }}
               >
                 {lyrics.length === 0 ? (

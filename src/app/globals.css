@@ -835,8 +835,33 @@ select option:checked { background: #fdeaea; color: var(--holo-red); font-weight
   animation: holo-lyric-focus 320ms var(--ease-holo, ease) both;
 }
 .holo-stage-lyric .holo-lyric-active > * {
-  /* 只动内容不动点击区域，行高不变、命中范围不缩水 */
-  transform: translateX(2px);
+  /* 只动内容不点击区域，行高不变、命中范围不缩水。
+     额外给一层柔和投影：不做毛玻璃面板，改用"文字浮在场景之上"的纵深。 */
+  transform: translateX(2px) scale(1.02);
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.55));
+  transition: transform 320ms var(--ease-holo, ease), filter 320ms var(--ease-holo, ease);
+}
+
+/* 当前句背后的柔光光斑：用场景高光色的极低透明度径向渐变，
+   让当前句像被一束光托起，而不是贴在一张纸上。
+   尺寸刻意远大于文字、边缘大范围模糊，避免读成"又一个卡片"。 */
+.holo-stage-lyric .holo-lyric-active::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(88%, 620px);
+  height: 220%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--scene-accent, #ffffff) 26%, transparent) 0%,
+    color-mix(in srgb, var(--scene-accent, #ffffff) 10%, transparent) 42%,
+    transparent 72%
+  );
+  filter: blur(20px);
+  pointer-events: none;
+  z-index: -1;
 }
 @keyframes holo-lyric-focus {
   from { opacity: 0.55; }

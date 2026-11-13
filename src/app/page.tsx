@@ -31,6 +31,9 @@ import { loadSession, loadSettings, saveSession, saveSettings, useSettings, type
 
 import { useToast } from "@/hooks/useToast";
 import { useViewTransition } from "@/hooks/useViewTransition";
+import { useViewScrollMemory } from "@/hooks/useViewScrollMemory";
+import { usePullToRefresh } from "@/hooks/usePullToRefresh";
+import PullRefreshIndicator from "@/components/ui/PullRefreshIndicator";
 import { useCatalog } from "@/hooks/useCatalog";
 import { useLibrary } from "@/hooks/useLibrary";
 import { usePlayer } from "@/hooks/usePlayer";
@@ -218,6 +221,21 @@ export default function MusicHoloApp() {
   // 登录弹窗开关（供下方收藏 401 引导与设置中心/头部入口共用）
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const catalog = useCatalog(notify);
+
+  /** 下拉刷新：榜单域刷当前平台榜单，搜索域按当前关键词重跑 */
+  const refreshFromPull = useCallback(async () => {
+    if (catalog.view === "search") {
+      await catalog.search(catalog.keyword);
+      return;
+    }
+    await catalog.loadCharts(catalog.platform);
+  }, [catalog]);
+  const pullRefreshEnabled =
+    catalog.view === "discover" || catalog.view === "library" || catalog.view === "search";
+  const { pull: pullDistance, refreshing: pullRefreshing } = usePullToRefresh(
+    refreshFromPull,
+    pullRefreshEnabled
+  );
   // 未登录点心形/收藏歌单时（后端 401 AUTH_REQUIRED）直接拉起登录弹窗，
   // 而不是弹「未知错误」（UI 功能矩阵实测缺陷；setter 恒稳定，空依赖安全）
   const openAuthModal = useCallback(() => setAuthModalOpen(true), []);
@@ -509,6 +527,8 @@ export default function MusicHoloApp() {
     prevViewRef.current = catalog.view;
     setViewDir(VIEW_DEPTH[catalog.view] >= VIEW_DEPTH[prev] ? "forward" : "back");
   }, [catalog.view]);
+  /** 返回列表时还原滚动位置（网易云手感基线） */
+  useViewScrollMemory(catalog.view, VIEW_DEPTH[catalog.view]);
 
   /** 设置中心小节定位：悬浮歌词 / 歌词页的「设置」入口直达「播放与歌词」；
       开发校验可用 ?view=settings&section=playback 直达指定小节 */
@@ -1202,6 +1222,7 @@ export default function MusicHoloApp() {
         } as React.CSSProperties
       }
     >
+      <PullRefreshIndicator pull={pullDistance} refreshing={pullRefreshing} />
       <NeteaseHeader
         view={catalog.view}
         onViewChange={navSelect}

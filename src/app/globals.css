@@ -836,8 +836,9 @@ select option:checked { background: #fdeaea; color: var(--holo-red); font-weight
 }
 .holo-stage-lyric .holo-lyric-active > * {
   /* 只动内容不点击区域，行高不变、命中范围不缩水。
-     额外给一层柔和投影：不做毛玻璃面板，改用"文字浮在场景之上"的纵深。 */
-  transform: translateX(2px) scale(1.02);
+     轻微放大强调当前句（不加左侧标记，按产品要求保持纯净）；
+     再给一层柔和投影，让文字像浮在场景之上。 */
+  transform: scale(1.02);
   filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.55));
   transition: transform 320ms var(--ease-holo, ease), filter 320ms var(--ease-holo, ease);
 }

@@ -113,11 +113,12 @@ const MODE_LABEL: Record<PlayMode, string> = {
 function Needle({ playing }: { playing: boolean }) {
   return (
     <svg
-      width="110"
-      height="170"
+      width="92"
+      height="142"
       viewBox="0 0 110 170"
-      className="pointer-events-none absolute -right-8 -top-6 z-20 transition-transform duration-700 ease-out"
-      style={{ transformOrigin: "78px 16px", transform: playing ? "rotate(12deg)" : "rotate(-20deg)" }}
+      className="pointer-events-none absolute -right-6 -top-5 z-20 transition-transform duration-700 ease-out"
+      /* 旋转支点用百分比：尺寸随唱片一起缩放时，唱针不会被甩出去 */
+      style={{ transformOrigin: "71% 9%", transform: playing ? "rotate(12deg)" : "rotate(-20deg)" }}
     >
       <circle cx="78" cy="16" r="14" fill="#7d838d" stroke="#d6dae0" strokeWidth="2" />
       <circle cx="78" cy="16" r="5" fill="#2b2b2b" />
@@ -860,7 +861,7 @@ export default function LyricStage(props: LyricStageProps) {
           */}
           {effectiveProp === "vinyl" && (
             <div
-              className="group/disc relative z-10 h-[340px] w-[340px] cursor-pointer max-lg:scale-[0.85]"
+              className="group/disc relative z-10 h-[260px] w-[260px] cursor-pointer max-lg:scale-[0.9]"
               title={stageHint}
             >
               <div
@@ -1011,7 +1012,7 @@ export default function LyricStage(props: LyricStageProps) {
                   /* 歌词直接浮在场景里：不再用毛玻璃卡片，避免在歌词与舞台之间
                      隔出一层"模糊纸"。可读性交给文字自身的描边/光晕（见 .holo-stage-line），
                      场景的星轨/星云因此能连续穿过歌词区，保留 3D 纵深。 */
-                  className="holo-stage-lyric no-scrollbar relative z-10 min-h-0 flex-1 overflow-y-auto px-1 py-[22vh] sm:py-[34vh]"
+                  className="holo-stage-lyric no-scrollbar relative z-10 mx-auto min-h-0 w-full max-w-[640px] flex-1 overflow-y-auto px-1 py-[22vh] sm:py-[34vh]"
                   style={{ maskImage: "linear-gradient(to bottom, transparent, black 12%, black 88%, transparent)" }}
               >
                 {lyrics.length === 0 ? (
@@ -1032,9 +1033,9 @@ export default function LyricStage(props: LyricStageProps) {
                   lyrics.map((line, idx) => {
                     const active = idx === activeIndex;
                     const activeSize = Math.round(LYRIC_PX[lyricSize] * 0.88);
-                    // 焦点与景深：当前句满不透明 + 左侧色条标记；邻句按与当前句的
-                    // 距离逐级降透明度（1 句内 0.42 / 2 句 0.3 / 3 句外 0.2），
-                    // 读词时视线自然被当前句带走，不再一行行抢焦点。
+                    // 焦点与景深：当前句满不透明；邻句按与当前句的距离逐级降透明度
+                    // （1 句内 0.42 / 2 句 0.3 / 3 句外 0.2），读词时视线自然被
+                    // 当前句带走。不加任何左侧标记/色条——按产品要求保持纯净。
                     const dist = Math.abs(idx - activeIndex);
                     const idleOpacity = dist <= 1 ? 0.42 : dist === 2 ? 0.3 : 0.2;
                     return (
@@ -1042,21 +1043,10 @@ export default function LyricStage(props: LyricStageProps) {
                         key={`${line.time}-${idx}`}
                         ref={active ? activeRef : undefined}
                         onClick={() => onSeek(line.time)}
-                        className={`relative cursor-pointer px-4 py-2.5 text-center transition-all duration-300 sm:px-4 ${
+                        className={`relative cursor-pointer px-4 py-3 text-center transition-all duration-300 sm:px-4 ${
                           active ? "holo-lyric-active" : ""
                         }`}
                       >
-                        {/* 当前句焦点标记：左侧短色条，随逐字流光同步呼吸 */}
-                        {active && (
-                          <span
-                            aria-hidden="true"
-                            className="pointer-events-none absolute left-0 top-1/2 h-[1.4em] w-[3px] -translate-y-1/2 rounded-full sm:left-2"
-                            style={{
-                              background: `linear-gradient(to bottom, ${lyricFrom}, ${lyricTo})`,
-                              boxShadow: `0 0 12px ${lyricGlow}aa`,
-                            }}
-                          />
-                        )}
                         {active ? (
                           <div
                             className={waveOn ? "holo-wave-line" : undefined}

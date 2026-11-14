@@ -2029,6 +2029,11 @@ export default function MusicHoloApp() {
         isPlaying={player.isPlaying}
         onPlay={(i) => playTrack(player.queue[i], false)}
         onRemove={(i) => player.setQueue((prev) => prev.filter((_, idx) => idx !== i))}
+        onDedupe={() => {
+          const removed = player.dedupeQueue();
+          if (removed > 0) notify("ok", `已移除 ${removed} 首重复曲目`);
+          else notify("info", "队列中没有重复曲目");
+        }}
         onClear={() => player.setQueue([])}
         onReorder={(from, to) =>
           player.setQueue((prev) => {

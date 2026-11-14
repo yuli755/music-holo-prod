@@ -6,6 +6,7 @@ import { registerPlugin } from "@capacitor/core";
 import { appLocalStore } from "@/lib/appLocalStore";
 import type { LyricLine, MusicInfo, RawPlatformTrack, ResolvedAudioResult } from "@/types/music";
 import { toMusicInfo, trackKey, type PlayMode, type QualityKey } from "@/lib/platforms";
+import { dedupeQueue as dedupeQueueTracks } from "@/lib/queueUtils";
 import { catalogService, libraryService, resolveService } from "@/lib/services";
 import { attachCharTimings, mergeLyrics } from "@/lib/lrcParser";
 import { API, MESSAGE } from "@/lib/constants";
@@ -1312,6 +1313,20 @@ export function usePlayer(deps: PlayerDeps) {
     };
   }, []);
 
+  /**
+   * 一键去重：同一 (平台, 原生 ID) 只保留首次出现的曲目。
+   * 返回移除数量，调用方据此提示（0 = 本来就没有重复）。
+   * 去重后立即落库（App 本地队列），避免刷新又冒出来。
+   */
+  const dedupeQueue = useCallback(() => {
+    const { list: next, removed } = dedupeQueueTracks(queue);
+    if (removed > 0) {
+      setQueue(next);
+      if (isAppRuntime) appLocalStore.setQueue(next);
+    }
+    return removed;
+  }, [queue]);
+
   return {
     // 状态
     currentTrack,
@@ -1347,6 +1362,7 @@ export function usePlayer(deps: PlayerDeps) {
     setPlayMode: setPlayModeDirect,
     changePlaybackRate,
     setQueue,
+    dedupeQueue,
     setAudioSinkId: async (deviceId: string) => {
       const el = audioRef.current as (HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> }) | null;
       if (el && typeof el.setSinkId === "function") {

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { ListMusic, Play, Trash2, X } from "lucide-react";
+import { ListMusic, Play, Trash2, X, ListFilter } from "lucide-react";
 import { RawPlatformTrack } from "@/types/music";
 import { formatTime } from "@/lib/lrcParser";
 import { PLATFORM_MAP, trackKey } from "@/lib/platforms";
@@ -15,6 +15,8 @@ interface QueueDrawerProps {
   onPlay: (index: number) => void;
   onRemove: (index: number) => void;
   onClear: () => void;
+  /** 一键去重：移除同一 (平台, 原生 ID) 的重复曲目 */
+  onDedupe: () => void;
   /** 拖拽排序回调（P1） */
   onReorder: (from: number, to: number) => void;
 }
@@ -28,6 +30,7 @@ export default function QueueDrawer({
   onPlay,
   onRemove,
   onClear,
+  onDedupe,
   onReorder,
 }: QueueDrawerProps) {
   const dragFrom = React.useRef<number | null>(null);
@@ -52,6 +55,15 @@ export default function QueueDrawer({
             播放列表 <span className="text-xs font-normal text-[#999]">({queue.length})</span>
           </div>
           <div className="flex items-center gap-1">
+            <button
+              onClick={onDedupe}
+              data-testid="queue-dedupe"
+              title="移除重复曲目（同一平台同一首歌只留一首）"
+              className="flex min-h-9 items-center gap-1 rounded px-3 py-1 text-xs text-[#999] hover:bg-[#f5f5f5] hover:text-[#c20c0c] active:scale-95"
+            >
+              <ListFilter className="h-3.5 w-3.5" />
+              去重
+            </button>
             <button
               onClick={onClear}
               data-testid="queue-clear"

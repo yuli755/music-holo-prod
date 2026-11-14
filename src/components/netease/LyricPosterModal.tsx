@@ -54,8 +54,31 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number)
   return lines;
 }
 
-/** 主绘制：场景渐变底 + 噪点星点 + 封面 + 当前句歌词（多行） + 曲目信息 + 页脚 */
+/** 海报模版：全息（默认）/ 极简诗意 / 复古磁带 */
+export type PosterTemplate = "holo" | "minimal" | "retro";
+
+export const POSTER_TEMPLATES: Array<{ id: PosterTemplate; label: string; hint: string }> = [
+  { id: "holo", label: "全息", hint: "场景渐变 + 星点 + 封面居中" },
+  { id: "minimal", label: "极简", hint: "纯黑留白 · 衬线大字 · 细线框" },
+  { id: "retro", label: "磁带", hint: "暖纸色 + 磁带轴 + 手写感字体" },
+];
+
+/** 主绘制：按模版分发 */
 async function drawPoster(
+  canvas: HTMLCanvasElement,
+  track: MusicInfo,
+  activeLines: LyricLine[],
+  palette: LyricPosterModalProps["palette"],
+  currentTime: number,
+  template: PosterTemplate
+): Promise<void> {
+  if (template === "minimal") return drawMinimalPoster(canvas, track, activeLines, currentTime);
+  if (template === "retro") return drawRetroPoster(canvas, track, activeLines, currentTime);
+  return drawHoloPoster(canvas, track, activeLines, palette, currentTime);
+}
+
+/** 主绘制：场景渐变底 + 噪点星点 + 封面 + 当前句歌词（多行） + 曲目信息 + 页脚 */
+async function drawHoloPoster(
   canvas: HTMLCanvasElement,
   track: MusicInfo,
   activeLines: LyricLine[],
@@ -209,6 +232,142 @@ async function drawPoster(
   ctx.fillText("MUSIC HOLO", W / 2, H - 40);
 }
 
+/** 极简诗意：纯黑留白 + 细线框 + 衬线大字，配一句翻译 */
+async function drawMinimalPoster(
+  canvas: HTMLCanvasElement,
+  track: MusicInfo,
+  activeLines: LyricLine[],
+  currentTime: number
+): Promise<void> {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  canvas.width = W;
+  canvas.height = H;
+
+  ctx.fillStyle = "#0a0a0f";
+  ctx.fillRect(0, 0, W, H);
+
+  // 细线框：留白即设计
+  ctx.strokeStyle = "rgba(255,255,255,0.14)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(56, 56, W - 112, H - 112);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "rgba(255,255,255,0.42)";
+  ctx.font = '400 24px ui-monospace, "SF Mono", Consolas, monospace';
+  ctx.fillText("L Y R I C S", W / 2, 136);
+
+  const main = activeLines[activeLines.length - 1];
+  if (main) {
+    ctx.fillStyle = "#f5f5f7";
+    ctx.font = '600 62px "Songti SC", "Source Han Serif SC", "STSong", serif';
+    const rows = wrapText(ctx, main.text, W - 240).slice(0, 3);
+    let y = H * 0.42 - (rows.length - 1) * 42;
+    for (const row of rows) {
+      ctx.fillText(row, W / 2, y);
+      y += 92;
+    }
+    if (main.translation) {
+      ctx.fillStyle = "rgba(255,255,255,0.48)";
+      ctx.font = '400 28px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
+      ctx.fillText(main.translation.slice(0, 46), W / 2, y + 18);
+    }
+  }
+
+  ctx.fillStyle = "rgba(255,255,255,0.8)";
+  ctx.font = '600 34px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
+  ctx.fillText(track.name, W / 2, H - 236);
+  ctx.fillStyle = "rgba(255,255,255,0.42)";
+  ctx.font = '400 26px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
+  ctx.fillText(`${track.artist} · ${formatTime(currentTime)} / ${formatTime(track.duration)}`, W / 2, H - 186);
+  ctx.fillStyle = "rgba(255,255,255,0.22)";
+  ctx.font = '700 22px ui-monospace, "SF Mono", Consolas, monospace';
+  ctx.fillText("MUSIC HOLO", W / 2, H - 96);
+}
+
+/** 复古磁带：暖纸色 + 颗粒 + 虚线框 + 两个磁带轴 */
+async function drawRetroPoster(
+  canvas: HTMLCanvasElement,
+  track: MusicInfo,
+  activeLines: LyricLine[],
+  currentTime: number
+): Promise<void> {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  canvas.width = W;
+  canvas.height = H;
+
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, "#f2e5cf");
+  bg.addColorStop(1, "#e2cfae");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // 纸面颗粒（固定种子，导出稳定）
+  let seed = 20240101;
+  const rnd = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 700; i++) {
+    const x = rnd() * W;
+    const y = rnd() * H;
+    ctx.fillStyle = `rgba(90,70,45,${0.015 + rnd() * 0.045})`;
+    ctx.fillRect(x, y, 2, 2);
+  }
+
+  ctx.strokeStyle = "rgba(90,70,45,0.42)";
+  ctx.lineWidth = 3;
+  ctx.setLineDash([12, 10]);
+  ctx.strokeRect(54, 54, W - 108, H - 108);
+  ctx.setLineDash([]);
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "rgba(90,70,45,0.75)";
+  ctx.font = '700 26px ui-monospace, "SF Mono", Consolas, monospace';
+  ctx.fillText("♪  S I D E   A", W / 2, 136);
+
+  const main = activeLines[activeLines.length - 1];
+  if (main) {
+    ctx.fillStyle = "#3a2d1f";
+    ctx.font = '600 56px "KaiTi", "STKaiti", "Songti SC", serif';
+    const rows = wrapText(ctx, main.text, W - 220).slice(0, 4);
+    let y = H * 0.33;
+    for (const row of rows) {
+      ctx.fillText(row, W / 2, y);
+      y += 84;
+    }
+    if (main.translation) {
+      ctx.fillStyle = "rgba(70,55,35,0.6)";
+      ctx.font = '400 28px "KaiTi", "STKaiti", serif';
+      ctx.fillText(main.translation.slice(0, 42), W / 2, y + 14);
+    }
+  }
+
+  // 磁带双轴
+  for (const rx of [W / 2 - 150, W / 2 + 150]) {
+    const ry = H - 336;
+    ctx.strokeStyle = "rgba(90,70,45,0.5)";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(rx, ry, 44, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(rx, ry, 12, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = "#3a2d1f";
+  ctx.font = '700 36px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
+  ctx.fillText(track.name, W / 2, H - 190);
+  ctx.fillStyle = "rgba(70,55,35,0.66)";
+  ctx.font = '400 26px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
+  ctx.fillText(`${track.artist} · ${formatTime(currentTime)}`, W / 2, H - 140);
+  ctx.fillStyle = "rgba(70,55,35,0.38)";
+  ctx.font = '700 22px ui-monospace, "SF Mono", Consolas, monospace';
+  ctx.fillText("MUSIC HOLO", W / 2, H - 88);
+}
+
 /**
  * 歌词海报：把当前曲目 + 当前句歌词渲染成 1080×1440 可分享图片。
  * 配色取自当前歌词场景；封面走站内 /api/img 代理（同源 + CORS 头，画布不被污染）。
@@ -218,6 +377,8 @@ export default function LyricPosterModal({ track, lyrics, activeIndex, currentTi
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [busy, setBusy] = useState(true);
   const [tainted, setTainted] = useState(false);
+  /** 海报模版：切换即重绘（canvas 全量重画，成本可忽略） */
+  const [template, setTemplate] = useState<PosterTemplate>("holo");
 
   // 上下文里的歌词窗口：当前句 + 前两句
   const activeLines = lyrics.slice(Math.max(0, activeIndex - 2), Math.max(0, activeIndex) + 1).filter((l) => l.text);
@@ -228,14 +389,14 @@ export default function LyricPosterModal({ track, lyrics, activeIndex, currentTi
     let cancelled = false;
     setBusy(true);
     void (async () => {
-      await drawPoster(canvas, track, activeLines, palette, currentTime);
+      await drawPoster(canvas, track, activeLines, palette, currentTime, template);
       if (!cancelled) setBusy(false);
     })();
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [track, activeIndex, palette.from]);
+  }, [track, activeIndex, palette.from, template]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -250,7 +411,8 @@ export default function LyricPosterModal({ track, lyrics, activeIndex, currentTi
       const url = canvas.toDataURL("image/png");
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${track.name}-${track.artist}-歌词海报.png`;
+      const tplLabel = POSTER_TEMPLATES.find((t) => t.id === template)?.label ?? "全息";
+      a.download = `${track.name}-${track.artist}-歌词海报-${tplLabel}.png`;
       a.click();
     } catch {
       setTainted(true);
@@ -282,6 +444,24 @@ export default function LyricPosterModal({ track, lyrics, activeIndex, currentTi
             <X className="h-4 w-4" />
           </button>
         </div>
+        <div className="flex items-center gap-1 border-b border-white/10 px-4 py-2">
+          <span className="mr-1 text-[10px] font-semibold text-white/40">模版</span>
+          {POSTER_TEMPLATES.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setTemplate(t.id)}
+              title={t.hint}
+              aria-pressed={template === t.id}
+              className={`rounded-full px-3 py-1 text-[11px] transition ${
+                template === t.id
+                  ? "bg-white text-[#12101a] font-bold"
+                  : "bg-white/10 text-white/70 hover:bg-white/20"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
         <div className="relative min-h-0 flex-1 overflow-auto p-4">
           <canvas
             ref={canvasRef}
@@ -304,7 +484,7 @@ export default function LyricPosterModal({ track, lyrics, activeIndex, currentTi
                 onClick={() => {
                   setTainted(false);
                   const c = canvasRef.current;
-                  if (c) void drawPoster(c, track, activeLines, palette, currentTime);
+                  if (c) void drawPoster(c, track, activeLines, palette, currentTime, template);
                 }}
                 className="flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs text-white/80 hover:bg-white/20"
               >

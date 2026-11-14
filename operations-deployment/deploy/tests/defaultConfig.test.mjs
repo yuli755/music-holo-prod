@@ -59,6 +59,7 @@ check("公开直链兜底默认开", DEFAULT_CONFIG.client.publicFallback, true)
 check("音量 100%", DEFAULT_CONFIG.client.volume, 1);
 check("播放模式为顺序播放", DEFAULT_CONFIG.client.playMode, "order");
 check("倍速 1x", DEFAULT_CONFIG.client.playbackRate, 1);
+check("默认均衡器原声", DEFAULT_CONFIG.client.eqPreset, "flat");
 check("舞台场景自动匹配", DEFAULT_CONFIG.client.stageScene, "auto");
 check("动效档位 on", DEFAULT_CONFIG.client.motionTier, "on");
 check("歌词字号特大档", DEFAULT_CONFIG.client.stageLyricSize, 3);

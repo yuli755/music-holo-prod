@@ -7,6 +7,7 @@ import {
 } from "./floatingLyric.ts";
 import { DEFAULT_CLIENT_CONFIG } from "./defaultConfig.ts";
 import { LYRIC_SCENE_LIST, type LyricSceneId } from "./lyricScene.ts";
+import { EQ_PRESET_IDS, DEFAULT_EQ_PRESET, type EqPresetId } from "./audioEq.ts";
 
 /**
  * 舞台歌词配色 key（与浮窗歌词色板共用一套体系，见 floatingLyric.FLOATING_COLOR_STYLES）。
@@ -64,6 +65,11 @@ export interface PersistedSettings {
   playMode: PlayMode;
   /** 播放倍速 */
   playbackRate: number;
+  /**
+   * 音效均衡器预设（Web Audio 三段 EQ）：
+   * 只影响输出音色，不改动频谱可视化数据源之外的任何链路。
+   */
+  eqPreset: EqPresetId;
   /** 是否启用桌面悬浮歌词 */
   floatingLyric: boolean;
   /** 悬浮歌词美学与后台保活配置（与设置中心共用同一份） */
@@ -369,6 +375,10 @@ function normalize(raw: Partial<PersistedSettings>): PersistedSettings {
     // 速度倍率夹取到合法区间，防止手改 localStorage 写入异常值
     stageAnimSpeed: Math.min(2, Math.max(0.5, typeof raw.stageAnimSpeed === "number" ? raw.stageAnimSpeed : 1)),
     // 自定义背景图：非字符串 → 空；超 ~2MB 的 dataURL 视为异常数据丢弃（防 localStorage 膨胀）
+    // 均衡器预设：白名单外的手改值一律回落"原声"
+    eqPreset: EQ_PRESET_IDS.includes(raw.eqPreset as EqPresetId)
+      ? (raw.eqPreset as EqPresetId)
+      : DEFAULT_EQ_PRESET,
     stageBgDataUrl:
       typeof raw.stageBgDataUrl === "string" && raw.stageBgDataUrl.length <= 2_800_000 ? raw.stageBgDataUrl : "",
     stageBgMotion: raw.stageBgMotion !== false,

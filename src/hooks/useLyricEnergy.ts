@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { createEqChain } from "@/lib/audioEq";
 
 /** 歌词律动的能量读数（0~1，均经攻击/释放平滑） */
 export interface LyricEnergy {
@@ -47,10 +48,16 @@ function ensureShared(audio: HTMLAudioElement): Shared | null {
     if (!ctx || !analyser) {
       ctx = new AudioContext();
       const source = ctx.createMediaElementSource(audio);
+      // 三段均衡器插在 source 与 analyser 之间：既不改动频谱读取口径
+      // （Analyser 取的是 EQ 之后的信号），也让用户调音立刻作用于输出。
+      const eq = createEqChain(ctx);
       analyser = ctx.createAnalyser();
       analyser.fftSize = 256;
       analyser.smoothingTimeConstant = 0.72;
-      source.connect(analyser);
+      source.connect(eq.bass);
+      eq.bass.connect(eq.mid);
+      eq.mid.connect(eq.treble);
+      eq.treble.connect(analyser);
       analyser.connect(ctx.destination);
       anyAudio.__holoCtx = ctx;
       anyAudio.__holoAnalyser = analyser;

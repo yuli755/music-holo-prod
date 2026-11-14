@@ -60,6 +60,7 @@ import { DEFAULT_CONFIG, serializeDefaultConfig } from "@/lib/defaultConfig";
 import type { FloatingLyricSettings } from "@/lib/floatingLyric";
 import type { HoloThemeOption } from "@/components/netease/HoloThemeSwitch";
 import { QUALITY_OPTIONS, type PlayMode, type QualityKey } from "@/lib/platforms";
+import { EQ_PRESETS } from "@/lib/audioEq";
 import { DATA_FLOW_STEPS, HISTORY_MODE, PLAY_MODE, RESOLVE_STRATEGY, type HistoryMode } from "@/lib/constants";
 import { errMsg } from "@/lib/errors";
 import { isAppRuntime, clearLocalAuth, appFetch, readLocalAvatar, writeLocalAvatar } from "@/lib/appRuntime";
@@ -951,6 +952,29 @@ export function SettingsPage({
                     }`}
                   >
                     {r}x
+                  </button>
+                ))}
+              </div>
+            </SettingRow>
+            <SettingRow
+              icon={Waves}
+              title="音效均衡器"
+              desc={EQ_PRESETS.find((p) => p.id === appSettings.eqPreset)?.hint ?? "三段均衡 · 切换即时生效"}
+            >
+              <div className="flex flex-wrap gap-1.5">
+                {EQ_PRESETS.map((p) => (
+                  <button
+                    key={p.id}
+                    onClick={() => patchSettings({ eqPreset: p.id })}
+                    title={p.hint}
+                    aria-pressed={appSettings.eqPreset === p.id}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] transition ${
+                      appSettings.eqPreset === p.id
+                        ? "border-[var(--holo-red)] bg-[color-mix(in_srgb,var(--holo-red)_8%,white)] font-bold text-[var(--holo-red)]"
+                        : "border-[#e4e6ef] text-[#6b6f83] hover:border-[#cdd1e0]"
+                    }`}
+                  >
+                    {p.label}
                   </button>
                 ))}
               </div>

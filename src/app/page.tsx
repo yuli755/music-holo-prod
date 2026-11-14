@@ -28,6 +28,7 @@ import {
 } from "@/lib/constants";
 import { sourceService } from "@/lib/services";
 import { loadSession, loadSettings, saveSession, saveSettings, useSettings, type HoloThemeId } from "@/lib/settings";
+import { setEqPreset } from "@/lib/audioEq";
 
 import { useToast } from "@/hooks/useToast";
 import { useViewTransition } from "@/hooks/useViewTransition";
@@ -97,6 +98,15 @@ export default function MusicHoloApp() {
   const { toast, notify } = useToast();
   /** 全局偏好（含悬浮歌词 / 歌词页配置）：设置中心改动后各处实时同步 */
   const [appSettings] = useSettings();
+  /**
+   * 均衡器预设 → Web Audio 链路。
+   * 设置中心里切预设写 localStorage 后由这里转发给音频模块；
+   * 若音频链路尚未建立（未播放过），设置会先记录在模块里，
+   * 下次建链时自动继承，不会出现"先调音后播放却没生效"。
+   */
+  useEffect(() => {
+    setEqPreset(appSettings.eqPreset);
+  }, [appSettings.eqPreset]);
   // 开发校验辅助：?view=... 直达指定视图（如 settings），便于无头浏览器检验，生产路径不受影响
   const [bootView] = useState<ViewKey | null>(() =>
     typeof window === "undefined" ? null : (new URLSearchParams(window.location.search).get("view") as ViewKey | null)

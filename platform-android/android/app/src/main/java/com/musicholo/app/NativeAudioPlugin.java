@@ -95,33 +95,66 @@ public class NativeAudioPlugin extends Plugin {
         return player != null;
     }
 
+    /**
+     * Media3 规定所有 Player 调用必须发生在创建它的线程上。
+     * 插件方法跑在 CapacitorPlugins 线程，而 MediaSession 回调 / Activity.onDestroy
+     * 来自主线程，直接调用会抛 "Player is accessed on the wrong thread" 并闪退
+     * （真机 2026-11-17 01:40–01:52 连续 6 次崩溃即此原因）。统一切回播放器线程。
+     */
+    private static void onPlayerThread(ExoPlayer p, Runnable action) {
+        Looper looper = p.getApplicationLooper();
+        if (Looper.myLooper() == looper) action.run();
+        else new Handler(looper).post(action);
+    }
+
     /** 原生直接暂停（后台媒体键专用，不经过网页） */
     public void nativePause() {
-        if (player != null) player.pause();
+        final ExoPlayer p = player;
+        if (p != null) onPlayerThread(p, p::pause);
     }
 
     /** 原生直接播放（后台媒体键专用，不经过网页） */
     public void nativePlay() {
-        if (player != null) player.play();
+        final ExoPlayer p = player;
+        if (p != null) onPlayerThread(p, p::play);
     }
 
     /** 原生直接跳到下一首；没有下一首时返回 false */
     public boolean nativeSeekNext() {
-        if (player == null || !player.hasNextMediaItem()) return false;
-        player.seekToNextMediaItem();
+        final ExoPlayer p = player;
+        if (p == null) return false;
+        if (p.getApplicationLooper() == Looper.myLooper()) {
+            if (!p.hasNextMediaItem()) return false;
+            p.seekToNextMediaItem();
+            return true;
+        }
+        // 跨线程时乐观返回：媒体键走原生路径，不在主线程同步等待播放器线程
+        onPlayerThread(p, () -> {
+            if (p.hasNextMediaItem()) p.seekToNextMediaItem();
+        });
         return true;
     }
 
     /** 原生直接跳到上一首；没有上一首时返回 false */
     public boolean nativeSeekPrevious() {
-        if (player == null || !player.hasPreviousMediaItem()) return false;
-        player.seekToPreviousMediaItem();
+        final ExoPlayer p = player;
+        if (p == null) return false;
+        if (p.getApplicationLooper() == Looper.myLooper()) {
+            if (!p.hasPreviousMediaItem()) return false;
+            p.seekToPreviousMediaItem();
+            return true;
+        }
+        onPlayerThread(p, () -> {
+            if (p.hasPreviousMediaItem()) p.seekToPreviousMediaItem();
+        });
         return true;
     }
 
     /** 原生直接定位到指定毫秒 */
     public void nativeSeekTo(long positionMs) {
-        if (player != null) player.seekTo(Math.max(0, positionMs));
+        final ExoPlayer p = player;
+        final long target = Math.max(0, positionMs);
+        if (p != null) onPlayerThread(p, () -> p.seekTo(target));
     }
 
     private ExoPlayer ensurePlayer() {
@@ -279,8 +312,11 @@ public class NativeAudioPlugin extends Plugin {
     }
 
     @Override protected void handleOnDestroy() {
-        handler.removeCallbacksAndMessages(null);
-        if (player != null) { player.release(); player = null; }
+        if (handler != null) handler.removeCallbacksAndMessages(null);
+        final ExoPlayer p = player;
+        player = null;
+        // release() 同样受线程约束：onDestroy 在主线程，播放器在 CapacitorPlugins 线程
+        if (p != null) onPlayerThread(p, p::release);
         // 清掉静态单例：否则 service 会拿到已销毁插件的引用
         if (instance == this) instance = null;
         super.handleOnDestroy();

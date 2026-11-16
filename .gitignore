@@ -45,4 +45,10 @@ platform-android/android/.gradle/
 *.out
 *.trace
 *.har
+.idea/
+.playwright-mcp/
+
+# 真机验收截图（adb screencap 再生，不入库）
+platform-android/android/device-*.png
+platform-android/android/device-*.jpg
 

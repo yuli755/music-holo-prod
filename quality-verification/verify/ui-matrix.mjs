@@ -15,6 +15,8 @@ import { chromium } from 'playwright';
 const BASE = process.env.BASE || 'http://localhost:3001';
 const TAG = process.env.TAG || (BASE.includes('3211') ? 'dev' : 'prod');
 const SHOTS = 'quality-verification/verify/shots';
+/** 搜索列表行：桌面是 li.cursor-pointer，窄屏是 SwipeRow 的「播放 {歌名}」按钮 */
+const ROW = 'li.cursor-pointer, [role="button"][aria-label^="播放 "]';
 
 const results = [];
 const check = (name, ok, detail = '') => {
@@ -97,11 +99,11 @@ try {
   let rowCount = 0;
   for (let i = 0; i < 10 && rowCount === 0; i++) {
     await page.waitForTimeout(3000);
-    rowCount = await page.locator('li.cursor-pointer').locator('visible=true').count();
+    rowCount = await page.locator(ROW).locator('visible=true').count();
   }
   info(`搜索完成 rows=${rowCount}`);
 
-  await visible('li.cursor-pointer').click();
+  await visible(ROW).click();
   let progressA = -1;
   for (let i = 0; i < 7 && progressA <= 0; i++) {
     await page.waitForTimeout(i === 0 ? 7000 : 4000);
@@ -164,38 +166,49 @@ try {
     check('加入队列', false, '定位/交互异常：' + String(e).slice(0, 100));
   }
 
-  /* ---------- 3 定时关闭（播放条「更多」→ 面板 15分 档 → 取消） ---------- */
+  /* ---------- 3 定时关闭（窄屏入口在设置中心「播放」的睡眠定时，操作面板已不含此档） ---------- */
   try {
-    await visible('button[aria-label="歌曲操作面板"]').click();
-    await page.waitForTimeout(900);
-    const sleep15 = dlg.locator('button:has-text("15分")').first();
+    await page.locator('nav[aria-label="移动端底部导航"] button[aria-label="设置"]').first().click();
+    await page.waitForTimeout(1000);
+    await page.locator('nav[aria-label="设置分类"] button').filter({ hasText: /^播放$/ }).first().click();
+    await page.waitForTimeout(1000);
+    const sleep15 = page.locator('button').filter({ hasText: /^15 分钟$/ }).first();
+    await sleep15.scrollIntoViewIfNeeded().catch(() => {});
     if (!(await sleep15.count())) {
-      check('定时关闭-选中', false, '面板内未见「15分」定时档（面板文案：' + (((await dlg.textContent()) || '').replace(/\s+/g, ' ').slice(0, 60)) + '）');
+      check('定时关闭-选中', false, '播放设置内未见「15 分钟」睡眠定时档');
       check('定时关闭-取消', false, '连锁跳过');
     } else {
       await sleep15.click();
       await page.waitForTimeout(700);
-      const pressed = await sleep15.getAttribute('aria-pressed');
-      const cancelBtn = dlg.locator('xpath=.//span[text()="定时关闭"]/following-sibling::div[1]//button[normalize-space(string())="关闭"]');
+      const active = ((await sleep15.getAttribute('class')) || '').includes('font-bold');
+      const group = sleep15.locator('..');
+      const cancelBtn = group.locator('button').filter({ hasText: /^关闭$/ }).first();
       const hasCancel = await cancelBtn.count();
-      check('定时关闭-选中', pressed === 'true' && hasCancel > 0,
-        `▷15分 aria-pressed=${pressed}，「关闭」档出现=${hasCancel > 0}`);
+      check('定时关闭-选中', active && hasCancel > 0, `15 分钟选中=${active}，「关闭」档同排=${hasCancel > 0}`);
       await shot('04-sleep-on');
 
-      await cancelBtn.first().click();
+      await cancelBtn.click();
       await page.waitForTimeout(700);
-      const pressed2 = await sleep15.getAttribute('aria-pressed');
-      check('定时关闭-取消', pressed2 === 'false', `再点「关闭」后 15分 aria-pressed=${pressed2}`);
-      await dlg.locator('button[aria-label="关闭面板"]').click().catch(() => {});
-      await page.waitForTimeout(400);
+      const active2 = ((await sleep15.getAttribute('class')) || '').includes('font-bold');
+      check('定时关闭-取消', !active2, `点「关闭」后 15 分钟选中=${active2}`);
+      await shot('04-sleep-off');
     }
   } catch (e) {
     check('定时关闭-选中', false, '定位/交互异常：' + String(e).slice(0, 100));
     check('定时关闭-取消', false, '连锁异常');
   }
+  // 回到发现页，seek 要点播放条进度条（设置页会把主列表让位）
+  await page.locator('nav[aria-label="移动端底部导航"] button[aria-label="发现"]').first().click().catch(() => {});
+  await page.waitForTimeout(1500);
 
   /* ---------- 4 进度条 seek（点击 60% 处 → aria-valuenow 跳变，mediaSeek 语义） ---------- */
   try {
+    // 更新/安装提示浮条固定在 bottom-[128px] z-[75]，正好压在播放条进度条上；先关掉再点
+    for (const label of ['稍后', '不再提示']) {
+      const b = page.locator(`button[aria-label="${label}"]`).locator('visible=true').first();
+      if (await b.count().catch(() => 0)) await b.click().catch(() => {});
+    }
+    await page.waitForTimeout(500);
     const slider = footerSlider();
     // 等 duration 就绪（aria-valuemax > 0），否则 seekFromEvent 直接 return
     let dur = 0;
@@ -205,10 +218,20 @@ try {
     }
     const before = Number(await slider.getAttribute('aria-valuenow'));
     const box = await slider.boundingBox();
+    const diag = await page.evaluate(() => {
+      const els = [...document.querySelectorAll('[role="slider"][aria-label="播放进度"]')];
+      return {
+        n: els.length,
+        rects: els.map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => Math.round(v)); }),
+        topAtFooter: (() => { const e = document.elementFromPoint(215, 770); return e ? (e.tagName + ' ' + (e.getAttribute('aria-label') || '') + ' ' + (e.className || '').toString().slice(0, 40)) : 'none'; })(),
+      };
+    });
+    info(`seek 诊断: ${JSON.stringify(diag)} box=${JSON.stringify(box)}`);
     if (dur <= 0 || !box) {
       check('进度条-seek', false, `duration 未就绪 max=${dur}`);
     } else {
-      await slider.click({ position: { x: Math.round(box.width * 0.6), y: Math.round(box.height / 2) } });
+      await slider.click({ position: { x: Math.round(box.width * 0.6), y: Math.round(box.height / 2) }, timeout: 5000 });
+      await shot('05-seek-click');
       const target = dur * 0.6;
       let now = before;
       for (let i = 0; i < 8; i++) {

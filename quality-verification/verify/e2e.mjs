@@ -49,7 +49,7 @@ const search = await page.evaluate(() => ({
 check('搜索出结果', /共\s*\d+\s*条/.test(search.t) && search.rows > 0, `${search.t.slice(0, 46)} rows=${search.rows}`);
 
 /* 3 播放（音频用 new Audio() 不挂 DOM，用进度条 aria-valuenow 递增证明在播放） */
-const row = page.locator('li.cursor-pointer').locator('visible=true').first();
+const row = page.locator('li.cursor-pointer, [role="button"][aria-label^="播放 "]').locator('visible=true').first();
 await row.click();
 // 平台侧偶发 504 / 首次解析慢：给足起播窗口，分批探测
 let progressA = -1;
@@ -70,8 +70,22 @@ const footerText = await page.evaluate(() => ([...document.querySelectorAll('foo
 check('播放启动（进度递增）', progressB > progressA && progressB > 0, `${progressA}s → ${progressB}s | ${footerText}`);
 const play1 = { t: progressB };
 
-/* 4 歌曲操作面板 + 音质音源（从播放条「更多」进入，此时歌词页尚未打开） */
-const more = page.locator('button[aria-label="歌曲操作面板"]').first();
+/* 4 歌词页（先开舞台：歌曲操作面板入口在舞台顶栏，播放条已不再挂「更多」） */
+await page.locator('button[aria-label="展开全屏歌词"]').locator('visible=true').first().click();
+await page.waitForTimeout(3000);
+await shot('04-stage');
+const stage = await page.evaluate(() => {
+  const lines = [...document.querySelectorAll('.holo-stage-lyric p')].map(n => n.textContent.trim()).filter(x => x.length > 1);
+  return {
+    open: !!document.querySelector('.holo-stage-lyric'),
+    lineCount: lines.length,
+    sample: lines.slice(0, 3),
+  };
+});
+check('歌词页打开', stage.open, `歌词行=${stage.lineCount} ${JSON.stringify(stage.sample)}`);
+
+/* 5 歌曲操作面板 + 音质音源（从舞台顶栏「更多」进入） */
+const more = page.locator('button[aria-label="歌曲操作面板"]').locator('visible=true').first();
 if (await more.count()) {
   await more.click();
   await page.waitForTimeout(1500);
@@ -92,38 +106,28 @@ if (await more.count()) {
     const curSources = (qtext.match(/当前播放中/g) || []).length;
     const platforms = (qtext.match(/网易云|QQ|酷狗|酷我|匹配 \d+/g) || []).length;
     check('音质音源面板', qOpen && curSources === 1, `当前源=${curSources} 平台命中=${platforms} | ${qtext.slice(0, 110)}`);
-    await page.keyboard.press('Escape');
+    await qdlg.locator('button[aria-label="关闭"], button[aria-label="关闭面板"]').first().click().catch(() => {});
+    await page.waitForTimeout(800);
   } else check('音质音源面板', false, '入口不可见');
-} else check('歌曲操作面板', false, '更多按钮不可见');
+} else check('歌曲操作面板', false, '舞台顶栏更多按钮不可见');
 
-/* 5 歌词页 */
-await page.locator('button[aria-label="展开全屏歌词"]').locator('visible=true').first().click();
-await page.waitForTimeout(3000);
-await shot('04-stage');
-const stage = await page.evaluate(() => {
-  const t = document.body.textContent || '';
-  const lines = [...document.querySelectorAll('.holo-stage-lyric p')].map(n => n.textContent.trim()).filter(x => x.length > 1);
-  return {
-    open: !!document.querySelector('.holo-stage-lyric'),
-    lineCount: lines.length,
-    sample: lines.slice(0, 3),
-  };
-});
-check('歌词页打开', stage.open, `歌词行=${stage.lineCount} ${JSON.stringify(stage.sample)}`);
-
-/* 5 三视图 */
+/* 6 三视图（窄屏顶栏按设计隐藏视图 pill，切宽屏验证） */
+await page.setViewportSize({ width: 1280, height: 900 });
+await page.waitForTimeout(1200);
 const views = [];
-for (const [label, tag] of [['黑胶唱片', 'vinyl'], ['巨幅封面', 'cover'], ['单栏歌词', 'lyric']]) {
+for (const [label, tag, expect] of [['巨幅封面', 'cover', 'cover'], ['黑胶唱片', 'vinyl', 'vinyl'], ['单栏歌词', 'lyric', 'none-column']]) {
   const b = page.locator(`button[aria-label="${label}"]`).locator('visible=true').first();
   const has = await b.count();
   if (!has) { views.push(`${tag}:缺失`); continue; }
   await b.click();
   await page.waitForTimeout(1400);
-  await shot(`05-view-${tag}`);
+  await shot(`07-view-${tag}`);
   const prop = await page.evaluate(() => document.querySelector('.stage-prop-root')?.getAttribute('data-prop') || 'none-column');
-  views.push(`${tag}:${prop}`);
+  views.push(`${tag}:${prop}${prop === expect ? '' : '(不符)'}`);
 }
-check('三视图切换', views.length === 3 && views.every(v => !v.includes('缺失')), views.join(' | '));
+check('三视图切换', views.length === 3 && views.every(v => !v.includes('缺失') && !v.includes('不符')), views.join(' | '));
+await page.setViewportSize({ width: 430, height: 900 });
+await page.waitForTimeout(1200);
 
 /* 6 评论 */
 const commentTab = page.locator('button[aria-label="评论"]').locator('visible=true').first();
@@ -140,13 +144,20 @@ if (await commentTab.count()) {
 } else check('评论加载', false, '评论页签不可见');
 
 
-/* 8 播放复核（歌词页内，进度条仍在走） */
+/* 8 播放复核（歌词页内：同一首仍在走，4 秒窗口内至少前进 2 秒） */
 await page.waitForTimeout(2500);
-const progressC = await page.evaluate(() => {
+const sample = () => page.evaluate(() => {
   const s = document.querySelector('[role="slider"][aria-label="播放进度"]');
-  return s ? Number(s.getAttribute('aria-valuenow')) : -1;
+  const titleBtn = Array.from(document.querySelectorAll('button[title]')).find((b) => {
+    const t = b.getAttribute('title') || '';
+    return t.startsWith('展开《') && t.endsWith('播放器');
+  });
+  return { progress: s ? Number(s.getAttribute('aria-valuenow')) : -1, title: (titleBtn?.textContent || '').trim() };
 });
-check('播放持续未中断', progressC > play1.t, `${play1.t}s → ${progressC}s`);
+const s1 = await sample();
+await page.waitForTimeout(4000);
+const s2 = await sample();
+check('播放持续未中断', s1.title === s2.title && s2.progress >= s1.progress + 2, `${s1.title} ${s1.progress}s → ${s2.title} ${s2.progress}s`);
 await shot('09-final');
 
 check('页面零JS异常', pageErrors.length === 0, pageErrors.slice(0, 3).join(' || '));

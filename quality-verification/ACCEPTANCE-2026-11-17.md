@@ -2,26 +2,29 @@
 
 ## 结论
 
-Web 端验收全部通过；Android 端构建、打包、静态元数据校验通过，真机运行时验收**未执行**（无线调试未配对成功，设备端连接被拒）。
+Web 端验收全部通过；Android 端构建、打包、静态元数据校验通过，真机安装与启动、后台媒体控制、歌单广场/歌手专区/风格大厅均已实测通过。真机「通知栏拖进度条」与「退出 Activity」两条路径在无线调试中途断开时未能复测，标记为未执行。
 
 | 端 | 项目 | 结果 |
 |---|---|---|
-| Web | 单元测试 `npm test` | 通过（退出码 0） |
+| Web | 单元测试 `npm test` | 通过（退出码 0，含新增歌单/歌手映射测试 13 项） |
 | Web | TypeScript `npm run typecheck` | 通过（无错误输出） |
-| Web | 浏览器 e2e（430px / 1280px 混合） | 10/10 |
+| Web | 浏览器 e2e（430px / 1280px 混合） | 10/10（prod 容器） |
 | Web | API 冒烟 | 26/26 |
 | Web | UI 功能矩阵 | 10/10 |
 | Web | 自动续播专项探针 | 18/18 |
-| Android | `clean assembleDebug` | BUILD SUCCESSFUL（52s，97 tasks） |
+| Android | `clean assembleDebug` | BUILD SUCCESSFUL |
 | Android | APK 元数据 / 哈希 | 通过 |
-| Android | 真机安装与运行时验收 | 未执行（见「未执行项与复现命令」） |
+| Android | 真机安装与启动（保留数据） | 通过（`install -r`，02:25:23） |
+| Android | 后台媒体键（暂停/播放/下一首） | 通过（无 FATAL） |
+| Android | 歌单广场 / 歌手专区 / 风格大厅 | 通过（真机截图见「Android 真机运行时」） |
+| Android | 通知栏拖进度条 / 退出 Activity | 未执行（无线调试断开，见「未执行项与复现命令」） |
 
 ## 环境
 
 - 生产容器：`music-aggregator-app`（`http://localhost:3001`），`GET /api/health` → `{"ok":true}`。
 - 浏览器：Chrome（`C:\Program Files\Google\Chrome\Application\chrome.exe`），Playwright 1.64.1（`quality-verification/verify`）。
 - Android 构建：JDK 21（`D:/JAVA/JDK/jdk-21`）、SDK `D:/SDK/APK`（build-tools 36.0.0、compileSdk 36）。
-- 设备：Redmi K40S / Android 14，`192.168.0.194`，无线调试端口 `42971`（用户提供）。
+- 设备：Redmi K40S / Android 14，`192.168.0.194`；无线调试连接方式为 mDNS transport（`adb-cd2bf940-TDYooR._adb-tls-connect._tcp`），直连端口在多轮测试中多次被系统关闭。
 
 ## Web 端已执行验证
 
@@ -121,34 +124,68 @@ JAVA_HOME="D:/JAVA/JDK/jdk-21" ./gradlew clean assembleDebug
 
 `platform-android/android/app/build/outputs/apk/debug/app-debug.apk`
 
-- 时间：2026-11-17 00:37
-- 大小：8,724,841 字节
-- SHA-256：`b1a7d45cdfeab11a8e66085e75aaa1b245d29b026fe293bc56df9d8afb3bf5a9`
+- 时间：2026-11-17 02:25（重打包，含播放器线程修复与歌单广场修复）
+- 大小：9,117,310 字节
+- SHA-256：`1f2f734fd102c3fe268ad32c136f1e898e382242afb9bc95748d4df534db0ce6`
 - 包名 `com.musicholo.app`，versionCode 1 / versionName 1.0
 - minSdk 24 / targetSdk 36 / compileSdk 36
 - 权限含 INTERNET、READ_MEDIA_AUDIO、FOREGROUND_SERVICE、FOREGROUND_SERVICE_MEDIA_PLAYBACK、POST_NOTIFICATIONS、WAKE_LOCK、SYSTEM_ALERT_WINDOW 等
 
-## 未执行项与复现命令
+上一轮（修复前）产物：8,724,841 字节，SHA-256 `b1a7d45cdfeab11a8e66085e75aaa1b245d29b026fe293bc56df9d8afb3bf5a9`。
 
-### Android 真机运行时验收
+### 3. 旧版崩溃日志与修复
 
-现状与证据：
+设备 `logcat -b crash` 记录 2026-11-17 01:40–01:52 连续 6 次：
 
-1. 设备 `192.168.0.194` ping 通（1 发 1 收，118ms）。
-2. `adb mdns services` 曾发现 `_adb-tls-connect._tcp 192.168.0.194:42971`。
-3. `adb connect 192.168.0.194:42971` 持续返回 `failed to connect`，`adb devices` 无设备；随后端口变为 `ECONNREFUSED`，mDNS 服务消失（无线调试已随息屏/切换关闭）。
-
-未执行：APK 安装、启动、真机搜索/播放/歌词/队列/后台播放/通知栏控制等运行时验收。
-
-下一步（设备端保持无线调试界面常亮）：
-
-```bash
-D:/SDK/APK/platform-tools/adb.exe pair 192.168.0.194:<配对端口> <6位配对码>
-D:/SDK/APK/platform-tools/adb.exe connect 192.168.0.194:<连接端口>
-D:/SDK/APK/platform-tools/adb.exe install -r platform-android/android/app/build/outputs/apk/debug/app-debug.apk
+```text
+IllegalStateException: Player is accessed on the wrong thread.
+Current thread: 'main' Expected thread: 'CapacitorPlugins'
+  at NativeAudioPlugin.handleOnDestroy(NativeAudioPlugin.java:283)   # release()
+  at NativeAudioPlugin.nativeSeekTo(NativeAudioPlugin.java:124)      # BackgroundAudioService$2.onSeekTo
 ```
 
-配对端口与 6 位配对码来自手机「使用配对码配对设备」弹窗；连接端口来自「无线调试」主界面。拿到配对码后即可继续执行真机验收。
+修复（提交 `a5d7137`）：新增 `onPlayerThread(...)`，play/pause/seek/next/prev/release 全部投递回播放器线程。
+
+### 4. 真机安装与运行
+
+- `adb install -r`：`Success`，`lastUpdateTime=2026-11-17 02:25:23`，`firstInstallTime` 保持 2026-10-31 16:46:37（数据保留）。
+- 启动后 PID 14771 存活，`logcat -b crash` 为空，无 FATAL。
+- 后台媒体 `cmd media_session dispatch pause/play/next`：无 `wrong thread`，曲目正常推进。
+
+### 5. 歌单广场 / 歌手专区 / 风格大厅（本次修复）
+
+真机旧包表现为 `Unexpected token '<', "<!DOCTYPE"... is not valid JSON`：这三个入口直接 `fetch('/api/...')`，而 APK 内是静态导出、无 API 路由。
+
+修复（提交 `9c539c0`）：组件改走 `catalogService`，App 端由 NetEase 适配器直连上游（`/api/playlist/list`、`/api/artist/top|list`），Web 端仍走原有 API 路由。
+
+真机实测（重装后同一设备，2026-11-17 02:26–02:28）：
+
+- 歌单广场：分类页签 + 24 个歌单卡片，封面与播放量正常，例如「扩次元日语潮流神曲」9万、「欧美R&B」11万。
+- 歌手专区：全部热门 24 位歌手，林俊杰（605 首）、陈奕迅（1865 首）、薛之谦、孙燕姿等头像与统计正常。
+- 风格大厅：流行频道 18 个歌单卡片，封面与数据正常。
+
+## 未执行项与复现命令
+
+### Android 真机：通知栏拖进度条 / 退出 Activity
+
+现状：两次无线调试均在测试中途被系统关闭（`40551` 与 mDNS transport），本轮已通过 mDNS transport 完成安装、启动、后台媒体键与三个广场入口的验证；以下两条直接触发原崩溃点的路径尚未复测。
+
+未执行：
+
+- 通知栏拖动进度条 → `BackgroundAudioService$2.onSeekTo` → `nativeSeekTo`
+- 返回键退出 MainActivity → `handleOnDestroy` → `release`
+
+复现命令（设备端保持无线调试常亮）：
+
+```bash
+adb -s <serial> logcat -c
+adb -s <serial> shell cmd statusbar expand-notifications
+adb -s <serial> shell input swipe 240 773 591 773 600
+adb -s <serial> shell pidof com.musicholo.app
+adb -s <serial> logcat -d -b crash
+```
+
+退出路径：`input keyevent KEYCODE_BACK` 直到 Activity 结束，再查 `logcat -b crash` 应无 `Player is accessed on the wrong thread`。
 
 ## 观察与残余风险
 
@@ -156,9 +193,16 @@ D:/SDK/APK/platform-tools/adb.exe install -r platform-android/android/app/build/
 - 一次定向复测中，打开歌词页后进度曾从 18s 归零并重新递增；随后两次定向复测（含真实 `<audio>` currentTime 与 slider 双向采样）均为连续递增，未能复现。`mediaSeek` 的卡顿自愈存在 reload 分支，建议后续在网络抖动场景专项压测。
 - PWA 更新/安装提示浮条固定在 `bottom-[128px] z-[75]`，在 430px 视口正好覆盖播放条进度条，拦截点击。ui-matrix 已先关闭浮条再测 seek；这是可复现的交互遮挡，建议产品侧调整浮条位置或层级。
 - 窄屏（<640px）无三视图切换入口，与 LyricStage 中「点击舞台内容区循环切换」的注释不一致；本次按现状验收，未改动产品行为。
+- dev 服务器 `localhost:3000` 在本机缺少数据库：`e2e.mjs` 为 7/10，失败项为播放启动/持续与 JS 异常，日志显示 `Failed query: select "id" from "users"` 与部分 `/api` 500。该结果由环境（无 DB）造成，与本次改动无关；生产容器 `localhost:3001` 仍为 10/10。
+- 真机 logcat 中 `MusicHoloBG` 约每 2 秒重复「前台服务已就绪」与歌词行，疑似通知更新频率过高；本次未改动，建议后续专项检查。
 
 ## 变更文件
 
 - `src/lib/similarTracks.ts`：续播候选剔除种子曲目本身，保证实际续上 3 首。
+- `src/lib/adapters/index.ts`：新增 `getPlaylistSquare` / `getArtistSquare`，直连网易云歌单广场与歌手专区接口并映射字段。
+- `src/lib/services/index.ts`：新增 `catalogService.playlistSquare` / `artistSquare`，按运行环境分流（App 直连 / Web 走 API 路由）。
+- `src/components/netease/PlaylistSquare.tsx`、`ArtistSquare.tsx`、`StyleSquare.tsx`：改用服务层，修复 APK 内 404 HTML 导致的空白。
+- `operations-deployment/deploy/tests/squareCatalog.test.mjs`、`aliasHooks.mjs`：新增歌单/歌手映射与分页测试（13 项）。
+- `tools-windows/scripts/android/sync-export-assets.ps1`：静态导出产物 → `assets/public` 的同步脚本。
 - `quality-verification/verify/probe-autocontinue.mjs`：新增自动续播四条用户路径的浏览器探针。
 - `quality-verification/verify/e2e.mjs`、`ui-matrix.mjs`：按当前窄屏 DOM 与入口位置修正选择器/路径。

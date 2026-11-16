@@ -81,16 +81,13 @@ export default function PlaylistSquare({ onSelectPlaylist, onQuickPlay }: Playli
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch(
-          `/api/music/playlists?cat=${encodeURIComponent(activeCat)}&page=${page}&limit=${limit}`
-        );
-        const json = await res.json();
+        const result = await catalogService.playlistSquare(activeCat, page, limit);
         if (!cancelled) {
-          if (json.success && Array.isArray(json.data)) {
-            setPlaylists(json.data);
-            setTotal(json.total || json.data.length);
+          if (result.ok) {
+            setPlaylists(result.data.playlists);
+            setTotal(result.data.total || result.data.playlists.length);
           } else {
-            throw new Error(json.error || "获取歌单失败");
+            throw new Error(result.error?.detail || "获取歌单失败");
           }
         }
       } catch (err: unknown) {

@@ -1,4 +1,4 @@
-import { RawPlatformTrack } from "@/types/music";
+import type { RawPlatformTrack } from "@/types/music";
 import { fetchRetry } from "@/lib/httpRetry";
 
 /**
@@ -47,6 +47,26 @@ export interface ArtistProfile {
   albums?: ArtistAlbum[];
 }
 
+export interface SquarePlaylist {
+  id: string;
+  name: string;
+  cover: string;
+  playCount: number;
+  trackCount: number;
+  creator: { nickname: string; avatar: string };
+  description?: string;
+  tags?: string[];
+}
+
+export interface SquareArtist {
+  id: string;
+  name: string;
+  picUrl: string;
+  musicSize: number;
+  albumSize: number;
+  alias?: string[];
+}
+
 export interface PlatformAdapter {
   /** 是否接入了真实公开目录 */
   catalog: boolean;
@@ -57,6 +77,10 @@ export interface PlatformAdapter {
   getComments?(id: string, limit?: number): Promise<{ total: number; hot: CommentItem[]; latest: CommentItem[] }>;
   getArtist?(name: string): Promise<ArtistProfile | null>;
   getAlbumTracks?(albumId: string): Promise<RawPlatformTrack[]>;
+  /** 歌单广场分页列表（App 端不能走 /api 路由，必须直连上游） */
+  getPlaylistSquare?(cat: string, page?: number, limit?: number): Promise<{ total: number; playlists: SquarePlaylist[] }>;
+  /** 歌手专区分页列表 */
+  getArtistSquare?(category: string, page?: number, limit?: number): Promise<{ total: number; hasMore: boolean; artists: SquareArtist[] }>;
 }
 
 const UA =
@@ -226,6 +250,51 @@ export const NeteaseAdapter: PlatformAdapter = {
     const d = await getJson(`https://interface3.music.163.com/api/v1/album/${albumId}`, {}, 15000);
     const songs: any[] = d?.songs || d?.album?.songs || [];
     return songs.map(mapNeteaseSong);
+  },
+
+  async getPlaylistSquare(cat = "全部", page = 1, limit = 24) {
+    const offset = (page - 1) * limit;
+    const data = await getJson(
+      `https://music.163.com/api/playlist/list?cat=${encodeURIComponent(cat)}&order=hot&offset=${offset}&limit=${limit}`,
+      NE_HEADERS,
+      15000
+    );
+    const playlists: SquarePlaylist[] = (data?.playlists || []).map((p: any) => ({
+      id: String(p.id),
+      name: p.name,
+      cover: https(p.coverImgUrl),
+      playCount: Number(p.playCount || 0),
+      trackCount: Number(p.trackCount || 0),
+      creator: {
+        nickname: p.creator?.nickname || "音乐人",
+        avatar: https(p.creator?.avatarUrl || ""),
+      },
+      description: p.description || "",
+      tags: p.tags || [],
+    }));
+    return { total: Number(data?.total || playlists.length), playlists };
+  },
+
+  async getArtistSquare(category = "top", page = 1, limit = 24) {
+    const offset = (page - 1) * limit;
+    const url =
+      category === "top"
+        ? `https://music.163.com/api/artist/top?offset=${offset}&limit=${limit}`
+        : `https://music.163.com/api/artist/list?categoryCode=${encodeURIComponent(category)}&offset=${offset}&limit=${limit}`;
+    const data = await getJson(url, NE_HEADERS, 15000);
+    const artists: SquareArtist[] = (data?.artists || []).map((a: any) => ({
+      id: String(a.id),
+      name: a.name,
+      picUrl: https(a.picUrl || a.img1v1Url || ""),
+      musicSize: Number(a.musicSize || 0),
+      albumSize: Number(a.albumSize || 0),
+      alias: a.alias || [],
+    }));
+    return {
+      total: Number(data?.total || (data?.more ? page * limit + 60 : artists.length)),
+      hasMore: !!data?.more,
+      artists,
+    };
   },
 };
 

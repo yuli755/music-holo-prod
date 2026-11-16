@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Users, Sparkles, RefreshCw, ChevronLeft, ChevronRight, Music2, Disc3 } from "lucide-react";
 import HoloImage from "./HoloImage";
+import { catalogService } from "@/lib/services";
 
 export interface SquareArtist {
   id: string;
@@ -47,16 +48,13 @@ export default function ArtistSquare({ onSelectArtist }: ArtistSquareProps) {
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch(
-          `/api/music/artists?category=${encodeURIComponent(activeCategory)}&page=${page}&limit=${limit}`
-        );
-        const json = await res.json();
+        const result = await catalogService.artistSquare(activeCategory, page, limit);
         if (!cancelled) {
-          if (json.success && Array.isArray(json.data)) {
-            setArtists(json.data);
-            setTotal(json.total || json.data.length);
+          if (result.ok) {
+            setArtists(result.data.artists);
+            setTotal(result.data.total || result.data.artists.length);
           } else {
-            throw new Error(json.error || "获取歌手列表失败");
+            throw new Error(result.error?.detail || "获取歌手列表失败");
           }
         }
       } catch (err: unknown) {

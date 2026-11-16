@@ -7,7 +7,7 @@
 
 import { API, HISTORY_WINDOW, LIMIT, type HistoryWindow } from "@/lib/constants";
 import { Capacitor } from "@capacitor/core";
-import { CATALOG_PLATFORMS, PLATFORM_ADAPTERS } from "@/lib/adapters";
+import { CATALOG_PLATFORMS, PLATFORM_ADAPTERS, type SquarePlaylist, type SquareArtist } from "@/lib/adapters";
 import { appLocalStore } from "@/lib/appLocalStore";
 import { resolvePublicDirectLink } from "@/lib/publicChannels";
 import { resolveWithClientLx, disposeAllClientLxScripts } from "@/lib/clientLxHost";
@@ -229,6 +229,75 @@ export const catalogService = {
       return json.success ? ok(json.data ?? null) : fail(null, json.error);
     } catch (e) {
       return fail(null, e);
+    }
+  },
+
+  /**
+   * 歌单广场分页列表。
+   *
+   * App 端（静态导出）没有 /api 路由，旧实现直接 fetch('/api/music/playlists')
+   * 会拿到 404 页面 → JSON 解析失败 → 歌单广场/风格大厅空白。
+   * 这里统一走服务层：原生走上游直连，Web 走 API 路由。
+   */
+  async playlistSquare(
+    cat: string,
+    page = 1,
+    limit = 24
+  ): Promise<ServiceResult<{ total: number; playlists: SquarePlaylist[] }>> {
+    const empty = { total: 0, playlists: [] as SquarePlaylist[] };
+    try {
+      if (APP_INTERNAL) {
+        const data = await PLATFORM_ADAPTERS.netease.getPlaylistSquare?.(cat, page, limit);
+        return data ? ok(data) : fail(empty, "当前平台未接入歌单广场");
+      }
+      const json = await request<{
+        success: boolean;
+        data?: SquarePlaylist[];
+        total?: number;
+        error?: string;
+      }>(
+        `/api/music/playlists?cat=${encodeURIComponent(cat)}&page=${page}&limit=${limit}`,
+        { timeoutMs: 20_000 }
+      );
+      return json.success
+        ? ok({ total: json.total ?? (json.data?.length ?? 0), playlists: json.data ?? [] })
+        : fail(empty, json.error, ERROR_CODE.CATALOG_UNAVAILABLE);
+    } catch (e) {
+      return fail(empty, e, ERROR_CODE.CATALOG_UNAVAILABLE);
+    }
+  },
+
+  /** 歌手专区分页列表（App 端直连上游，Web 走 API 路由） */
+  async artistSquare(
+    category: string,
+    page = 1,
+    limit = 24
+  ): Promise<ServiceResult<{ total: number; hasMore: boolean; artists: SquareArtist[] }>> {
+    const empty = { total: 0, hasMore: false, artists: [] as SquareArtist[] };
+    try {
+      if (APP_INTERNAL) {
+        const data = await PLATFORM_ADAPTERS.netease.getArtistSquare?.(category, page, limit);
+        return data ? ok(data) : fail(empty, "当前平台未接入歌手专区");
+      }
+      const json = await request<{
+        success: boolean;
+        data?: SquareArtist[];
+        total?: number;
+        hasMore?: boolean;
+        error?: string;
+      }>(
+        `/api/music/artists?category=${encodeURIComponent(category)}&page=${page}&limit=${limit}`,
+        { timeoutMs: 20_000 }
+      );
+      return json.success
+        ? ok({
+            total: json.total ?? (json.data?.length ?? 0),
+            hasMore: json.hasMore ?? false,
+            artists: json.data ?? [],
+          })
+        : fail(empty, json.error, ERROR_CODE.CATALOG_UNAVAILABLE);
+    } catch (e) {
+      return fail(empty, e, ERROR_CODE.CATALOG_UNAVAILABLE);
     }
   },
 

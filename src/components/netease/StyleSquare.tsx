@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Radio, Sparkles, RefreshCw, ChevronLeft, ChevronRight, Headphones, Play } from "lucide-react";
 import type { SquarePlaylist } from "./PlaylistSquare";
 import HoloImage from "./HoloImage";
+import { catalogService } from "@/lib/services";
 
 interface StyleSquareProps {
   onSelectPlaylist: (playlist: SquarePlaylist) => void;
@@ -50,16 +51,13 @@ export default function StyleSquare({ onSelectPlaylist, onQuickPlay }: StyleSqua
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch(
-          `/api/music/playlists?cat=${encodeURIComponent(activeStyle.id)}&page=${page}&limit=${limit}`
-        );
-        const json = await res.json();
+        const result = await catalogService.playlistSquare(activeStyle.id, page, limit);
         if (!cancelled) {
-          if (json.success && Array.isArray(json.data)) {
-            setPlaylists(json.data);
-            setTotal(json.total || json.data.length);
+          if (result.ok) {
+            setPlaylists(result.data.playlists);
+            setTotal(result.data.total || result.data.playlists.length);
           } else {
-            throw new Error(json.error || "获取风格内容失败");
+            throw new Error(result.error?.detail || "获取风格内容失败");
           }
         }
       } catch (err: unknown) {

@@ -44,7 +44,10 @@ export async function fetchSimilarTracks(
   try {
     const res = await catalogService.search(keyword, platform);
     if (!res.ok || !res.data?.tracks?.length) return [];
-    return pickFreshTracks(res.data.tracks, [], limit);
+    // 搜索结果里经常包含种子曲目本身，先剔掉再取 3 首，否则实际只能续上 2 首
+    const seedKey = `${platform}:${seed.id}`;
+    const candidates = res.data.tracks.filter((t) => `${t.platformId}:${t.id}` !== seedKey);
+    return pickFreshTracks(candidates, [], limit);
   } catch {
     return [];
   }

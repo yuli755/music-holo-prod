@@ -66,6 +66,11 @@ export interface PersistedSettings {
   /** 播放倍速 */
   playbackRate: number;
   /**
+   * 队列播到最后一首后是否自动续播相似歌曲（订单模式）。
+   * 关闭则保持原来的顺序循环（回到队列第一首）。
+   */
+  autoContinue: boolean;
+  /**
    * 音效均衡器预设（Web Audio 三段 EQ）：
    * 只影响输出音色，不改动频谱可视化数据源之外的任何链路。
    */
@@ -379,6 +384,8 @@ function normalize(raw: Partial<PersistedSettings>): PersistedSettings {
     eqPreset: EQ_PRESET_IDS.includes(raw.eqPreset as EqPresetId)
       ? (raw.eqPreset as EqPresetId)
       : DEFAULT_EQ_PRESET,
+    // 自动续播：布尔强转，缺省开
+    autoContinue: raw.autoContinue !== false,
     stageBgDataUrl:
       typeof raw.stageBgDataUrl === "string" && raw.stageBgDataUrl.length <= 2_800_000 ? raw.stageBgDataUrl : "",
     stageBgMotion: raw.stageBgMotion !== false,

@@ -979,6 +979,19 @@ export function SettingsPage({
                 ))}
               </div>
             </SettingRow>
+            <SettingRow
+              icon={Repeat}
+              title="播完自动续播"
+              desc="队列最后一首结束后自动推荐 3 首相似歌曲接上；关闭则回到第一首顺序循环"
+            >
+              <div className="flex justify-start sm:justify-end">
+                <Toggle
+                  on={appSettings.autoContinue}
+                  onChange={(v) => patchSettings({ autoContinue: v })}
+                  label="播完自动续播开关"
+                />
+              </div>
+            </SettingRow>
             <SettingRow icon={Moon} title="睡眠定时" desc="到时自动停止播放，伴你入睡">
               <div className="flex flex-wrap gap-1.5">
                 {[0, 15, 30, 45, 60, 90].map((m) => (

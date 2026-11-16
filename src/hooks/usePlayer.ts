@@ -6,7 +6,7 @@ import { registerPlugin } from "@capacitor/core";
 import { appLocalStore } from "@/lib/appLocalStore";
 import type { LyricLine, MusicInfo, RawPlatformTrack, ResolvedAudioResult } from "@/types/music";
 import { toMusicInfo, trackKey, type PlayMode, type QualityKey } from "@/lib/platforms";
-import { dedupeQueue as dedupeQueueTracks } from "@/lib/queueUtils";
+import { dedupeQueue as dedupeQueueTracks, pickFreshTracks } from "@/lib/queueUtils";
 import { catalogService, libraryService, resolveService } from "@/lib/services";
 import { attachCharTimings, mergeLyrics } from "@/lib/lrcParser";
 import { API, MESSAGE } from "@/lib/constants";
@@ -45,6 +45,10 @@ export interface PlayerDeps {
   /** 系统媒体控件要展示的歌词（与其它 getter 一致用函数注入，避免多一层 ref 同步）：
    *  current = 当前句；next = 下一句预告；lines = 展示行数（1 / 2） */
   getMediaLyric: () => { current: string; next: string; lines: 1 | 2 };
+  /** 队列播完是否自动续播相似歌曲（订单模式）；缺省视为开 */
+  shouldAutoContinue?: () => boolean;
+  /** 抓取与种子曲目相似的曲目；失败返回空数组（由播放器回落顺序循环） */
+  getSimilarTracks?: (seed: MusicInfo) => Promise<RawPlatformTrack[]>;
 }
 
 /** 所有外部直链统一经同源代理，消除 Mixed Content / 防盗链 / CORS / MIME 不确定性 */
@@ -1040,6 +1044,41 @@ export function usePlayer(deps: PlayerDeps) {
       if (!list.length) return;
       const cur = infoRef.current;
       const idx = cur ? list.findIndex((t) => t.id === cur.id && t.platformId === cur.platform) : -1;
+
+      /*
+       * 自动续播：订单模式播到队列最后一首时，先异步抓 3 首相似曲目接上，
+       * 而不是立刻循环回第一首。抓取失败 / 无新曲目时回落为原顺序循环，
+       * 保证"续播是增强，不改变基本播放语义"。
+       */
+      if (
+        dir === 1 &&
+        modeRef.current === "order" &&
+        idx >= 0 &&
+        idx === list.length - 1 &&
+        cur &&
+        depsRef.current.getSimilarTracks &&
+        depsRef.current.shouldAutoContinue?.() !== false
+      ) {
+        const seed = cur;
+        void (async () => {
+          const similar = await depsRef.current.getSimilarTracks!(seed).catch(() => []);
+          // 抓取期间用户可能已切歌或改播放模式，本次续播结果直接作废
+          const now = infoRef.current;
+          if (!now || now.id !== seed.id || now.platform !== seed.platform) return;
+          if (modeRef.current !== "order") return;
+          const fresh = pickFreshTracks(similar, queueRef.current);
+          if (fresh.length) {
+            const nextQueue = [...queueRef.current, ...fresh];
+            setQueue(nextQueue);
+            if (isAppRuntime) appLocalStore.setQueue(nextQueue);
+            void play(fresh[0], { addToQueue: false });
+          } else {
+            void play(list[0], { addToQueue: false });
+          }
+        })();
+        return;
+      }
+
       let next: number;
       if (modeRef.current === "shuffle" && list.length > 1) {
         do next = Math.floor(Math.random() * list.length);

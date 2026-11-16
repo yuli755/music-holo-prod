@@ -29,6 +29,7 @@ import {
 import { sourceService } from "@/lib/services";
 import { loadSession, loadSettings, saveSession, saveSettings, useSettings, type HoloThemeId } from "@/lib/settings";
 import { setEqPreset } from "@/lib/audioEq";
+import { fetchSimilarTracks } from "@/lib/similarTracks";
 
 import { useToast } from "@/hooks/useToast";
 import { useViewTransition } from "@/hooks/useViewTransition";
@@ -335,6 +336,10 @@ export default function MusicHoloApp() {
       next: mediaLyricRef.current.next,
       lines: mediaLyricRef.current.lines,
     }),
+    // 队列播完自动续播相似歌曲：设置每次现读（切开关即时生效），
+    // 推荐失败返回空数组，播放器会回落为顺序循环。
+    shouldAutoContinue: () => loadSettings().autoContinue !== false,
+    getSimilarTracks: (seed) => fetchSimilarTracks(seed, 3),
   });
 
   /* ======================= 弹层 ======================= */

@@ -22,3 +22,24 @@ export function dedupeQueue<T extends Pick<RawPlatformTrack, "platformId" | "id"
   });
   return { list: next, removed: list.length - next.length };
 }
+
+/**
+ * 从候选中挑出「尚未在队列里」的曲目（自动续播用）。
+ * 保持候选顺序，最多 limit 条；去重口径与队列去重一致。
+ */
+export function pickFreshTracks<T extends Pick<RawPlatformTrack, "platformId" | "id">>(
+  candidates: T[],
+  existing: T[],
+  limit = 3
+): T[] {
+  const seen = new Set(existing.map((t) => trackKey(t.platformId, t.id)));
+  const out: T[] = [];
+  for (const t of candidates) {
+    const key = trackKey(t.platformId, t.id);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(t);
+    if (out.length >= limit) break;
+  }
+  return out;
+}

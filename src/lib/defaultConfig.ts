@@ -158,6 +158,7 @@ export const DEFAULT_CLIENT_CONFIG = {
   playMode: "order",
   playbackRate: 1,
   eqPreset: "flat",
+  autoContinue: true,
 
   /* --- 音源与解析 --- */
   autoTrustSources: true,

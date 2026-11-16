@@ -5,7 +5,7 @@
  * 都属于合法曲目，必须保留。列表顺序必须稳定（DJ 排队顺序是用户意图）。
  */
 
-import { dedupeQueue } from "../../../src/lib/queueUtils.ts";
+import { dedupeQueue, pickFreshTracks } from "../../../src/lib/queueUtils.ts";
 
 let pass = 0;
 let fail = 0;
@@ -56,6 +56,19 @@ check("全部重复时只留一首", dedupeQueue([t("netease", "5"), t("netease"
 const many = Array.from({ length: 50 }, (_, i) => t("netease", String(i % 10)));
 check("批量去重数量", dedupeQueue(many).removed, 40);
 check("批量去重后长度", dedupeQueue(many).list.length, 10);
+
+console.log("自动续播候选筛选");
+
+check(
+  "排除队列中已有曲目",
+  pickFreshTracks([t("netease", "1"), t("netease", "2")], [t("netease", "1")]).map((x) => x.id),
+  ["2"]
+);
+check("跨平台同 ID 不互斥", pickFreshTracks([t("qq", "1")], [t("netease", "1")]).length, 1);
+check("候选内部去重", pickFreshTracks([t("netease", "3"), t("netease", "3")], []).length, 1);
+check("限制数量", pickFreshTracks([t("netease", "1"), t("netease", "2"), t("netease", "3"), t("netease", "4")], [], 3).length, 3);
+check("候选顺序保持", pickFreshTracks([t("netease", "9"), t("netease", "8")], []).map((x) => x.id), ["9", "8"]);
+check("全部已存在则返回空", pickFreshTracks([t("netease", "1")], [t("netease", "1")]).length, 0);
 
 console.log(`\n结果: ${pass} 通过 / ${fail} 失败`);
 process.exit(fail === 0 ? 0 : 1);

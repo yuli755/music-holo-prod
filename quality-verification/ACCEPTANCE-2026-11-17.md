@@ -2,7 +2,7 @@
 
 ## 结论
 
-Web 端验收全部通过；Android 端构建、打包、静态元数据校验通过，真机安装与启动、后台媒体控制、歌单广场/歌手专区/风格大厅均已实测通过。真机「通知栏拖进度条」与「退出 Activity」两条路径在无线调试中途断开时未能复测，标记为未执行。
+Web 端验收全部通过；Android 端构建、打包、静态元数据校验通过，真机安装与启动、后台媒体控制、歌单广场/歌手专区/风格大厅均已实测通过。真机「通知栏拖进度条」与「退出 Activity」两条路径已尝试但未能触发对应回调，标记为未复现。
 
 | 端 | 项目 | 结果 |
 |---|---|---|
@@ -17,7 +17,7 @@ Web 端验收全部通过；Android 端构建、打包、静态元数据校验�
 | Android | 真机安装与启动（保留数据） | 通过（`install -r`，02:25:23） |
 | Android | 后台媒体键（暂停/播放/下一首） | 通过（无 FATAL） |
 | Android | 歌单广场 / 歌手专区 / 风格大厅 | 通过（真机截图见「Android 真机运行时」） |
-| Android | 通知栏拖进度条 / 退出 Activity | 未执行（无线调试断开，见「未执行项与复现命令」） |
+| Android | 通知栏拖进度条 / 退出 Activity | 未复现触发（ADB 模拟拖动未调用 onSeekTo，见「未执行项与复现命令」） |
 
 ## 环境
 
@@ -168,12 +168,12 @@ Current thread: 'main' Expected thread: 'CapacitorPlugins'
 
 ### Android 真机：通知栏拖进度条 / 退出 Activity
 
-现状：两次无线调试均在测试中途被系统关闭（`40551` 与 mDNS transport），本轮已通过 mDNS transport 完成安装、启动、后台媒体键与三个广场入口的验证；以下两条直接触发原崩溃点的路径尚未复测。
+现状：两次无线调试均在测试中途被系统关闭（`40551` 与 mDNS transport），本轮已通过 mDNS transport 完成安装、启动、后台媒体键与三个广场入口的验证。以下两条直接触发原崩溃点的路径**已尝试但未能触发回调**：
 
-未执行：
+- 通知栏拖进度条：展开通知后按 450×1000 预览换算出的坐标执行 `input swipe 516 778 800 778 1000`、`input tap 870 777` 等操作，MediaSession 的 `position` 只随播放自然增长（93533 → 96493ms），未出现跳变，`logcat -b crash` 为空、PID 14771 不变。该 MIUI 通知卡片不接受 ADB 模拟的拖动，`onSeekTo` 未被调用。
+- 返回键退出：`KEYCODE_BACK` 后 `topResumedActivity` 为桌面、应用 Activity 记录消失，但前台播放服务仍在，`state=PLAYING(3)` 继续推进（96s → 134s），即 `handleOnDestroy` 的 `release()` 路径未被实际走到。
 
-- 通知栏拖动进度条 → `BackgroundAudioService$2.onSeekTo` → `nativeSeekTo`
-- 返回键退出 MainActivity → `handleOnDestroy` → `release`
+因此这两条路径的「不再崩溃」尚无真机证据，修复依据是编译通过的线程投递代码与旧版崩溃栈。后续用真实手指在通知栏/锁屏拖动，或卸载并重装后再退出应用，可补上这两条证据。
 
 复现命令（设备端保持无线调试常亮）：
 

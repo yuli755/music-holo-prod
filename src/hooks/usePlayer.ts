@@ -966,11 +966,8 @@ export function usePlayer(deps: PlayerDeps) {
     );
 
     // 每次预置都先清掉旧序列再按新决策重建：播放模式/队列可能已变
-    prefetchTokenRef.current += 1;
-    const token = prefetchTokenRef.current;
+    const token = ++prefetchTokenRef.current;
     if (!isAppRuntime) return;
-    void NativeAudio.clearNext().catch(() => {});
-    if (!chain.length) return;
 
     const d = depsRef.current;
     const strategy = d.getStrategy();
@@ -981,6 +978,8 @@ export function usePlayer(deps: PlayerDeps) {
      * 因此串行；每步都校验 token 与当前曲目，切歌/重入时立即作废。
      */
     void (async () => {
+      await NativeAudio.clearNext().catch(() => {});
+      if (prefetchTokenRef.current !== token) return;
       for (const nextIdx of chain) {
         if (prefetchTokenRef.current !== token) return;
         const nextRaw = list[nextIdx];

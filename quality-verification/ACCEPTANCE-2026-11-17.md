@@ -18,6 +18,7 @@ Web 端验收全部通过；Android 端构建、打包、静态元数据校验�
 | Android | 后台媒体键（暂停/播放/下一首） | 通过（无 FATAL） |
 | Android | 歌单广场 / 歌手专区 / 风格大厅 | 通过（真机截图见「Android 真机运行时」） |
 | Android | 通知栏拖进度条 / 退出 Activity | 未复现触发（ADB 模拟拖动未调用 onSeekTo，见「未执行项与复现命令」） |
+| Android | 后台连播（原生预置 3 首播放列表 → 自动过渡） | 中间版本预置链路真机通过；最终 APK 安装/息屏复测未执行（设备息屏后无线 ADB 不可达），见「后台连播修复」 |
 
 ## 环境
 
@@ -196,8 +197,63 @@ adb -s <serial> logcat -d -b crash
 - dev 服务器 `localhost:3000` 在本机缺少数据库：`e2e.mjs` 为 7/10，失败项为播放启动/持续与 JS 异常，日志显示 `Failed query: select "id" from "users"` 与部分 `/api` 500。该结果由环境（无 DB）造成，与本次改动无关；生产容器 `localhost:3001` 仍为 10/10。
 - 真机 logcat 中 `MusicHoloBG` 约每 2 秒重复「前台服务已就绪」与歌词行，疑似通知更新频率过高；本次未改动，建议后续专项检查。
 
+## 后台连播修复（2026-11-17 追加）
+
+用户反馈：App 挂后台后只播 1~3 首就停，重新进入应用才继续解析播放。
+
+根因：队列推进链路全部跑在 WebView 里 —— `STATE_ENDED` → `notifyListeners("ended")` → JS `endedRef` → `step(1)` → 重新解析 URL → `NativeAudio.load`。息屏/长时间后台时系统冻结 WebView 的 JS，`ended` 送到了也没人执行；原生 ExoPlayer 一次只装一个 MediaItem，没有可推进的目标，于是停在原地。
+
+修复：把「下一首」的决策与装载下沉到原生。
+
+| 层 | 改动 |
+|---|---|
+| 决策 | 新增 `src/lib/nativeQueue.ts`，`pickNativeNextIndices` 按播放模式（顺序/随机/单曲/末首续播）决定预置的下标序列，`findTrackByKey` 供网页回前台时按 key 对齐；`pickNativeNextIndex` 保留单步语义 |
+| 网页 | `src/hooks/usePlayer.ts`：每首开始后串行预解析后面 3 首并逐首 `NativeAudio.setNextItem`；监听 `advanced` 事件接管 UI 状态（不重复 load）；`visibilitychange` 时用 `getState()` 的 key/ended 对齐；单曲循环改用原生 `setRepeatOne` |
+| 原生 | `NativeAudioPlugin.java`：`setNextItem` 把解析结果追加进 ExoPlayer 播放列表，`clearNext` 裁剪当前项之后的预置项，`setRepeatOne` 切 REPEAT_MODE_ONE；`onMediaItemTransition` 在原生自动过渡时更新当前元数据、推送 `advanced` 并同步通知栏；`STATE_ENDED`（播放列表已无下一项）才交回网页 |
+| 服务 | `BackgroundAudioService.java`：媒体键 `next` 被原生消费时不再向网页重复派发，避免原生 + JS 各跳一次造成双跳；「上一首」仍交由网页重建队列（预置项不含网页队列状态） |
+
+一次性预置多首而不是一首：网页解冻/恢复前，原生每播完一首就会消耗一份预置，
+3 首的预置深度给息屏后台争取更长的连续播放；网页恢复后按当前曲目重新预置整段。
+解析 URL 仍必须由网页完成（LX 音源解析在 JS），所以预置深度有上限，这一点在报告末尾单列。
+
+验证（真机 Redmi K40S，mDNS transport）：
+
+- 中间版本（单首预置）已真机安装并实测预置链路生效：
+  - `19:09:32.216 loaded: 红 / 罗言` → `19:09:33.911 next item queued: 雪 Distance / netease:2026224214`
+  - `19:11:35.229 loaded: 冬天又来临 / 罗言` → `19:11:35.231 next item queued: 红 / netease:1918576268` → `play invoked`
+- 随后按计划发送 `KEYCODE_HOME` + `KEYCODE_SLEEP`（19:12:00）复现后台场景。与 18:41 相同，息屏瞬间无线 ADB 被系统断开，`auto-advanced` 日志未能取到。
+- 之后把方案升级为「原生播放列表预置 3 首」并重新构建 APK；设备仍处于息屏、mDNS/直连均不可达，**最终 APK 的安装与真机复测未执行**（不是失败，是设备无法唤醒）。
+
+回连后的补验命令（设备亮屏并保持无线调试）：
+
+```bash
+adb -s <serial> install -r platform-android/android/app/build/outputs/apk/debug/app-debug.apk
+adb -s <serial> logcat -d | grep -E "MusicHoloAudio: (loaded|next item queued|auto-advanced)"
+```
+
+预期：每首开始后连续出现 3 条 `next item queued ... depth=2/3/4`；播完当前项出现 `auto-advanced: <标题> / <艺人> index=<n>`；通知栏标题随动；此时的 `advanced` 来自原生过渡，不应再出现网页 `loaded`。
+
+本轮本地校验：
+
+| 项目 | 结果 |
+|---|---|
+| `npm test`（18 个套件，含新增 `nativeQueue.test.mjs`） | 全部通过（26/26） |
+| `npm run typecheck` | 通过（无输出） |
+| `NEXT_OUTPUT_EXPORT=1 npx next build` | 编译成功，静态页 4/4 |
+| `gradlew.bat assembleDebug --no-daemon` | BUILD SUCCESSFUL（93 tasks） |
+| `npm run lint` | 与改动前一致：6 error / 2 warning 均为既有问题（`page.tsx`、`LocalPlayerApp.tsx`、`usePlayer.ts:233`、`useTapLayer.ts`、构建产物 `native-bridge.js`），本次未新增 |
+
+残留风险：预置的 3 首全部播完且网页仍未恢复时，原生没有可推进的项，播放会停在最后一首
+（此时没有任何组件能解析新的音源 URL）。要彻底消除该上限，需要把 LX 解析放到原生侧执行，
+属于后续架构项，不在本次修复范围。
+
 ## 变更文件
 
+- `src/lib/nativeQueue.ts`：新增原生下一首决策纯函数（顺序/随机/单曲/末首续播的预置序列、key 定位）。
+- `src/hooks/usePlayer.ts`：串行预解析后续 3 首并交给原生、接管 `advanced`、回前台状态对齐、原生单曲循环。
+- `platform-android/.../NativeAudioPlugin.java`：`setNextItem` 追加原生播放列表、`clearNext` 裁剪、`setRepeatOne`、`onMediaItemTransition` 自动过渡与通知栏元数据同步、状态字段扩展。
+- `platform-android/.../BackgroundAudioService.java`：原生已消费的 `next` 不再重复派发给网页。
+- `operations-deployment/deploy/tests/nativeQueue.test.mjs`、`package.json`：决策逻辑回归测试（26 项）接入 `npm test`。
 - `src/lib/similarTracks.ts`：续播候选剔除种子曲目本身，保证实际续上 3 首。
 - `src/lib/adapters/index.ts`：新增 `getPlaylistSquare` / `getArtistSquare`，直连网易云歌单广场与歌手专区接口并映射字段。
 - `src/lib/services/index.ts`：新增 `catalogService.playlistSquare` / `artistSquare`，按运行环境分流（App 直连 / Web 走 API 路由）。

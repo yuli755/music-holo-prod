@@ -18,7 +18,7 @@ Web 端验收全部通过；Android 端构建、打包、静态元数据校验�
 | Android | 后台媒体键（暂停/播放/下一首） | 通过（无 FATAL） |
 | Android | 歌单广场 / 歌手专区 / 风格大厅 | 通过（真机截图见「Android 真机运行时」） |
 | Android | 通知栏拖进度条 / 退出 Activity | 未复现触发（ADB 模拟拖动未调用 onSeekTo，见「未执行项与复现命令」） |
-| Android | 后台连播（原生预置 3 首播放列表 → 自动过渡） | 中间版本预置链路真机通过；最终 APK 安装/息屏复测未执行（设备息屏后无线 ADB 不可达），见「后台连播修复」 |
+| Android | 后台连播（原生预置 3 首播放列表 → 自动过渡） | 通过（最终 APK 19:34 安装：预置深度递进至 18、原生自动过渡 index 1→18、网页 JS 冻结期间媒体键仍完成过渡、解冻后免 load 接管）；息屏/长时间断网场景未复测，见「后台连播修复」 |
 
 ## 环境
 
@@ -216,22 +216,18 @@ adb -s <serial> logcat -d -b crash
 3 首的预置深度给息屏后台争取更长的连续播放；网页恢复后按当前曲目重新预置整段。
 解析 URL 仍必须由网页完成（LX 音源解析在 JS），所以预置深度有上限，这一点在报告末尾单列。
 
-验证（真机 Redmi K40S，mDNS transport）：
+验证（真机 Redmi K40S / Android 14，`192.168.0.194:41057`）。最终 APK：9,075,325 字节，SHA-256 `a922f4d5fd6ba166736eabb304aa73993c358a34137592abe51c4c535ad9a5b7`，`install -r` 于 19:34:26 保留数据（`firstInstallTime` 仍为 2026-10-31），运行 PID 27679。
 
 - 中间版本（单首预置）已真机安装并实测预置链路生效：
   - `19:09:32.216 loaded: 红 / 罗言` → `19:09:33.911 next item queued: 雪 Distance / netease:2026224214`
   - `19:11:35.229 loaded: 冬天又来临 / 罗言` → `19:11:35.231 next item queued: 红 / netease:1918576268` → `play invoked`
-- 随后按计划发送 `KEYCODE_HOME` + `KEYCODE_SLEEP`（19:12:00）复现后台场景。与 18:41 相同，息屏瞬间无线 ADB 被系统断开，`auto-advanced` 日志未能取到。
-- 之后把方案升级为「原生播放列表预置 3 首」并重新构建 APK；设备仍处于息屏、mDNS/直连均不可达，**最终 APK 的安装与真机复测未执行**（不是失败，是设备无法唤醒）。
+- 最终 APK 预置深度：`loaded: 冬天又来临` 后连续 `next item queued: Violet depth=2`、`Marry depth=3`、`慌啥子嘛 depth=4`，即每首开始后网页串行预解析 3 首并追加进原生播放列表。
+- 原生自动过渡并持续加深预置：`auto-advanced: Violet index=1`（19:36:42.694）、`造梦0520 index=4`（19:38:33.380）、`知心宙 index=7`（19:41:18.733），每次过渡后网页按当前曲目重新预置，深度一路增长到 `How Long depth=18`（19:43:19.211）。整段日志无 `loaded`，说明过渡均由原生播放列表驱动、网页未重新装载。
+- 网页 JS 冻结复现（模拟息屏后台时系统冻结 WebView JS）：CDP `Debugger.pause` 于主机 `2026-11-17T11:41:21.195Z` 冻结网页并保持会话；主机 19:41:29 发送 `KEYCODE_MEDIA_NEXT` 后，设备日志 `19:41:28.090 auto-advanced: 雪化作泪滴 (Old Tape) / Cheeze / Trazzy / 雾明 index=8`。冻结窗口内没有任何 `next item queued` 或 `seek to`，过渡完全由原生完成（设备与主机时钟约 1.3s 偏差，换算后该过渡落在冻结窗口内）。
+- 解冻接管：`2026-11-17T11:41:51.205Z` 解冻后立即 `next item queued: time machine depth=10`、`auto-advanced: time machine index=9`、`next item queued: 醉后喜欢我 depth=11`；19:41:21 之后整段日志 `loaded` 为 0 条，网页按 `advanced` 的 key 接管 UI 而未触发重新 load。
+- 收尾状态：`NativeAudio.getState()` 返回 `key=netease:3460151405 / title=番茄花 / artist=呆呆破 / playing=true / ended=false`；`dumpsys media_session` 会话仍为 `com.musicholo.app/MusicHolo` 且 active。
 
-回连后的补验命令（设备亮屏并保持无线调试）：
-
-```bash
-adb -s <serial> install -r platform-android/android/app/build/outputs/apk/debug/app-debug.apk
-adb -s <serial> logcat -d | grep -E "MusicHoloAudio: (loaded|next item queued|auto-advanced)"
-```
-
-预期：每首开始后连续出现 3 条 `next item queued ... depth=2/3/4`；播完当前项出现 `auto-advanced: <标题> / <艺人> index=<n>`；通知栏标题随动；此时的 `advanced` 来自原生过渡，不应再出现网页 `loaded`。
+未执行：真实息屏 + 长时间锁屏的连续播放（息屏瞬间 MIUI 会断开无线 ADB，日志无法采集），本轮以 CDP 冻结网页 JS 复现同一根因路径；3 首预置全部耗尽而网页仍未恢复的边界同样未实测。
 
 本轮本地校验：
 

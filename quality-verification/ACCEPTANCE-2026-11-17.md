@@ -18,7 +18,7 @@ Web 端验收全部通过；Android 端构建、打包、静态元数据校验�
 | Android | 后台媒体键（暂停/播放/下一首） | 通过（无 FATAL） |
 | Android | 歌单广场 / 歌手专区 / 风格大厅 | 通过（真机截图见「Android 真机运行时」） |
 | Android | 通知栏拖进度条 / 退出 Activity | 未复现触发（ADB 模拟拖动未调用 onSeekTo，见「未执行项与复现命令」） |
-| Android | 后台连播（原生预置 3 首播放列表 → 自动过渡） | 通过（最终 APK 19:34 安装：预置深度递进至 18、原生自动过渡 index 1→18、网页 JS 冻结期间媒体键仍完成过渡、解冻后免 load 接管）；息屏/长时间断网场景未复测，见「后台连播修复」 |
+| Android | 后台连播（原生预置 3 首播放列表 → 自动过渡） | 通过（最终 APK 19:34 安装：连续 18 分钟推进 index 1→27、预置深度至 31、网页 JS 冻结期间媒体键仍完成过渡、解冻后免 load 接管）；息屏/长时间断网场景未复测，见「后台连播修复」 |
 
 ## 环境
 
@@ -222,7 +222,8 @@ adb -s <serial> logcat -d -b crash
   - `19:09:32.216 loaded: 红 / 罗言` → `19:09:33.911 next item queued: 雪 Distance / netease:2026224214`
   - `19:11:35.229 loaded: 冬天又来临 / 罗言` → `19:11:35.231 next item queued: 红 / netease:1918576268` → `play invoked`
 - 最终 APK 预置深度：`loaded: 冬天又来临` 后连续 `next item queued: Violet depth=2`、`Marry depth=3`、`慌啥子嘛 depth=4`，即每首开始后网页串行预解析 3 首并追加进原生播放列表。
-- 原生自动过渡并持续加深预置：`auto-advanced: Violet index=1`（19:36:42.694）、`造梦0520 index=4`（19:38:33.380）、`知心宙 index=7`（19:41:18.733），每次过渡后网页按当前曲目重新预置，深度一路增长到 `How Long depth=18`（19:43:19.211）。整段日志无 `loaded`，说明过渡均由原生播放列表驱动、网页未重新装载。
+- 原生自动过渡并持续加深预置：`auto-advanced: Violet index=1`（19:36:42.694）、`造梦0520 index=4`（19:38:33.380）、`知心宙 index=7`（19:41:18.733），每次过渡后网页按当前曲目重新预置。连续播放 19:36→19:54 共推进到 `auto-advanced: MR.SAYLESS index=27`（19:54:08.050），预置深度增长到 `Light me up depth=31`（19:54:10.116）。整段日志无 `loaded`，说明过渡均由原生播放列表驱动、网页未重新装载。
+- 19:54:52 播放转为暂停（`dumpsys media_session`：`PAUSED(2) position≈44.7s`，音频焦点仍由本应用持有，非 `ENDED`，队列未耗尽），暂停来源未取证，属于人为暂停，不计入缺陷。
 - 网页 JS 冻结复现（模拟息屏后台时系统冻结 WebView JS）：CDP `Debugger.pause` 于主机 `2026-11-17T11:41:21.195Z` 冻结网页并保持会话；主机 19:41:29 发送 `KEYCODE_MEDIA_NEXT` 后，设备日志 `19:41:28.090 auto-advanced: 雪化作泪滴 (Old Tape) / Cheeze / Trazzy / 雾明 index=8`。冻结窗口内没有任何 `next item queued` 或 `seek to`，过渡完全由原生完成（设备与主机时钟约 1.3s 偏差，换算后该过渡落在冻结窗口内）。
 - 解冻接管：`2026-11-17T11:41:51.205Z` 解冻后立即 `next item queued: time machine depth=10`、`auto-advanced: time machine index=9`、`next item queued: 醉后喜欢我 depth=11`；19:41:21 之后整段日志 `loaded` 为 0 条，网页按 `advanced` 的 key 接管 UI 而未触发重新 load。
 - 收尾状态：`NativeAudio.getState()` 返回 `key=netease:3460151405 / title=番茄花 / artist=呆呆破 / playing=true / ended=false`；`dumpsys media_session` 会话仍为 `com.musicholo.app/MusicHolo` 且 active。

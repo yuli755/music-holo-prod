@@ -18,7 +18,7 @@ Web 端验收全部通过；Android 端构建、打包、静态元数据校验�
 | Android | 后台媒体键（暂停/播放/下一首） | 通过（无 FATAL） |
 | Android | 歌单广场 / 歌手专区 / 风格大厅 | 通过（真机截图见「Android 真机运行时」） |
 | Android | 通知栏拖进度条 / 退出 Activity | 未复现触发（ADB 模拟拖动未调用 onSeekTo，见「未执行项与复现命令」） |
-| Android | 后台连播（原生预置 3 首播放列表 → 自动过渡） | 通过（最终 APK 19:34 安装：连续 18 分钟推进 index 1→27、预置深度至 31、网页 JS 冻结期间媒体键仍完成过渡、解冻后免 load 接管）；页面冻结根因已修复（WebAudio 保活 `bc8d58c`），复测待设备回连，见「后台连播修复」与「后台冻结修复」 |
+| Android | 后台连播（原生预置 3 首播放列表 → 自动过渡） | 通过（最终 APK 19:34 安装：连续 18 分钟推进 index 1→27、预置深度至 31、网页 JS 冻结期间媒体键仍完成过渡、解冻后免 load 接管）；页面冻结根因已修复并真机复测通过（WebAudio 保活 `bc8d58c`，后台 6 分钟仍解析/预取），见「后台连播修复」与「后台冻结修复」 |
 
 ## 环境
 
@@ -273,9 +273,16 @@ Chromium 的 page freeze 冻结，预置耗尽即停。本轮定位与修复如�
 | `gradlew assembleDebug --no-daemon` | BUILD SUCCESSFUL（93 tasks）；APK 9,075,611 字节，SHA-256 `220e3f5347de76401cea12f07515ddabba28976249d9c3e6e653d2c2dceb6d34` |
 | `eslint src/hooks/usePlayer.ts` | 仅剩改动前已有的 `set-state-in-effect`（`usePlayer.ts:251`） |
 
-真机验证未执行：APK 构建完成后无线调试断开（`192.168.0.194:41057` 拒绝连接，mDNS 无服务），
-安装与「后台 6~10 分钟后仍能解析」的复测待设备恢复调试后补做。判据：后台期间 CDP `fetch` 仍返回、
-日志持续出现 `next item queued` / `auto-advanced`，回前台无需重新解析。
+真机复测（2026-11-17 23:35–23:42，Redmi K40S / `192.168.0.194:43369`，PID 685）：
+
+- 23:35:08 `loaded: secret base ~君がくれたもの~` → 23:35:10~13 预置 `YELLOW depth=2`、`Lemon depth=3`、`aLIEz depth=4`；23:35:43 按 HOME 退到桌面（`topResumedActivity=launcher`）。
+- 23:41:05（后台 5 分 22 秒）`auto-advanced: YELLOW index=1`；23:41:43 `auto-advanced: Lemon index=2`。
+- 23:41:48（后台 6 分 05 秒）`next item queued: aLIEz depth=4` —— 冻结窗口之后网页仍完成了解析与预置，page freeze 未发生。
+- 23:42:07（后台 6 分 24 秒）CDP `fetch('/manifest.json')` 返回 `200`，页面宏任务正常。
+- 23:42:14 后台状态下 `loaded: ブルーバード` 并 `play invoked`，随后继续预置 `光るなら depth=2`、`たぶん depth=3` 并出现 `auto-advanced`。
+- 全程应用保持后台（launcher 为 topResumedActivity），播放由原生持续，`next item queued` 计数 9 次，未再出现「必须回前台才能继续解析」。
+
+判据「后台 6~10 分钟后仍能解析」通过。补充观察：本轮曲目带有历史播放进度，JS 会按心跳把播放位置恢复到接近结尾，导致每首开始后很快 `seek to` 到末尾并迅速切歌；这是既有「恢复上次进度」行为，与本缺陷无关。
 
 ## 变更文件
 

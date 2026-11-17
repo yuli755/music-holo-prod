@@ -13,6 +13,7 @@ import { API, MESSAGE } from "@/lib/constants";
 import { PLATFORM_MAP } from "@/lib/platforms";
 import { ERROR_CODE, toAppError, type AppError } from "@/lib/errors";
 import { decideResumeAction, readBufferedRanges } from "@/lib/mediaSeek";
+import { findTrackByKey, pickNativeNextIndices } from "@/lib/nativeQueue";
 import { savePlaybackHeartbeat } from "@/lib/playbackHeartbeat";
 import { pushNativeSpectrum } from "@/hooks/useLyricEnergy";
 import { decideQuality, shouldSwitchQuality, autoQualityApplies } from "@/lib/networkQuality";
@@ -63,6 +64,13 @@ const toPlayable = (url: string) => {
 
 const RESOLVE_CACHE = new Map<string,{expires:number,data:ResolvedAudioResult}>();
 
+/**
+ * 原生预置几首：网页冻结期间原生每播完一首就消耗一份缓冲，
+ * 一次多预置几首可以让 ExoPlayer 的播放列表自己走完这一段，
+ * 等网页恢复后再按当前曲目续上后面的（解析 URL 仍必须由网页完成）。
+ */
+const NATIVE_PREFETCH = 3;
+
 /** 连续解析/播放失败时最多自动跳过几首，超过即停下提示，避免整队列疯狂空转 */
 const AUTO_SKIP_LIMIT = 5;
 
@@ -73,7 +81,42 @@ const AUTO_SKIP_LIMIT = 5;
  * 音量设为接近 0 而不是 0：部分移动端浏览器会把整条音频会话判定为「静音」，
  * 从而不再为它保留后台播放通道，保活也就失效。
  */
-const NativeAudio = registerPlugin<{ load: (o: { url: string; title?: string; artist?: string; artwork?: string }) => Promise<unknown>; play: () => Promise<unknown>; pause: () => Promise<unknown>; stop: () => Promise<unknown>; seek: (o: { position: number }) => Promise<unknown>; setSpectrumEnabled: (o: { enabled: boolean }) => Promise<unknown>; getState: () => Promise<{ playing?: boolean; position?: number; duration?: number }>; addListener: (event: string, callback: (data: { playing?: boolean; position?: number; duration?: number; error?: string; bands?: string }) => void) => Promise<{ remove: () => Promise<void> }> }>("NativeAudio");
+const NativeAudio = registerPlugin<{
+  load: (o: { url: string; title?: string; artist?: string; artwork?: string; key?: string }) => Promise<unknown>;
+  play: () => Promise<unknown>;
+  pause: () => Promise<unknown>;
+  stop: () => Promise<unknown>;
+  seek: (o: { position: number }) => Promise<unknown>;
+  setSpectrumEnabled: (o: { enabled: boolean }) => Promise<unknown>;
+  /** 把解析好的后续曲目追加进原生播放列表（后台自动过渡，不依赖 WebView） */
+  setNextItem: (o: { key: string; url: string; title?: string; artist?: string; artwork?: string }) => Promise<unknown>;
+  clearNext: () => Promise<unknown>;
+  /** 单曲循环交给原生 REPEAT_MODE_ONE，JS 被冻结也能继续循环 */
+  setRepeatOne: (o: { enabled: boolean }) => Promise<unknown>;
+  getState: () => Promise<{
+    playing?: boolean;
+    position?: number;
+    duration?: number;
+    key?: string;
+    url?: string;
+    ended?: boolean;
+  }>;
+  addListener: (
+    event: string,
+    callback: (data: {
+      playing?: boolean;
+      position?: number;
+      duration?: number;
+      error?: string;
+      bands?: string;
+      key?: string;
+      title?: string;
+      artist?: string;
+      artwork?: string;
+      url?: string;
+    }) => void
+  ) => Promise<{ remove: () => Promise<void> }>;
+}>("NativeAudio");
 
 const SILENT_KEEPALIVE_WAV =
   "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
@@ -133,6 +176,8 @@ export function usePlayer(deps: PlayerDeps) {
   const qualityRef = useRef<QualityKey>("320k");
   const volumeRef = useRef(0.8);
   const endedRef = useRef<() => void>(() => {});
+  /** 最近一次已处理的 ended（原生 key + 时间），用于去重延迟/重复事件 */
+  const lastEndedRef = useRef<{ key: string; at: number }>({ key: "", at: 0 });
   const candidatesRef = useRef<string[]>([]);
   const triedRef = useRef<Set<string>>(new Set());
   const altTriedRef = useRef(false);
@@ -172,6 +217,12 @@ export function usePlayer(deps: PlayerDeps) {
   );
   const nativeRecoverRef = useRef<() => Promise<void>>(async () => {});
   const depsRef = useRef(deps);
+  /** 预解析下一首的引用：ended 监听等早于定义处的地方通过它拿最新实现 */
+  const preResolveNextRef = useRef<() => void>(() => {});
+  /** 原生自己推进到下一首后，网页接管状态（找曲目 + 同步 UI/歌词） */
+  const adoptNativeTrackRef = useRef<(raw: RawPlatformTrack, url?: string) => void>(() => {});
+  /** 预置序列的版本号：切歌/重建时让上一轮串行解析作废 */
+  const prefetchTokenRef = useRef(0);
   /** 连续「解析/播放失败」计数（自动跳过死循环保护），真正播出声音后清零 */
   const autoSkipRef = useRef(0);
   /** step 的引用：step 定义在后方，失败回调需要提前拿到它 */
@@ -233,9 +284,61 @@ export function usePlayer(deps: PlayerDeps) {
      * 原生侧本来就在 STATE_ENDED 时推送了 ended 事件，这里接上即可，
      * 并且复用与 Web 端完全相同的 endedRef 逻辑（含播放模式、队列推进）。
      */
-    const ended = NativeAudio.addListener("ended", () => {
+    const ended = NativeAudio.addListener("ended", (data) => {
+      /**
+       * 同一个原生 ended 只处理一次：恢复前台时 onVisible 会主动读一次原生状态，
+       * 若队列里还挂着一条延迟送达的 ended 事件，重复推进会多跳一首。
+       */
+      const key = String(data?.key || "");
+      const now = Date.now();
+      if (key && key === lastEndedRef.current.key && now - lastEndedRef.current.at < 5_000) {
+        return;
+      }
+      lastEndedRef.current = { key, at: now };
       endedRef.current();
     });
+
+    /**
+     * 原生自己完成了队列推进（见 NativeAudioPlugin#advanceToPendingNext）。
+     * 网页只接管状态：定位曲目、刷新 UI 与歌词，并继续为下一首预解析。
+     */
+    const advanced = NativeAudio.addListener("advanced", (data) => {
+      const key = String(data.key || "");
+      const list = queueRef.current.length ? queueRef.current : depsRef.current.getFallbackList();
+      const raw = findTrackByKey(list, key);
+      if (!raw) return;
+      adoptNativeTrackRef.current(raw, data.url ? String(data.url) : undefined);
+    });
+
+    /**
+     * 回到前台时对齐原生。
+     * WebView 冻结期间 ended/advanced 事件可能已经送达但没被处理（或直接丢失），
+     * 只靠事件会停在上一首，必须主动读一次原生状态补齐。
+     */
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      void NativeAudio.getState()
+        .then((state) => {
+          if (!state) return;
+          const key = typeof state.key === "string" ? state.key : "";
+          const cur = infoRef.current;
+          if (key && cur && key !== trackKey(cur.platform, cur.id)) {
+            const list = queueRef.current.length ? queueRef.current : depsRef.current.getFallbackList();
+            const raw = findTrackByKey(list, key);
+            if (raw) {
+              adoptNativeTrackRef.current(raw, typeof state.url === "string" ? state.url : undefined);
+            }
+          }
+          if (state.ended === true) {
+            const now = Date.now();
+            if (key && key === lastEndedRef.current.key && now - lastEndedRef.current.at < 5_000) return;
+            lastEndedRef.current = { key, at: now };
+            endedRef.current();
+          }
+        })
+        .catch(() => {});
+    };
+    document.addEventListener("visibilitychange", onVisible);
 
     /**
      * 原生频谱 → 前端共享能量。
@@ -251,9 +354,11 @@ export function usePlayer(deps: PlayerDeps) {
     });
 
     return () => {
+      document.removeEventListener("visibilitychange", onVisible);
       void sub.then((listener) => listener.remove());
       void errors.then((listener) => listener.remove());
       void ended.then((listener) => listener.remove());
+      void advanced.then((listener) => listener.remove());
       void spectrum.then((listener) => listener.remove());
     };
   }, []);
@@ -272,6 +377,16 @@ export function usePlayer(deps: PlayerDeps) {
     // 帧后同步外部回调：渲染期读写 ref 会被 react-hooks/refs 判定为不安全
     historyReloadRef.current = deps.onHistoryRecorded;
   }, [playbackRate, queue, playMode, currentTrack, quality, volume, currentTime, duration, resolved, deps]);
+
+  /**
+   * 单曲循环交给原生 REPEAT_MODE_ONE：这样息屏/后台 WebView 被冻结时
+   * 也会一直循环，不再依赖网页收到 ended 后 seek(0) 重播。
+   */
+  useEffect(() => {
+    if (!isAppRuntime) return;
+    void NativeAudio.setRepeatOne({ enabled: playMode === "single" }).catch(() => {});
+    if (playMode !== "single") preResolveNextRef.current();
+  }, [playMode]);
 
   /**
    * 播放落库 + 上报：每首歌只在「真正播出声音」后回调一次。
@@ -661,7 +776,15 @@ export function usePlayer(deps: PlayerDeps) {
         .map((c) => toPlayable(c.url))
         .filter((u, i, arr) => u !== playable && arr.indexOf(u) === i);
       if (isAppRuntime) {
-        void NativeAudio.load({ url, title: infoRef.current?.name || "Music Holo", artist: infoRef.current?.artist || "", artwork: (rawRef.current?.picUrl || "") }).then(() => NativeAudio.play()).then(() => depsRef.current.notify("ok", "原生播放器已开始播放")).catch((err) => {
+        const cur = rawRef.current;
+        void NativeAudio.load({
+          url,
+          title: infoRef.current?.name || "Music Holo",
+          artist: infoRef.current?.artist || "",
+          artwork: rawRef.current?.picUrl || "",
+          // 原生侧记下曲目标识，供前台恢复时对齐「原生播到哪一首」
+          key: cur ? trackKey(cur.platformId, cur.id) : undefined,
+        }).then(() => NativeAudio.play()).then(() => depsRef.current.notify("ok", "原生播放器已开始播放")).catch((err) => {
           setIsPlaying(false);
           setRecoveryState("recovering");
           depsRef.current.notify("info", "正在切换音源…");
@@ -789,7 +912,13 @@ export function usePlayer(deps: PlayerDeps) {
       const raw = rawRef.current;
       if (next) {
         try {
-          await NativeAudio.load({ url: next, title: infoRef.current?.name || "Music Holo", artist: infoRef.current?.artist || "", artwork: raw?.picUrl || "" });
+          await NativeAudio.load({
+            url: next,
+            title: infoRef.current?.name || "Music Holo",
+            artist: infoRef.current?.artist || "",
+            artwork: raw?.picUrl || "",
+            key: raw ? trackKey(raw.platformId, raw.id) : undefined,
+          });
           await NativeAudio.play();
           triedRef.current.add(next);
           setIsPlaying(true);
@@ -813,7 +942,7 @@ export function usePlayer(deps: PlayerDeps) {
     setLyrics(res.ok ? attachCharTimings(mergeLyrics(res.data.lyric, res.data.tlyric), res.data.yrc) : []);
   }, []);
 
-  /* ---------------- 预解析下一首（移动端后台连播加速） ---------------- */
+  /* ---------------- 预解析下一批（移动端后台连播） ---------------- */
   const preResolveNextTrack = useCallback(() => {
     const list = queueRef.current.length ? queueRef.current : depsRef.current.getFallbackList();
     if (!list.length) return;
@@ -821,33 +950,111 @@ export function usePlayer(deps: PlayerDeps) {
     if (!cur) return;
     const idx = list.findIndex((t) => t.id === cur.id && t.platformId === cur.platform);
     if (idx < 0) return;
-    const nextIdx = (idx + 1) % list.length;
-    const nextRaw = list[nextIdx];
-    if (!nextRaw) return;
 
-    const nextInfo = toMusicInfo(nextRaw);
+    /**
+     * 预置序列由纯函数按播放模式决定（单曲循环 / 订单末首续播返回空）。
+     * 决策语义由 nativeQueue.test.mjs 钉死。
+     */
+    const chain = pickNativeNextIndices(
+      {
+        mode: modeRef.current,
+        index: idx,
+        length: list.length,
+        autoContinue: depsRef.current.shouldAutoContinue?.() !== false,
+      },
+      NATIVE_PREFETCH
+    );
+
+    // 每次预置都先清掉旧序列再按新决策重建：播放模式/队列可能已变
+    prefetchTokenRef.current += 1;
+    const token = prefetchTokenRef.current;
+    if (!isAppRuntime) return;
+    void NativeAudio.clearNext().catch(() => {});
+    if (!chain.length) return;
+
     const d = depsRef.current;
     const strategy = d.getStrategy();
     const sourceId = d.getSourceId();
-    const cacheKey = `${nextInfo.platform}:${nextInfo.id}:${qualityRef.current}:${strategy}:${sourceId ?? "auto"}`;
-    const cached = RESOLVE_CACHE.get(cacheKey);
-    if (cached && cached.expires > Date.now()) return;
 
-    void resolveService
-      .resolve({
-        musicInfo: nextInfo,
-        sourceId: strategy === "single" ? sourceId : null,
-        sourceMode: strategy,
-        quality: qualityRef.current,
-        publicFallback: d.getPublicFallback(),
-      })
-      .then((res) => {
-        if (res.ok && res.data) {
-          RESOLVE_CACHE.set(cacheKey, { expires: Date.now() + 600_000, data: res.data });
+    /**
+     * 顺序解析并逐首交给原生：解析结果乱序完成会打乱原生日程顺序，
+     * 因此串行；每步都校验 token 与当前曲目，切歌/重入时立即作废。
+     */
+    void (async () => {
+      for (const nextIdx of chain) {
+        if (prefetchTokenRef.current !== token) return;
+        const nextRaw = list[nextIdx];
+        if (!nextRaw) continue;
+        const nextInfo = toMusicInfo(nextRaw);
+        const cacheKey = `${nextInfo.platform}:${nextInfo.id}:${qualityRef.current}:${strategy}:${sourceId ?? "auto"}`;
+
+        let data: ResolvedAudioResult | null = null;
+        const cached = RESOLVE_CACHE.get(cacheKey);
+        if (cached && cached.expires > Date.now()) {
+          data = cached.data;
+        } else {
+          const res = await resolveService
+            .resolve({
+              musicInfo: nextInfo,
+              sourceId: strategy === "single" ? sourceId : null,
+              sourceMode: strategy,
+              quality: qualityRef.current,
+              publicFallback: d.getPublicFallback(),
+            })
+            .catch(() => null);
+          if (!res || !res.ok || !res.data) continue; // 这一首解析失败，跳过它继续预置后面的
+          data = res.data;
+          RESOLVE_CACHE.set(cacheKey, { expires: Date.now() + 600_000, data });
         }
-      })
-      .catch(() => {});
+
+        if (prefetchTokenRef.current !== token) return;
+        // 解析期间用户可能已切歌：只在仍是同一首时才预置
+        const now = infoRef.current;
+        if (!now || now.id !== cur.id || now.platform !== cur.platform) return;
+
+        await NativeAudio.setNextItem({
+          key: trackKey(nextRaw.platformId, nextRaw.id),
+          url: data.url,
+          title: nextInfo.name,
+          artist: nextInfo.artist,
+          artwork: nextRaw.picUrl || "",
+        }).catch(() => {});
+      }
+    })();
   }, []);
+
+  /**
+   * 接管「原生已经自己切到下一首」的状态。
+   *
+   * 后台时原生拿着预置的下一首播完就直接装了下一首（不依赖 WebView），
+   * 网页恢复执行后只做状态对齐：换曲目、刷歌词、继续预解析下一首，
+   * 绝不再次调用 load（那会把原生刚起播的流打断）。
+   */
+  const adoptNativeTrack = useCallback(
+    (raw: RawPlatformTrack, url?: string) => {
+      const info = toMusicInfo(raw);
+      // 旧曲目的异步解析/歌词结果一律作废
+      tokenRef.current += 1;
+      rawRef.current = raw;
+      infoRef.current = info;
+      setCurrentTrack(info);
+      // url 已由原生装载；置空时 toggle() 会重新解析，是安全兜底
+      setResolved(url ? { url, engine: "native" } : null);
+      setIsResolving(false);
+      setFailure(null);
+      setLyrics([]);
+      setCurrentTime(0);
+      setDuration(info.duration);
+      void loadLyrics(info, depsRef.current.getSourceId());
+      preResolveNextTrack();
+    },
+    [loadLyrics, preResolveNextTrack]
+  );
+
+  useEffect(() => {
+    adoptNativeTrackRef.current = adoptNativeTrack;
+    preResolveNextRef.current = preResolveNextTrack;
+  }, [adoptNativeTrack, preResolveNextTrack]);
 
   /* ---------------- 核心：选曲并播放 ---------------- */
   const play = useCallback(

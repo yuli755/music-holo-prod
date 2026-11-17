@@ -620,8 +620,15 @@ public class BackgroundAudioService extends Service {
             } else if (handled) {
                 updateMediaSession();
             }
-            // 无论原生是否处理，都通知网页：前台时它要更新按钮文案，后台时无害
-            dispatchToWeb(command);
+            /*
+             * next 一旦由原生用预置项推进，就不要再转发给网页：
+             * 网页的 step(1) 会又切一首，一次按键连跳两首。
+             * 新曲目的界面状态由插件推的 advanced 事件接管。
+             * 其余指令继续转发，网页在前台时需要据此对齐界面。
+             */
+            if (!(handled && "next".equals(command))) {
+                dispatchToWeb(command);
+            }
         } catch (Throwable t) {
             Log.w(TAG, "媒体指令执行失败，转发网页兜底：" + t);
             dispatchToWeb(command);

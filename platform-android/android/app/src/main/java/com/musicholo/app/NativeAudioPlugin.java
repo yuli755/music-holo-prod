@@ -46,6 +46,53 @@ public class NativeAudioPlugin extends Plugin {
     /** 前端是否订阅了频谱：没人看就不推，省掉整条链路的开销 */
     private volatile boolean spectrumWanted;
 
+    /* ------------------------------------------------------------------ */
+    /* 后台队列推进（2026-11-17）                                           */
+    /* ------------------------------------------------------------------ */
+    /**
+     * 真机故障：App 息屏 / 挂后台一段时间后，只会播 1~3 首就停住，
+     * 重新进入 App 才继续。旧链路是「播放器 STATE_ENDED → 通知网页 →
+     * 网页 step(1) → 网页解析 URL → 再 load」，整条推进链都在 WebView 里。
+     * 一旦系统冻结 WebView 的 JS，ended 送到了也没人执行，播放就停在原地。
+     *
+     * 修法：网页在每首开始时把后面几首的解析结果交给原生（setNextItem），
+     * 原生把它们作为 ExoPlayer 播放列表项追加进去，播完当前项就自动过渡，
+     * 完全不依赖网页是否活着；网页恢复后再通过 advanced 事件/状态对齐接管 UI。
+     *
+     * 解析 URL 仍只能由网页完成，所以预置深度有限：网页冻结期间原生日程
+     * 每走一首就消耗一项，网页恢复后会按当前曲目重新预置整段。
+     */
+    private static class QueuedTrack {
+        final String url;
+        final String key;
+        final String title;
+        final String artist;
+        final String artwork;
+        QueuedTrack(String url, String key, String title, String artist, String artwork) {
+            this.url = url;
+            this.key = key;
+            this.title = title;
+            this.artist = artist;
+            this.artwork = artwork;
+        }
+    }
+
+    /** 与 ExoPlayer 媒体项一一对应；下标 0 为当前曲目。只在播放器线程读写。 */
+    private final java.util.ArrayList<QueuedTrack> queue = new java.util.ArrayList<>();
+    /** load/清列表期间抑制 onMediaItemTransition，避免误报 advanced */
+    private boolean suppressTransition;
+    /** 最近一次已通知的媒体项下标 */
+    private int notifiedIndex = -1;
+    /** 播放列表里还有几项（跨线程只读的乐观判断，媒体键用） */
+    private volatile int bufferedCount;
+
+    /** 原生当前装载的曲目信息：供网页回前台时对齐「现在播到哪一首」 */
+    private volatile String currentKey;
+    private volatile String currentUrl;
+    private volatile String currentTitle = "";
+    private volatile String currentArtist = "";
+    private volatile String currentArtwork = "";
+
     private final Runnable progress = new Runnable() {
         @Override public void run() {
             if (player != null) {
@@ -119,7 +166,12 @@ public class NativeAudioPlugin extends Plugin {
         if (p != null) onPlayerThread(p, p::play);
     }
 
-    /** 原生直接跳到下一首；没有下一首时返回 false */
+    /**
+     * 原生直接跳到下一首；没有下一首时返回 false。
+     *
+     * 下一首来自网页预置进 ExoPlayer 播放列表的项，
+     * 因此锁屏/通知栏按「下一首」在后台也能立刻生效，不再依赖网页。
+     */
     public boolean nativeSeekNext() {
         final ExoPlayer p = player;
         if (p == null) return false;
@@ -129,25 +181,54 @@ public class NativeAudioPlugin extends Plugin {
             return true;
         }
         // 跨线程时乐观返回：媒体键走原生路径，不在主线程同步等待播放器线程
+        if (bufferedCount <= 1) return false;
         onPlayerThread(p, () -> {
             if (p.hasNextMediaItem()) p.seekToNextMediaItem();
         });
         return true;
     }
 
-    /** 原生直接跳到上一首；没有上一首时返回 false */
-    public boolean nativeSeekPrevious() {
-        final ExoPlayer p = player;
-        if (p == null) return false;
-        if (p.getApplicationLooper() == Looper.myLooper()) {
-            if (!p.hasPreviousMediaItem()) return false;
-            p.seekToPreviousMediaItem();
-            return true;
+    /** 用队列里下标对应的元数据刷新「当前曲目」字段（播放器线程） */
+    private void applyCurrentMeta(int index) {
+        QueuedTrack t = index >= 0 && index < queue.size() ? queue.get(index) : null;
+        if (t == null) return;
+        currentUrl = t.url;
+        currentKey = t.key;
+        currentTitle = t.title != null ? t.title : "";
+        currentArtist = t.artist != null ? t.artist : "";
+        currentArtwork = t.artwork != null ? t.artwork : "";
+    }
+
+    /** 刷新「还有几项可播」（含当前项），供跨线程媒体键做乐观判断 */
+    private void refreshBufferedCount() {
+        ExoPlayer p = player;
+        bufferedCount = p == null ? 0 : Math.max(0, p.getMediaItemCount() - p.getCurrentMediaItemIndex());
+    }
+
+    /** 把原生自己切歌后的元数据同步给前台服务，通知栏不会停留在上一首。 */
+    private void syncServiceMetadata() {
+        try {
+            android.content.Intent svc = new android.content.Intent(getContext(), BackgroundAudioService.class);
+            svc.setAction(BackgroundAudioService.ACTION_UPDATE);
+            svc.putExtra(BackgroundAudioService.EXTRA_TITLE, currentTitle);
+            svc.putExtra(BackgroundAudioService.EXTRA_ARTIST, currentArtist);
+            svc.putExtra(BackgroundAudioService.EXTRA_ARTWORK, currentArtwork);
+            svc.putExtra(BackgroundAudioService.EXTRA_PLAYING, true);
+            // 新曲目刚开始装载：位置/时长归零，避免通知栏沿用上一首的进度
+            svc.putExtra(BackgroundAudioService.EXTRA_POSITION, 0L);
+            svc.putExtra(BackgroundAudioService.EXTRA_DURATION, 0L);
+            getContext().startService(svc);
+        } catch (Throwable t) {
+            Log.w(TAG, "原生切歌后通知同步失败（不影响播放）：" + t);
         }
-        onPlayerThread(p, () -> {
-            if (p.hasPreviousMediaItem()) p.seekToPreviousMediaItem();
-        });
-        return true;
+    }
+
+    /**
+     * 「上一首」不交给原生播放列表：预置队列里的历史项没有经过网页的解析/队列状态，
+     * 原生回退会和网页 step(-1) 各退一次。统一返回 false，让服务转发给网页重建队列。
+     */
+    public boolean nativeSeekPrevious() {
+        return false;
     }
 
     /** 原生直接定位到指定毫秒 */
@@ -224,7 +305,39 @@ public class NativeAudioPlugin extends Plugin {
             player.addListener(new Player.Listener() {
                 @Override public void onIsPlayingChanged(boolean playing) { notifyListeners("state", state()); }
                 @Override public void onPlaybackStateChanged(int state) {
-                    notifyListeners(state == Player.STATE_ENDED ? "ended" : "state", state());
+                    if (state == Player.STATE_ENDED) {
+                        /*
+                         * 播放列表里没有下一项了：交给网页决定（末首续播/循环）。
+                         * 有预置项时 ExoPlayer 会自己过渡，不会走到这里；
+                         * 网页被冻结时这条事件没人处理，但已在播放列表里的曲目
+                         * 仍会继续播（2026-11-17 后台停播故障的修复点）。
+                         */
+                        notifyListeners("ended", state());
+                        return;
+                    }
+                    notifyListeners("state", state());
+                }
+                /**
+                 * 原生播完当前项、自动过渡到预置的下一首：
+                 * 网页若活着就接管 UI；若被冻结，音频照常继续。
+                 */
+                @Override public void onMediaItemTransition(MediaItem mediaItem, int reason) {
+                    if (suppressTransition || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) return;
+                    if (player == null) return;
+                    final int index = player.getCurrentMediaItemIndex();
+                    if (index == notifiedIndex) return;
+                    notifiedIndex = index;
+                    applyCurrentMeta(index);
+                    refreshBufferedCount();
+                    Log.i(TAG, "auto-advanced: " + currentTitle + " / " + currentArtist + " index=" + index);
+                    JSObject data = state();
+                    data.put("key", currentKey);
+                    data.put("title", currentTitle);
+                    data.put("artist", currentArtist);
+                    data.put("artwork", currentArtwork);
+                    data.put("url", currentUrl);
+                    notifyListeners("advanced", data);
+                    syncServiceMetadata();
                 }
                 @Override public void onPlayerError(androidx.media3.common.PlaybackException error) {
                     JSObject data = state(); data.put("error", error.getMessage()); notifyListeners("error", data);
@@ -237,11 +350,31 @@ public class NativeAudioPlugin extends Plugin {
 
     private JSObject state() {
         JSObject data = new JSObject();
-        if (player == null) { data.put("playing", false); data.put("position", 0); data.put("duration", 0); return data; }
+        if (player == null) {
+            data.put("playing", false);
+            data.put("position", 0);
+            data.put("duration", 0);
+            data.put("key", currentKey);
+            data.put("url", currentUrl);
+            data.put("title", currentTitle);
+            data.put("artist", currentArtist);
+            data.put("ended", false);
+            return data;
+        }
         data.put("playing", player.isPlaying());
         data.put("position", player.getCurrentPosition());
         data.put("duration", Math.max(0, player.getDuration()));
         data.put("buffered", player.getBufferedPosition());
+        /*
+         * 供网页回前台时对齐：key 标识原生当前播到哪一首，
+         * ended=true 表示「上一首已经放完、原生没有可推进的预置项」，
+         * 网页需要补跑自己的队列推进（相似续播等）。
+         */
+        data.put("key", currentKey);
+        data.put("url", currentUrl);
+        data.put("title", currentTitle);
+        data.put("artist", currentArtist);
+        data.put("ended", player.getPlaybackState() == Player.STATE_ENDED);
         return data;
     }
 
@@ -250,14 +383,83 @@ public class NativeAudioPlugin extends Plugin {
         String title = call.getString("title", "Music Holo");
         String artist = call.getString("artist", "");
         String artwork = call.getString("artwork", "");
+        String key = call.getString("key");
         if (url.isEmpty()) { call.reject("URL_REQUIRED"); return; }
         try {
             ExoPlayer p = ensurePlayer();
-            p.setMediaItem(MediaItem.fromUri(url));
-            p.prepare();
+            /*
+             * 网页主动装载新曲目：原生播放列表重置成「只有这一首」，
+             * 之前的预置项全部作废；随后网页会按新队列重新预置。
+             */
+            suppressTransition = true;
+            try {
+                queue.clear();
+                queue.add(new QueuedTrack(url, key, title, artist, artwork));
+                applyCurrentMeta(0);
+                p.setMediaItem(MediaItem.fromUri(url));
+                p.prepare();
+            } finally {
+                suppressTransition = false;
+                notifiedIndex = p.getCurrentMediaItemIndex();
+                refreshBufferedCount();
+            }
             Log.i(TAG, "loaded: " + title + " / " + artist + " url=" + url.substring(0, Math.min(url.length(), 80)));
             call.resolve(state());
         } catch (Throwable t) { Log.e(TAG, "load failed", t); call.reject("LOAD_FAILED", t.getMessage()); }
+    }
+
+    /**
+     * 预置下一批：网页解析好 URL 后交给原生，追加进 ExoPlayer 播放列表。
+     * 播放器播完当前项会自动过渡到这些项，不依赖 WebView 是否存活。
+     * 同一 key 重复预置直接忽略（网页回前台对齐时会重跑一遍预置）。
+     */
+    @PluginMethod public void setNextItem(PluginCall call) {
+        String url = call.getString("url", "");
+        if (url.isEmpty()) { call.reject("URL_REQUIRED"); return; }
+        ExoPlayer p = player;
+        if (p == null) { call.reject("PLAYER_NOT_READY"); return; }
+        String key = call.getString("key");
+        String title = call.getString("title");
+        String artist = call.getString("artist");
+        String artwork = call.getString("artwork");
+        if (key != null) {
+            for (QueuedTrack q : queue) {
+                if (key.equals(q.key)) { call.resolve(state()); return; }
+            }
+        }
+        queue.add(new QueuedTrack(url, key, title, artist, artwork));
+        p.addMediaItem(MediaItem.fromUri(url));
+        refreshBufferedCount();
+        Log.i(TAG, "next item queued: " + title + " / " + key + " depth=" + queue.size());
+        call.resolve(state());
+    }
+
+    /** 清掉当前曲目之后的所有预置项（切到单曲循环、队列变更、重新预置前） */
+    @PluginMethod public void clearNext(PluginCall call) {
+        ExoPlayer p = player;
+        int keep = 0;
+        if (p != null) {
+            final int currentIndex = p.getCurrentMediaItemIndex();
+            final int count = p.getMediaItemCount();
+            if (count > currentIndex + 1) {
+                p.removeMediaItems(currentIndex + 1, count);
+            }
+            keep = currentIndex + 1;
+            if (keep < 0 || keep > queue.size()) keep = queue.size();
+            notifiedIndex = currentIndex;
+        }
+        while (queue.size() > keep) queue.remove(queue.size() - 1);
+        refreshBufferedCount();
+        call.resolve(state());
+    }
+
+    /** 单曲循环直接交给 ExoPlayer，网页冻结时也一直循环 */
+    @PluginMethod public void setRepeatOne(PluginCall call) {
+        boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        ExoPlayer p = ensurePlayer();
+        p.setRepeatMode(enabled ? Player.REPEAT_MODE_ONE : Player.REPEAT_MODE_OFF);
+        Log.i(TAG, "repeat mode: " + (enabled ? "one" : "off"));
+        call.resolve(state());
     }
     @PluginMethod public void play(PluginCall call) { ensurePlayer().play(); Log.i(TAG, "play invoked"); call.resolve(state()); }
     @PluginMethod public void pause(PluginCall call) { ensurePlayer().pause(); call.resolve(state()); }

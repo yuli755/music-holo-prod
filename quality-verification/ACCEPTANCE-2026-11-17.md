@@ -18,7 +18,7 @@ Web 端验收全部通过；Android 端构建、打包、静态元数据校验�
 | Android | 后台媒体键（暂停/播放/下一首） | 通过（无 FATAL） |
 | Android | 歌单广场 / 歌手专区 / 风格大厅 | 通过（真机截图见「Android 真机运行时」） |
 | Android | 通知栏拖进度条 / 退出 Activity | 未复现触发（ADB 模拟拖动未调用 onSeekTo，见「未执行项与复现命令」） |
-| Android | 后台连播（原生预置 3 首播放列表 → 自动过渡） | 通过（最终 APK 19:34 安装：连续 18 分钟推进 index 1→27、预置深度至 31、网页 JS 冻结期间媒体键仍完成过渡、解冻后免 load 接管）；页面冻结根因已修复并真机复测通过（WebAudio 保活 `bc8d58c`，后台 6 分钟仍解析/预取），见「后台连播修复」与「后台冻结修复」 |
+| Android | 后台连播（原生预置 3 首播放列表 → 自动过渡） | 通过（最终 APK 19:34 安装：连续 18 分钟推进 index 1→27、预置深度至 31、网页 JS 冻结期间媒体键仍完成过渡、解冻后免 load 接管）；页面冻结已二次修复：零增益保活判静音仍会冻结，改为 1 Hz/0.1 振幅后真机后台 57 分钟持续解析（`6504e2b`），见「后台连播修复」「后台冻结修复」「追加四」。熄屏场景待回读设备内日志补充 |
 
 ## 环境
 
@@ -291,11 +291,49 @@ Chromium 的 page freeze 冻结，预置耗尽即停。本轮定位与修复如�
 - 日志中网页 500ms 级心跳 `{"playing":true,"position":226562,"key":"netease:29732992",...}` 在 23:53:41~42 连续输出（设备侧 `Capacitor/Console`），说明后台 18 分钟网页定时器与桥回调仍正常运行，未进入 page freeze。
 - 本轮累计 `next item queued` 34 条、`auto-advanced` 15 条；末条过渡 `23:49:55 auto-advanced: 光るなら index=7`，之后预置推进到 `夜に駆ける depth=11`，未出现停在预置耗尽处的情况。
 
+后续更正（2026-11-18）：这一轮零增益保活在后台 **19 分 21 秒** 时仍然失效——`23:54:11` 之后不再出现 `next item queued`，`23:55:04` 之后连网页 500ms 心跳都停止；随后原生只能消耗已预置的 3 首（`23:58:28 index=9`、`00:01:33 index=10`、`00:05:55 index=11`），播完即停。详见下一节。
+
+## 后台冻结二次修复：保活音必须非零振幅（2026-11-18 追加四）
+
+上一节把「后台 18 分钟」当作通过判据，实测并不够：零增益振荡器被 Chromium 判为**静音会话**，隐藏页面在稍后仍会进入 page freeze，预置耗尽即停，与用户反馈的「1~3 首就停」完全一致。
+
+失效证据（设备 `192.168.0.194:43369`，旧 APK，PID 685）：
+
+- `23:35:43` 退到后台，`23:54:11` 前 JS 仍能解析并预置（`next item queued: 群青 depth=12`）。
+- `23:55:04` 之后网页心跳（`Capacitor/Console` 的 `{"playing":...}`）彻底停止 → 页面被冻结；之后只有原生的 `auto-advanced` 推进到预置末位 `index=11`（`00:05:55 群青`），再无声源可解析。
+- 冻结后用 CDP 复核：`Runtime.evaluate` 执行 `1+1`、`Promise.resolve()` 立即返回，但 `setTimeout` 与 `fetch('/manifest.json')` 均超时 → 典型 Blink page freeze（宏任务停摆、同步脚本仍可执行）。
+- 在同一冻结页面里新建**非零振幅**振荡器（1 Hz / gain 0.2）后，`fetch` 立即返回 `200`，JS 随即处理 `ended` 并重新解析播放 —— 证明豁免条件取决于「输出功率是否非零」，而不是「有没有 AudioContext」。
+- 系统日志中该类保活每秒没有声音输出；`dumpsys audio` 里 Chromium 的 `AudioFocusDelegate` 反复「请求焦点→32ms 后放弃」，与静音会话一致。
+
+修复（提交 `6504e2b`）：
+
+- 新增 `src/lib/keepAlive.ts`：`KEEP_ALIVE_FREQUENCY_HZ = 1`、`KEEP_ALIVE_GAIN = 0.1` —— 1 Hz 低于人耳下限（听不见），振幅非零（功率约 -20 dBFS，Chromium 判为「正在发声」）。
+- `usePlayer.ts` 的 WebAudio 保活改用该参数；`keepAliveTone.test.mjs` 钉住「振幅 > 0 且 ≤ 0.2、频率 < 20 Hz」，已并入 `npm test`。
+
+本地校验：
+
+| 项目 | 结果 |
+|---|---|
+| `npm test`（19 个套件，含 `keepAliveTone.test.mjs` 3/3） | 全部通过 |
+| `npx tsc --noEmit` | 通过 |
+| `NEXT_OUTPUT_EXPORT=1 npx next build`（不设 `NODE_OPTIONS`） | 成功，静态页 4/4 |
+| `gradlew assembleDebug --no-daemon` | BUILD SUCCESSFUL（93 tasks）；APK 9,075,611 字节，SHA-256 `435c7a4f47a1f35be4f04d380ce88d4684571e086d6090f4287aef0b37eed192` |
+| `eslint src/hooks/usePlayer.ts src/lib/keepAlive.ts` | 仅 1 条既有 `set-state-in-effect`（`usePlayer.ts:261`） |
+
+真机验证（新 APK，`install -r` 于 `00:29:03` 保留数据，PID 19098，串号 `adb-cd2bf940-TDYooR._adb-tls-connect._tcp`）：
+
+- `00:30:51` 起播 `secret base`，`00:31:2x` 退到后台（`topResumedActivity=com.netease.uuremote/…ScreenActivity`，CDP `document.visibilityState=hidden`）。
+- 后台期间持续解析与预置：`00:36:51 depth=5`、`00:39:47 depth=6`、`00:44:04 depth=7`、`00:48:33 depth=8`、`00:53:04 depth=9`；原生 `auto-advanced` 同步推进（`00:48:31 index=4`、`00:53:01 index=5`）。
+- 越过旧版的 19 分钟冻结点后仍然存活：`01:12:40 next item queued: 群青 depth=13`、`01:15:45 auto-advanced index=11`、`01:20:07 auto-advanced index=12`、`01:24:15 auto-advanced index=13`；`01:28:28` 网页正常完成 `loaded` + `play invoked` 的曲目轮转。
+- 后台累计约 57 分钟（00:31→01:28）无冻结、无「必须回前台才解析」，期间 `dumpsys media_session` 始终 `PLAYING(3)`；收尾时 CDP 心跳 `timer-ok`、本地心跳 `{"title":"aLIEz","visible":false}` 持续更新。
+- 未执行：真正熄屏（display off）期间能否免冻结。`01:44` 已熄屏并启动设备内日志采集（`/data/local/tmp/screenoff.log`，`screen-off` 时无线 ADB 按 MIUI 规则断开），待设备重新上线后回读补充。
+
 ## 变更文件
 
 - `src/lib/nativeQueue.ts`：新增原生下一首决策纯函数（顺序/随机/单曲/末首续播的预置序列、key 定位）。
 - `src/hooks/usePlayer.ts`：串行预解析后续 3 首并交给原生、接管 `advanced`、回前台状态对齐、原生单曲循环。
 - `src/hooks/usePlayer.ts`（追加三）：WebAudio 零增益振荡器保活，阻止后台 WebView 进入 page freeze（配套 `progress` 恢复与卸载清理）。
+- `src/lib/keepAlive.ts`、`operations-deployment/deploy/tests/keepAliveTone.test.mjs`（追加四）：保活音参数改为 1 Hz / 振幅 0.1，并以单元测试钉住「振幅非零且足够低、频率低于人耳下限」。
 - `platform-android/.../NativeAudioPlugin.java`：`setNextItem` 追加原生播放列表、`clearNext` 裁剪、`setRepeatOne`、`onMediaItemTransition` 自动过渡与通知栏元数据同步、状态字段扩展。
 - `platform-android/.../BackgroundAudioService.java`：原生已消费的 `next` 不再重复派发给网页。
 - `operations-deployment/deploy/tests/nativeQueue.test.mjs`、`package.json`：决策逻辑回归测试（26 项）接入 `npm test`。

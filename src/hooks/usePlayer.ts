@@ -201,6 +201,15 @@ export function usePlayer(deps: PlayerDeps) {
   const stallRetriedRef = useRef(false);
   /** 保活音频（接近无声、循环播放） */
   const keepAliveRef = useRef<HTMLAudioElement | null>(null);
+  /**
+   * App 内真正起作用的保活：WebAudio 振荡器。
+   * Android WebView 对「隐藏超过几分钟且没有活跃音频输出」的页面会进入 page freeze，
+   * 之后 timer / fetch / 桥回调全部停摆，原生换歌后的预解析就断了。
+   * 一个常驻的零增益振荡器足以让 Chromium 认为页面有音频输出，从而免于冻结。
+   * 注意：零长度静音 <audio>（keepAliveRef）不会产生输出流，不触发这条豁免。
+   */
+  const keepAliveCtxRef = useRef<AudioContext | null>(null);
+  const keepAliveOscRef = useRef<OscillatorNode | null>(null);
   /** 最近一次解析结果：冷启动恢复时用来判断「当前是否已经有可播的流」 */
   const resolvedRef = useRef<ResolvedAudioResult | null>(null);
   /** resumeLastSession 的引用：供 page.tsx 在会话恢复后调用 */
@@ -263,6 +272,15 @@ export function usePlayer(deps: PlayerDeps) {
       );
       setDuration((prev) => (Math.abs(prev - durationSec) < 0.5 ? prev : durationSec));
       setIsPlaying((prev) => (prev === playing ? prev : playing));
+
+      /**
+       * 保活兜底：系统可能把 AudioContext 挂起（音频焦点抖动、进程被压）。
+       * 原生 progress 每 500ms 来一次，是恢复它的最便宜时机。
+       */
+      if (playing) {
+        const kaCtx = keepAliveCtxRef.current;
+        if (kaCtx && kaCtx.state === "suspended") void kaCtx.resume().catch(() => {});
+      }
 
       // 播放心跳：锁屏时无线 ADB 会断开，靠应用自己留痕才能回溯后台播放是否连续
       if (playing) savePlaybackHeartbeat(infoRef.current?.name || "", positionSec);
@@ -549,6 +567,36 @@ export function usePlayer(deps: PlayerDeps) {
    *
    * 必须在「用户点击播放」的同一次调用栈内调用，await 之后就丢手势窗口了。
    */
+  /**
+   * 启动 WebAudio 保活（见 keepAliveCtxRef 注释）。
+   * 必须在用户手势的调用栈里创建/恢复 AudioContext，否则会被挂起。
+   */
+  const startWebAudioKeepAlive = useCallback(() => {
+    if (!isAppRuntime) return;
+    try {
+      const Ctor =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!Ctor) return;
+      const ctx = keepAliveCtxRef.current ?? new Ctor();
+      keepAliveCtxRef.current = ctx;
+      if (ctx.state !== "running") void ctx.resume().catch(() => {});
+      if (!keepAliveOscRef.current) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        // 零增益：完全听不见，但仍有活跃输出流，足以免除 page freeze
+        gain.gain.value = 0;
+        osc.frequency.value = 1;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        keepAliveOscRef.current = osc;
+      }
+    } catch {
+      /* WebAudio 不可用：退回预置深度兜底，不影响主播放 */
+    }
+  }, []);
+
   const startKeepAlive = useCallback(() => {
     const ka = keepAliveRef.current ?? new Audio();
     keepAliveRef.current = ka;
@@ -564,12 +612,24 @@ export function usePlayer(deps: PlayerDeps) {
       () => setKeepAliveReady(true),
       () => setKeepAliveReady(false)
     );
+    startWebAudioKeepAlive();
     // 保活不接管主音频：主播放器的 play() 由 play()/toggle() 自己发起
-  }, []);
+  }, [startWebAudioKeepAlive]);
 
   // 卸载即彻底关停保活音频：不关的话一个静音音频会话会一直挂在系统里
   useEffect(() => {
     return () => {
+      const osc = keepAliveOscRef.current;
+      keepAliveOscRef.current = null;
+      try {
+        osc?.stop();
+      } catch {
+        /* 已停止则忽略 */
+      }
+      const ctx = keepAliveCtxRef.current;
+      keepAliveCtxRef.current = null;
+      void ctx?.close().catch(() => {});
+
       const ka = keepAliveRef.current;
       keepAliveRef.current = null;
       if (!ka) return;
@@ -1045,9 +1105,10 @@ export function usePlayer(deps: PlayerDeps) {
       setCurrentTime(0);
       setDuration(info.duration);
       void loadLyrics(info, depsRef.current.getSourceId());
+      startWebAudioKeepAlive();
       preResolveNextTrack();
     },
-    [loadLyrics, preResolveNextTrack]
+    [loadLyrics, preResolveNextTrack, startWebAudioKeepAlive]
   );
 
   useEffect(() => {

@@ -18,7 +18,7 @@ Web 端验收全部通过；Android 端构建、打包、静态元数据校验�
 | Android | 后台媒体键（暂停/播放/下一首） | 通过（无 FATAL） |
 | Android | 歌单广场 / 歌手专区 / 风格大厅 | 通过（真机截图见「Android 真机运行时」） |
 | Android | 通知栏拖进度条 / 退出 Activity | 未复现触发（ADB 模拟拖动未调用 onSeekTo，见「未执行项与复现命令」） |
-| Android | 后台连播（原生预置 3 首播放列表 → 自动过渡） | 通过（最终 APK 19:34 安装：连续 18 分钟推进 index 1→27、预置深度至 31、网页 JS 冻结期间媒体键仍完成过渡、解冻后免 load 接管）；息屏/长时间断网场景未复测，见「后台连播修复」 |
+| Android | 后台连播（原生预置 3 首播放列表 → 自动过渡） | 通过（最终 APK 19:34 安装：连续 18 分钟推进 index 1→27、预置深度至 31、网页 JS 冻结期间媒体键仍完成过渡、解冻后免 load 接管）；页面冻结根因已修复（WebAudio 保活 `bc8d58c`），复测待设备回连，见「后台连播修复」与「后台冻结修复」 |
 
 ## 环境
 
@@ -241,13 +241,47 @@ adb -s <serial> logcat -d -b crash
 | `npm run lint` | 与改动前一致：6 error / 2 warning 均为既有问题（`page.tsx`、`LocalPlayerApp.tsx`、`usePlayer.ts:233`、`useTapLayer.ts`、构建产物 `native-bridge.js`），本次未新增 |
 
 残留风险：预置的 3 首全部播完且网页仍未恢复时，原生没有可推进的项，播放会停在最后一首
-（此时没有任何组件能解析新的音源 URL）。要彻底消除该上限，需要把 LX 解析放到原生侧执行，
-属于后续架构项，不在本次修复范围。
+（此时没有任何组件能解析新的音源 URL）。追加三的 WebAudio 保活若在真机复测中成立，
+该上限在屏幕未息、仅退到后台的场景就不会被触发；屏幕真正关闭或进程被系统冻结时仍需要原生侧解析。
+
+## 后台冻结修复：WebAudio 保活（2026-11-17 追加三）
+
+上一节的真机复测证明「预置 3 首」还不足以覆盖用户场景：设备退到后台数分钟后，页面会被
+Chromium 的 page freeze 冻结，预置耗尽即停。本轮定位与修复如下。
+
+根因验证（设备 `192.168.0.194:41057`，PID 27679，CDP 端口 9223）：
+
+- 退到桌面约 5 分钟后，对页面执行 `1+1`、`Promise.resolve()` 均可立即返回，但
+  `setTimeout` 与 `fetch('/manifest.json')` 超过 15 秒无响应 —— 页面宏任务（timer / 网络回调 / 桥回调）被冻结。
+- 在同一页面上新建零增益 WebAudio 振荡器后再测 `fetch('/manifest.json')`，立即返回 `200` ——
+  活跃音频输出可让 Chromium 免除 page freeze，该规则在 Android WebView 上成立。
+- 既有「静音保活」用的是 0 长度静音 WAV，不产生输出流，因此没有触发豁免。
+
+修复（提交 `bc8d58c`，`src/hooks/usePlayer.ts`）：
+
+- App 运行时新增 WebAudio 保活：`play()` 的用户手势内创建 `AudioContext` 与零增益 1 Hz 振荡器
+  （听不见但持续输出）；`progress` 回调每 500ms 检查，`AudioContext.state === "suspended"` 时 `resume`；
+  原生 `advanced` 接管时重新拉起；卸载时停止振荡器并关闭上下文。Web 端（`isAppRuntime === false`）不启用。
+
+本地校验：
+
+| 项目 | 结果 |
+|---|---|
+| `npm test`（18 个套件） | 全部通过（nativeQueue 26/26、squareCatalog 13/13 等） |
+| `npx tsc --noEmit` | 通过 |
+| `NEXT_OUTPUT_EXPORT=1 npx next build` | 成功（静态页 4/4） |
+| `gradlew assembleDebug --no-daemon` | BUILD SUCCESSFUL（93 tasks）；APK 9,075,611 字节，SHA-256 `220e3f5347de76401cea12f07515ddabba28976249d9c3e6e653d2c2dceb6d34` |
+| `eslint src/hooks/usePlayer.ts` | 仅剩改动前已有的 `set-state-in-effect`（`usePlayer.ts:251`） |
+
+真机验证未执行：APK 构建完成后无线调试断开（`192.168.0.194:41057` 拒绝连接，mDNS 无服务），
+安装与「后台 6~10 分钟后仍能解析」的复测待设备恢复调试后补做。判据：后台期间 CDP `fetch` 仍返回、
+日志持续出现 `next item queued` / `auto-advanced`，回前台无需重新解析。
 
 ## 变更文件
 
 - `src/lib/nativeQueue.ts`：新增原生下一首决策纯函数（顺序/随机/单曲/末首续播的预置序列、key 定位）。
 - `src/hooks/usePlayer.ts`：串行预解析后续 3 首并交给原生、接管 `advanced`、回前台状态对齐、原生单曲循环。
+- `src/hooks/usePlayer.ts`（追加三）：WebAudio 零增益振荡器保活，阻止后台 WebView 进入 page freeze（配套 `progress` 恢复与卸载清理）。
 - `platform-android/.../NativeAudioPlugin.java`：`setNextItem` 追加原生播放列表、`clearNext` 裁剪、`setRepeatOne`、`onMediaItemTransition` 自动过渡与通知栏元数据同步、状态字段扩展。
 - `platform-android/.../BackgroundAudioService.java`：原生已消费的 `next` 不再重复派发给网页。
 - `operations-deployment/deploy/tests/nativeQueue.test.mjs`、`package.json`：决策逻辑回归测试（26 项）接入 `npm test`。

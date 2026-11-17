@@ -284,6 +284,13 @@ Chromium 的 page freeze 冻结，预置耗尽即停。本轮定位与修复如�
 
 判据「后台 6~10 分钟后仍能解析」通过。补充观察：本轮曲目带有历史播放进度，JS 会按心跳把播放位置恢复到接近结尾，导致每首开始后很快 `seek to` 到末尾并迅速切歌；这是既有「恢复上次进度」行为，与本缺陷无关。
 
+长时间后台浸泡复查（23:53:43，退到桌面已 18 分钟）：
+
+- `topResumedActivity=com.miui.home/.launcher.Launcher`，应用全程后台。
+- `dumpsys media_session`：`state=PLAYING(3) position=226081`（与网页心跳同一曲 `光るなら`，总长 254188ms）。
+- 日志中网页 500ms 级心跳 `{"playing":true,"position":226562,"key":"netease:29732992",...}` 在 23:53:41~42 连续输出（设备侧 `Capacitor/Console`），说明后台 18 分钟网页定时器与桥回调仍正常运行，未进入 page freeze。
+- 本轮累计 `next item queued` 34 条、`auto-advanced` 15 条；末条过渡 `23:49:55 auto-advanced: 光るなら index=7`，之后预置推进到 `夜に駆ける depth=11`，未出现停在预置耗尽处的情况。
+
 ## 变更文件
 
 - `src/lib/nativeQueue.ts`：新增原生下一首决策纯函数（顺序/随机/单曲/末首续播的预置序列、key 定位）。

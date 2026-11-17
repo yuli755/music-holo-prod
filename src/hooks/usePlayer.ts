@@ -14,6 +14,7 @@ import { PLATFORM_MAP } from "@/lib/platforms";
 import { ERROR_CODE, toAppError, type AppError } from "@/lib/errors";
 import { decideResumeAction, readBufferedRanges } from "@/lib/mediaSeek";
 import { findTrackByKey, pickNativeNextIndices } from "@/lib/nativeQueue";
+import { KEEP_ALIVE_FREQUENCY_HZ, KEEP_ALIVE_GAIN } from "@/lib/keepAlive";
 import { savePlaybackHeartbeat } from "@/lib/playbackHeartbeat";
 import { pushNativeSpectrum } from "@/hooks/useLyricEnergy";
 import { decideQuality, shouldSwitchQuality, autoQualityApplies } from "@/lib/networkQuality";
@@ -125,6 +126,13 @@ const SILENT_KEEPALIVE_WAV =
 const KEEPALIVE_VOLUME = 0.005;
 
 /**
+ * WebAudio 保活振荡器的振幅。
+ * 1 Hz 低于人耳下限，听不见；振幅必须非零，否则 Chromium 判为静音会话。
+ * 参数与依据见 `src/lib/keepAlive.ts`（有单元测试钉住非零下限）。
+ */
+const KEEPALIVE_TONE_GAIN = KEEP_ALIVE_GAIN;
+
+/**
  * 冷启动续播
  * ------------------------------------------------------------------
  * 换歌时置 true：本次 playUrl 要把进度条拉回上次位置（而不是从 0 开始）。
@@ -205,7 +213,9 @@ export function usePlayer(deps: PlayerDeps) {
    * App 内真正起作用的保活：WebAudio 振荡器。
    * Android WebView 对「隐藏超过几分钟且没有活跃音频输出」的页面会进入 page freeze，
    * 之后 timer / fetch / 桥回调全部停摆，原生换歌后的预解析就断了。
-   * 一个常驻的零增益振荡器足以让 Chromium 认为页面有音频输出，从而免于冻结。
+   * 振荡器必须是**非零振幅**：Chromium 按输出功率判定「是否在发声」，全零输出会被
+   * 判为静音、放弃音频焦点（真机 23:54:08 可见 AudioFocusDelegate 请求后 31ms 放弃），
+   * 随后页面照样被冻结。这里用 1 Hz 正弦 —— 远低于人耳下限，听不见，但功率充足。
    * 注意：零长度静音 <audio>（keepAliveRef）不会产生输出流，不触发这条豁免。
    */
   const keepAliveCtxRef = useRef<AudioContext | null>(null);
@@ -584,9 +594,12 @@ export function usePlayer(deps: PlayerDeps) {
       if (!keepAliveOscRef.current) {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        // 零增益：完全听不见，但仍有活跃输出流，足以免除 page freeze
-        gain.gain.value = 0;
-        osc.frequency.value = 1;
+        /**
+         * 1 Hz + 0.1 振幅：低于人耳下限，物理上听不见，但输出功率足够让
+         * Chromium 判定页面「正在发声」而不冻结。不能设 0（见上方注释）。
+         */
+        gain.gain.value = KEEPALIVE_TONE_GAIN;
+        osc.frequency.value = KEEP_ALIVE_FREQUENCY_HZ;
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start();

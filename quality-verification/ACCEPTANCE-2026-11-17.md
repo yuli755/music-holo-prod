@@ -428,7 +428,7 @@ adb -s <serial> logcat -d -b events | grep -E "ScreenOffCPUCheckKill|auto-advanc
 
 - 在 `MainActivity` 注册 Capacitor 的 `WebViewListener`，接管 `onRenderProcessGone` 并返回 `true`，阻止系统默认的整进程清理。
 - 渲染进程死亡时只标记「待恢复」，熄屏/后台期间不做任何动作；下次 `onResume` 时 `recreate()` 重建 Activity（避免后台启动限制）。
-- 重建后网页从本地播放心跳恢复曲目与进度，原生播放器重新装载。代价是重建瞬间 ExoPlayer 会被释放，播放出现约 1~2 秒中断，随后由冷启动续播链路接上。
+- 重建后网页按本地播放心跳恢复曲目与进度，原生播放器重新装载。真机复测发现这条链路当时并未真正生效，原因与修复见追加八。
 
 ### 5. 原生侧兜底解析（未执行，工作量评估后保留）
 
@@ -459,3 +459,46 @@ LX 音源解析依赖网页内的脚本运行时（`lxRuntime`）与音源脚本
 - `tools-windows/scripts/android/sync-export-assets.ps1`：静态导出产物 → `assets/public` 的同步脚本。
 - `quality-verification/verify/probe-autocontinue.mjs`：新增自动续播四条用户路径的浏览器探针。
 - `quality-verification/verify/e2e.mjs`、`ui-matrix.mjs`：按当前窄屏 DOM 与入口位置修正选择器/路径。
+
+## 渲染进程重建真机验证与续播修复（2026-11-18 追加八）
+
+在 Redmi K40S / Android 14 上用 CDP `Page.crash` 主动击穿渲染进程，验证追加七第 4 项：
+
+| 时刻 | 证据 |
+|---|---|
+| 13:46:26 | `E MusicHoloMain: WebView 渲染进程退出（crash=true），等待前台重建`，应用进程 pid 22424 存活 |
+| 13:46:41 | `Capacitor: App destroyed` → `已加入 initialPlugins` → `onCreate 完成，原生桥构建结束`，确认 `recreate()` 执行 |
+| 重建后 | 页面完整加载（标题、548KB DOM、Capacitor 插件清单齐全），localStorage 队列/会话保留，UI 可操作（227 个按钮，含「播放全部」） |
+
+真机同时暴露了重建后续播不工作，根因三条：
+
+1. Activity 销毁时 `NativeAudioPlugin.handleOnDestroy` 释放 ExoPlayer，重建后没有原生播放器在放；
+2. 网页续播只读 `savePlaybackProgress`（页面隐藏时写一次）。实测进度记的是「甲乙丙丁 (合唱版) 105s」，而会话当前曲目是「伴奏」，标题对不上 → `resumeLastSession` 直接放弃，播放停在 0；
+3. 原生装载链路 `NativeAudio.load → play` 丢弃 `resumeAt`（只有网页 `<audio>` 分支使用），即使续播也从头开始。
+
+修复（提交 `33c591d`）：
+
+- `src/lib/playbackHeartbeat.ts`：新增纯函数 `resolveResumeSeconds`，优先采用每 2 秒刷新、标题跟随当前曲目的播放心跳；进度快照仅作回退；距结尾 8 秒内视为已听完。
+- `src/hooks/usePlayer.ts`：原生分支在 `load` 之后、`play` 之前按 `resumeAt` 执行 `seek`；普通冷启动只记录续播位置，用户点播放时由 `toggle` 传入；`consumeRendererRecovery` 为真时才自动续播。
+- `NativeAudioPlugin` / `MainActivity`：`recreate()` 前 `markRendererRecovery()`，重建后的网页读取并清除该标记。
+
+本地校验：
+
+| 项目 | 结果 |
+|---|---|
+| `node operations-deployment/deploy/tests/playbackHeartbeat.test.mjs` | 19/19 通过（含 5 项续播位置新用例） |
+| `npm test` | exit 0，0 FAIL |
+| `npx tsc --noEmit` | 无输出 |
+| `gradlew testDebugUnitTest assembleDebug --no-daemon` | BUILD SUCCESSFUL；APK 9,076,114 字节，SHA-256 `67fac752e0856be0d660379c1a9810f6a8416aef996e09037e760cfb7b1e2689` |
+
+新 APK 真机复测（重建后自动续播）：未执行。构建完成后无线调试掉线（`adb devices` 为空）。复现命令：
+
+```
+adb -s <serial> install -r platform-android/android/app/build/outputs/apk/debug/app-debug.apk
+adb -s <serial> shell am start -n com.musicholo.app/.MainActivity
+adb -s <serial> forward tcp:9223 localabstract:webview_devtools_remote_<pid>
+node tools-windows/scripts/logs/cdp-crash.mjs 9223
+# 回前台后确认：Capacitor App destroyed / onCreate 完成 各出现一次，
+# logcat 中 media_session state=PLAYING(3) 且 position 从心跳记录的位置继续前进
+```
+

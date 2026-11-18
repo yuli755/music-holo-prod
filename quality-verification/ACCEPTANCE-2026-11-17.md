@@ -502,3 +502,74 @@ node tools-windows/scripts/logs/cdp-crash.mjs 9223
 # logcat 中 media_session state=PLAYING(3) 且 position 从心跳记录的位置继续前进
 ```
 
+
+## 后台连播中断定位与预置队列加固（2026-11-18 追加九）
+
+用户复报「挂后台只播 1~3 首就停，重新进应用才继续」。真机日志给出的直接证据：
+
+| 时刻 | 证据 |
+|---|---|
+| 20:41:04 | 旧包装载并播放「慌啥子嘛」 |
+| 20:41:10 | `MusicHoloAudio: spectrum enabled` |
+| 20:41:13.119 | 渲染进程 `libc: handling signal: 5`，`F/DEBUG: signal 5 (SIGTRAP), code 1 (TRAP_BRKPT)`，崩溃在 `libmonochrome_64.so` |
+| 20:41:13.757 | `MusicHoloMain: WebView 渲染进程退出（crash=true），等待前台重建` |
+| 18:27:41 | 同类 `Renderer process crash detected (code 5)` |
+
+三条根因：
+
+1. **预置深度固定 3 首**（`NATIVE_PREFETCH = 3`）：网页被冻结或渲染进程退出后，原生只剩 3 首缓冲，播完即停 —— 正是用户看到的「1~3 首」。
+2. **换批存在空窗**：旧 `preResolveNextTrack` 先 `NativeAudio.clearNext()` 清空，再逐首联网解析并追加。解析窗口可达数十秒，这期间原生一首缓冲都没有，当前曲目恰好唱完就直接停住。
+3. **深度不随前后台变化**：切后台时没有任何加深动作，改变不了上面两条。
+
+修复：
+
+- `src/lib/nativeQueue.ts`：新增纯函数 `nativePrefetchDepth(visibility)` —— 前台 4 首，`hidden` 时 10 首（约覆盖半小时以上无人值守连播）。
+- `src/hooks/usePlayer.ts`：预置深度改由该函数决定；`visibilitychange` 进入后台时立即重跑一次预置，趁 JS 还能跑把缓冲加深；换批改为「先整批解析完，再一次原子替换」，解析期间旧缓冲原样可用。
+- `platform-android/.../NativeAudioPlugin.java`：新增 `setNextItems(items)`，一次调用完成「删掉当前之后的旧项 + 追加新项」，取代 `clearNext()` + N 次 `setNextItem()`。
+
+本地校验：
+
+| 项目 | 结果 |
+|---|---|
+| `node operations-deployment/deploy/tests/nativeQueue.test.mjs` | 29/29 通过（含 3 项预置深度新用例） |
+| `npm test` | exit 0，0 FAIL |
+| `npx tsc --noEmit` | 无输出 |
+| `gradlew testDebugUnitTest assembleDebug --no-daemon` | BUILD SUCCESSFUL；APK 9,076,134 字节，SHA-256 `4e9eece7b2957a8c8429e4714f147de75a42f6c113b69ef8a7abcd161305958d` |
+
+真机验证（Redmi 22021211RC / Android 14，新包 pid 29989）：
+
+| 时刻 | 证据 |
+|---|---|
+| 21:50:32 | `next items replaced: added=4 queued=4`（前台深度 4） |
+| 21:53:47 | `auto-advanced: 甲乙丙丁 [你我怎么两清] (Live版) index=1` |
+| 21:53:52 | 自动补满 4 首 |
+| 21:55 前后 | HOME 切后台；CDP 读到 `document.visibilityState=hidden`，心跳写入 `visible:false` |
+| 21:56:26 | `next items replaced: added=10 queued=10`（后台深度 10） |
+| 21:57:47 | `auto-advanced: 甲乙丙丁（你我怎么两清） index=2` |
+| 21:57:56 | 自动补满 10 首 |
+| 22:01:20 | `auto-advanced: 甲乙丙丁 (合唱版) index=3` |
+
+后台已连过 3 首且缓冲仍有 10 首，旧包的「3 首即停」阈值被突破。
+
+未执行：
+
+- 连续听满 10 首（≥35 分钟）的长时间验证；
+- 渲染进程 SIGTRAP 的具体 CHECK 归因（需先写入 Chromium 日志开关再复现）。
+
+复现命令：
+
+```
+adb -s <serial> install -r platform-android/android/app/build/outputs/apk/debug/app-debug.apk
+adb -s <serial> shell am start -n com.musicholo.app/.MainActivity
+adb -s <serial> forward tcp:9223 localabstract:webview_devtools_remote_<pid>
+adb -s <serial> shell input keyevent KEYCODE_HOME
+adb -s <serial> logcat -v time | grep -E "next items replaced|auto-advanced|渲染进程退出"
+```
+
+崩溃归因（可选）：
+
+```
+adb -s <serial> shell "echo '--enable-logging --v=1' > /data/local/tmp/webview-command-line"
+adb -s <serial> shell chmod 644 /data/local/tmp/webview-command-line
+# 重启应用后复现，抓 F/chromium 的 Check failed 行
+```

@@ -5,11 +5,14 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebView;
 
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.WebViewListener;
 
 /**
  * Music Holo 安卓壳 · 主 Activity
@@ -34,6 +37,15 @@ public class MainActivity extends BridgeActivity {
     private static final int REQ_POST_NOTIFICATIONS = 1001;
 
     private static final String TAG = "MusicHoloMain";
+
+    /**
+     * WebView 渲染进程是否已经退出（MIUI 熄屏 CPU 配额 / 内存回收都会触发）。
+     * Activity 与原生播放器仍活着，但 WebView 实例在渲染进程死后不可复用，
+     * 必须在下次回到前台时重建 Activity 才能恢复页面。
+     */
+    private boolean rendererGone = false;
+    /** 防止重建过程中重复触发 */
+    private boolean recreating = false;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -70,6 +82,8 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         android.util.Log.i(TAG, "onCreate 完成，原生桥构建结束");
 
+        installRenderProcessGuard();
+
         // 通知权限：Android 13+ 才有意义，放到 Bridge 建好之后再问，
         // 避免权限弹窗抢走 Bridge 初始化期间的焦点
         requestNotificationPermissionIfNeeded();
@@ -79,12 +93,67 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         NativeAudioPlugin.setAppVisible(true);
+        recoverRendererIfNeeded();
     }
 
     @Override
     public void onPause() {
         NativeAudioPlugin.setAppVisible(false);
         super.onPause();
+    }
+
+    /**
+     * 渲染进程死亡自愈。
+     *
+     * Android 默认行为：WebView 渲染进程退出后若无人处理，系统会杀掉整个应用进程
+     * （真机事件缓冲里的 `am_proc_died com.musicholo.app` 就是这样产生的）。
+     * 这里把事件标记下来并延迟到下一次可见时重建 Activity：
+     *  - 返回 true 即「已处理」，避免整进程被带走；
+     *  - 后台期间不重建，避免无谓的资源消耗与后台启动限制；
+     *  - 重建后网页按本地播放心跳恢复曲目与进度，原生播放器随之重新装载。
+     */
+    private void installRenderProcessGuard() {
+        try {
+            WebViewListener listener = new WebViewListener() {
+                @Override
+                public boolean onRenderProcessGone(WebView webView, RenderProcessGoneDetail detail) {
+                    boolean crashed = detail != null && detail.didCrash();
+                    android.util.Log.e(TAG, "WebView 渲染进程退出（crash=" + crashed + "），等待前台重建");
+                    rendererGone = true;
+                    NativeAudioPlugin.setAppVisible(false);
+                    if (hasWindowFocus()) {
+                        recoverRendererIfNeeded();
+                    }
+                    return true;
+                }
+            };
+            getBridge().addWebViewListener(listener);
+        } catch (Throwable t) {
+            // 注册失败不影响正常使用：最坏情况退回系统默认的进程重启行为
+            android.util.Log.e(TAG, "渲染进程守卫注册失败：" + t);
+        }
+    }
+
+    private void recoverRendererIfNeeded() {
+        if (!rendererGone || recreating) return;
+        recreating = true;
+        rendererGone = false;
+        // 放到下一帧执行：onResume 阶段直接 recreate 会打断当前生命周期
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            try {
+                recreate();
+            } catch (Throwable t) {
+                android.util.Log.e(TAG, "Activity 重建失败，退回冷启动：" + t);
+                try {
+                    finish();
+                    startActivity(getIntent());
+                } catch (Throwable ignored) {
+                    /* 重建与冷启动都失败：让用户手动重开 */
+                }
+            } finally {
+                recreating = false;
+            }
+        });
     }
 
     /**

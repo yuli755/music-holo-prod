@@ -18,7 +18,7 @@ Web 端验收全部通过；Android 端构建、打包、静态元数据校验�
 | Android | 后台媒体键（暂停/播放/下一首） | 通过（无 FATAL） |
 | Android | 歌单广场 / 歌手专区 / 风格大厅 | 通过（真机截图见「Android 真机运行时」） |
 | Android | 通知栏拖进度条 / 退出 Activity | 未复现触发（ADB 模拟拖动未调用 onSeekTo，见「未执行项与复现命令」） |
-| Android | 后台连播（原生预置 3 首播放列表 → 自动过渡） | 通过（最终 APK 19:34 安装：连续 18 分钟推进 index 1→27、预置深度至 31、网页 JS 冻结期间媒体键仍完成过渡、解冻后免 load 接管）；页面冻结已二次修复：零增益保活判静音仍会冻结，改为 1 Hz/0.1 振幅后真机后台 57 分钟持续解析（`6504e2b`），见「后台连播修复」「后台冻结修复」「追加四」。熄屏场景待回读设备内日志补充 |
+| Android | 后台连播（原生预置 3 首播放列表 → 自动过渡） | 通过（最终 APK 19:34 安装：连续 18 分钟推进 index 1→27、预置深度至 31、网页 JS 冻结期间媒体键仍完成过渡、解冻后免 load 接管）；页面冻结已二次修复：零增益保活判静音仍会冻结，改为 1 Hz/0.1 振幅后真机后台 57 分钟持续解析（`6504e2b`）；真机熄屏 40 分钟内网页持续完成 URL 解析与整曲装载（见「追加五」），中断原因变为 MIUI 熄屏 CPU 配额杀渲染进程 |
 
 ## 环境
 
@@ -326,9 +326,40 @@ Chromium 的 page freeze 冻结，预置耗尽即停。本轮定位与修复如�
 - 后台期间持续解析与预置：`00:36:51 depth=5`、`00:39:47 depth=6`、`00:44:04 depth=7`、`00:48:33 depth=8`、`00:53:04 depth=9`；原生 `auto-advanced` 同步推进（`00:48:31 index=4`、`00:53:01 index=5`）。
 - 越过旧版的 19 分钟冻结点后仍然存活：`01:12:40 next item queued: 群青 depth=13`、`01:15:45 auto-advanced index=11`、`01:20:07 auto-advanced index=12`、`01:24:15 auto-advanced index=13`；`01:28:28` 网页正常完成 `loaded` + `play invoked` 的曲目轮转。
 - 后台累计约 57 分钟（00:31→01:28）无冻结、无「必须回前台才解析」，期间 `dumpsys media_session` 始终 `PLAYING(3)`；收尾时 CDP 心跳 `timer-ok`、本地心跳 `{"title":"aLIEz","visible":false}` 持续更新。
-- 未执行：真正熄屏（display off）期间能否免冻结。`01:44` 已熄屏并启动设备内日志采集（`/data/local/tmp/screenoff.log`，`screen-off` 时无线 ADB 按 MIUI 规则断开），待设备重新上线后回读补充。
+- 当时未执行：真正熄屏（display off）期间能否免冻结（`01:44` 已熄屏并启动设备内日志采集，`screen-off` 时无线 ADB 按 MIUI 规则断开）。该场景已在本轮补齐，见「追加五」。
 
-## 变更文件
+## 后台冻结三次修复验证：真机熄屏 40 分钟持续解析（2026-11-18 追加五）
+
+追加四遗留「真正熄屏（display off）期间能否免冻结」未取证。本轮用两段真机熄屏窗口补齐，判据是熄屏期间网页是否仍在解析 URL 并装载新曲。
+
+### 1. 上一次熄屏窗口（旧采集失效，改用系统事件缓冲反推）
+
+01:43:58 熄屏（`power_screen_state` / `screen_toggled: 0`），设备内 `logcat -f` 采集进程随 adbd 会话在同一秒终止（`/data/local/tmp/screenoff.log` 最后一行 `01:43:57.923`）。系统事件缓冲（不受调试链路影响）显示：
+
+- 应用进程 19098 与前台服务持续到 `02:29:32`，期间 `notification_enqueue`（应用 uid 10339）共 **1,397 条、间隔稳定约 2 秒**，无断档。
+- `02:29:32.246 am_kill: [0,19152,com.google.android.webview:sandboxed_process0:…,200,ScreenOffCPUCheckKill over +25m0s249ms used +50s386ms (3.358509%) threshold 2.0]`，随后 `am_proc_died`（渲染进程）与 `am_proc_died [0,19098,com.musicholo.app]`。
+- 即：熄屏 45 分钟内没有出现旧版那种「19 分钟页面冻结 → 预置耗尽停播」，中断点是 ROM 的熄屏 CPU 配额杀渲染进程。
+
+### 2. 本轮受控熄屏浸泡（08:26:48 → 09:06:47）
+
+准备：`08:26:41` 清空 logcat 环形缓冲；`08:26:41` 记录 `state=PLAYING(3) position=222143`；`keyevent 3` 退到后台后 `08:26:48` 发出 `keyevent 223`（仅熄屏）。设备于 09:53 由用户点亮并重开无线调试，回读环形缓冲（窗口完整保留，开头 `08:26:40.048`）。
+
+熄屏窗口内（09:53 回读所得，全部为熄屏期间产生）：
+
+- 原生过渡：`08:28:52 YELLOW index=1`、`08:31:50 Lemon index=2`、`08:36:07 aLIEz index=3`、`08:45:08 unravel index=1`、`08:49:09 怪物 index=2`、`08:52:36 ブルーバード index=3`、`08:56:14 光るなら index=4`、`09:04:51 KILLA index=1`。
+- 网页完整解析并装载新曲（冻结时不可能出现的路径）：`08:40:38 loaded: 妄想感傷代償連盟 …` + `play invoked`（熄屏 14 分钟）、`09:00:32 loaded: たぶん …` + `play invoked`（熄屏 34 分钟）。
+- 预解析持续：`09:04:51~54 next item queued: 夜に駆ける depth=3 / 群青 depth=4 / 咲き誇れ depth=5`。
+- 网页 500ms 状态心跳共 **4,777 条**，最后一条 `09:06:47.329 {"playing":true,"position":115346,…}`。
+- `09:06:47.787 am_kill: [0,12131,com.google.android.webview:sandboxed_process0:…,200,ScreenOffCPUCheckKill over +10m0s182ms used +53s293ms (8.879474%) threshold 2.0]`，应用进程 12044 于 `09:06:48.072` 退出。
+
+结论：display off 场景下页面未被 Chrome page freeze 冻结，非零振幅保活音同样成立 —— 熄屏 40 分钟内完成 **2 次完整 URL 解析 + 装载**、8 次原生过渡、约 10 首歌连续播放。中断原因是 MIUI 熄屏 CPU 检查（阈值 2.0%）把 WebView 渲染进程当作耗电大户杀掉，属于 ROM 层策略，不是本应用页面冻结或解析链路缺陷。
+
+残余风险与建议：
+
+- 熄屏窗口内页面每 500ms 输出一次状态日志（`Capacitor/Console`，调试通道转发到 logcat），这部分诊断输出本身也计入渲染进程 CPU；真机日常运行（无调试输出）的功耗应低于实测的 8.88%。要让熄屏长时间播放稳定越过 ROM 阈值，还需降低隐藏页面的 JS/渲染频率（如隐藏时暂停 UI 状态更新），或将应用在 MIUI「省电策略/自启动」中设为无限制。
+- 同类 ROM 策略（`ScreenOffCPUCheckKill`）在保留的 8 小时事件缓冲中仅出现 2 次，且均指向 WebView 渲染沙箱，尚无其它进程被同规则误杀的证据。
+
+
 
 - `src/lib/nativeQueue.ts`：新增原生下一首决策纯函数（顺序/随机/单曲/末首续播的预置序列、key 定位）。
 - `src/hooks/usePlayer.ts`：串行预解析后续 3 首并交给原生、接管 `advanced`、回前台状态对齐、原生单曲循环。

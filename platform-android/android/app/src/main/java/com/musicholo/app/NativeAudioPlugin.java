@@ -98,10 +98,35 @@ public class NativeAudioPlugin extends Plugin {
             if (player != null) {
                 JSObject data = state();
                 notifyListeners("progress", data);
-                handler.postDelayed(this, 500);
+                /**
+                 * 退到后台/熄屏后降到 1s：通知栏进度由原生服务的心跳负责，
+                 * 网页侧只需要维持心跳与状态，500ms 级的桥回调纯属浪费电量。
+                 */
+                handler.postDelayed(this, appVisible ? 500 : 1000);
             }
         }
     };
+
+    /**
+     * 应用是否对用户可见（前台 Activity 处于 resumed）。
+     *
+     * 由 MainActivity 的 onResume/onPause 维护。频谱推送是 25fps 的高频桥事件，
+     * 页面不可见时没有任何消费者，继续推送会白白占用渲染进程 CPU ——
+     * 这正是 MIUI 熄屏 CPU 配额最先盯上的那类开销。
+     */
+    private static volatile boolean appVisible = true;
+
+    /** 供 MainActivity 在前后台切换时调用；只在主线程执行。 */
+    public static void setAppVisible(boolean visible) {
+        appVisible = visible;
+        NativeAudioPlugin inst = instance;
+        if (inst == null || inst.handler == null) return;
+        if (visible) {
+            if (inst.spectrumWanted) inst.handler.post(inst.spectrumPump);
+        } else {
+            inst.handler.removeCallbacks(inst.spectrumPump);
+        }
+    }
 
     /**
      * 频谱推送：约 25fps 把 32 段频带能量发给前端。
@@ -109,7 +134,8 @@ public class NativeAudioPlugin extends Plugin {
      */
     private final Runnable spectrumPump = new Runnable() {
         @Override public void run() {
-            if (!spectrumWanted || player == null) return;
+            // 不可见时直接停摆：页面没有可视化消费者，25fps 桥事件只会烧 CPU
+            if (!appVisible || !spectrumWanted || player == null) return;
             if (player.isPlaying() && spectrumProcessor != null) {
                 byte[] snap = spectrumProcessor.snapshot();
                 if (snap != null) {

@@ -75,6 +75,18 @@ public class MainActivity extends BridgeActivity {
         requestNotificationPermissionIfNeeded();
     }
 
+    @Override
+    public void onResume() {
+        super.onResume();
+        NativeAudioPlugin.setAppVisible(true);
+    }
+
+    @Override
+    public void onPause() {
+        NativeAudioPlugin.setAppVisible(false);
+        super.onPause();
+    }
+
     /**
      * 申请通知权限（仅 Android 13+ 需要，低版本自动跳过）。
      * 全部包在 try/catch 里：个别定制 ROM 的权限实现不标准，

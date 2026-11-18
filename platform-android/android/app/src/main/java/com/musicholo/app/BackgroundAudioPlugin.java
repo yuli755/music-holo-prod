@@ -69,13 +69,22 @@ public class BackgroundAudioPlugin extends Plugin {
             Intent intent = new Intent(getContext(), BackgroundAudioService.class);
             intent.setAction(BackgroundAudioService.ACTION_UPDATE);
             applyExtras(intent, call);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            /**
+             * 服务已在运行时用普通 startService：它本来就在前台，
+             * 再走 startForegroundService 会让系统重新走一遍前台资格校验，
+             * 是「每秒一次同步 → 每秒重建通知」耗电的直接来源。
+             * 服务不在时才需要 startForegroundService 来拉起前台状态。
+             */
+            if (BackgroundAudioService.isRunning()) {
+                getContext().startService(intent);
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 getContext().startForegroundService(intent);
             } else {
                 getContext().startService(intent);
             }
             call.resolve(result(true));
         } catch (Exception e) {
+            // 关键：保活失败不影响播放，只如实上报，由网页决定是否降级
             Log.e(TAG, "通知更新失败（播放不受影响）：" + e.getMessage());
             call.resolve(result(false, e.getMessage()));
         }

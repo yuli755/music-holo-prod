@@ -198,6 +198,13 @@ public class BackgroundAudioService extends Service {
      */
     private static volatile boolean running = false;
 
+    /**
+     * 是否已经成功进入前台状态。
+     * 前台状态只需建立一次；后续内容变化用 NotificationManager.notify 刷新即可，
+     * 反复调用 startForeground 会让系统重新验证前台资格并重建通知。
+     */
+    private boolean foregroundStarted = false;
+
     public static boolean isRunning() {
         return running;
     }
@@ -303,10 +310,40 @@ public class BackgroundAudioService extends Service {
                 return START_STICKY;
             }
 
+            /**
+             * 判断这次同步是否真的改了通知内容。
+             *
+             * 网页每秒都会推一次 position，但歌名/歌词/封面/状态通常没变。
+             * 旧实现无条件 buildNotification + startForeground：真机日志里
+             * 「前台服务已就绪」每 2 秒刷一条，通知栏也被反复重建。
+             * 现在只有元数据变化才重建通知；纯位置推进只刷新 MediaSession
+             * （方法末尾的进度心跳本来就在按秒外推）。
+             */
+            boolean metaChanged = false;
             if (intent != null) {
                 String t = intent.getStringExtra(EXTRA_TITLE);
                 String a = intent.getStringExtra(EXTRA_ARTIST);
                 String art = intent.getStringExtra(EXTRA_ARTWORK);
+                if (t != null && !t.isEmpty() && !t.equals(currentTitle)) metaChanged = true;
+                if (a != null && !a.isEmpty() && !a.equals(currentArtist)) metaChanged = true;
+                if (art != null && !art.equals(currentArtwork)) metaChanged = true;
+                if (intent.hasExtra(EXTRA_PLAYING)
+                        && intent.getBooleanExtra(EXTRA_PLAYING, true) != isPlaying) {
+                    metaChanged = true;
+                }
+                if (intent.hasExtra(EXTRA_DURATION)
+                        && intent.getLongExtra(EXTRA_DURATION, 0) != durationMs) {
+                    metaChanged = true;
+                }
+                if (intent.hasExtra(EXTRA_LIKED)
+                        && intent.getBooleanExtra(EXTRA_LIKED, false) != trackLiked) {
+                    metaChanged = true;
+                }
+                if (intent.hasExtra(EXTRA_OVERLAY_ON)
+                        && intent.getBooleanExtra(EXTRA_OVERLAY_ON, false) != overlayLyricOn) {
+                    metaChanged = true;
+                }
+
                 if (t != null && !t.isEmpty()) currentTitle = t;
                 if (a != null && !a.isEmpty()) currentArtist = a;
                 if (art != null) currentArtwork = art;
@@ -335,6 +372,16 @@ public class BackgroundAudioService extends Service {
             updateMediaSession();
             syncProgressTicker();
 
+            /**
+             * 纯位置推进（标题/歌词/封面/播放态都没变）：媒体会话已在上方刷新，
+             * 通知内容与上一帧完全相同，没有任何重建的必要。
+             * 这是后台/熄屏时每秒一次的高频路径，也是 MIUI 熄屏 CPU 统计里
+             * 渲染进程之外的重复开销来源之一。
+             */
+            if (foregroundStarted && !metaChanged) {
+                return START_STICKY;
+            }
+
             Notification notification;
             try {
                 notification = buildNotification();
@@ -351,13 +398,20 @@ public class BackgroundAudioService extends Service {
 
             // startForeground 在 Android 14+ 可能抛异常（典型场景：用户禁了通知权限）
             try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    // Android 10+ 必须声明具体的前台服务类型，音乐播放用 mediaPlayback
-                    startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+                if (!foregroundStarted) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        // Android 10+ 必须声明具体的前台服务类型，音乐播放用 mediaPlayback
+                        startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+                    } else {
+                        startForeground(NOTIFICATION_ID, notification);
+                    }
+                    foregroundStarted = true;
+                    Log.i(TAG, "前台服务已就绪：" + currentTitle + " - " + currentArtist);
                 } else {
-                    startForeground(NOTIFICATION_ID, notification);
+                    // 已在后台前台状态：只刷新通知内容，不重复走前台资格校验
+                    NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                    if (nm != null) nm.notify(NOTIFICATION_ID, notification);
                 }
-                Log.i(TAG, "前台服务已就绪：" + currentTitle + " - " + currentArtist);
             } catch (Exception e) {
                 Log.e(TAG, "startForeground 失败（大概率是通知权限被禁）：" + e.getMessage());
                 // 退一步：用普通通知兜底，至少让用户能看到播放状态

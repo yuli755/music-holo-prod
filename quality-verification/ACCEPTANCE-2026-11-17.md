@@ -407,6 +407,41 @@ adb -s <serial> logcat -d -b events | grep -E "ScreenOffCPUCheckKill|auto-advanc
 
 预期与上限：本轮削减的是网页与原生服务侧的重复 IPC/通知重建；MIUI 统计的渲染进程 CPU 里仍包含 WebAudio 保活音频渲染与 React 每秒一次进度刷新，若真机仍接近 2.0% 阈值，还需要在 ROM 侧把应用设为「无省电限制 / 自启动」，或在原生侧把 progress 事件从 500ms 放宽到 1s（后者会牺牲进度条的平滑度）。
 
+## 可行性建议逐项推进（2026-11-18 追加七）
+
+按追加六末尾的建议顺序推进；涉及真机的两项因无线调试关闭未执行。
+
+### 1. MIUI 省电白名单（未执行，用户侧操作）
+
+设置路径：应用管理 → Music Holo → 省电策略「无限制」、允许自启动、最近任务下拉锁定。设备在线时也可用 `adb shell cmd deviceidle whitelist +com.musicholo.app` 加入 Doze 白名单（只能缓解标准 Doze，MIUI 的自研 `ScreenOffCPUCheckKill` 不受其约束）。
+
+### 2. 熄屏 CPU 复测（未执行）
+
+`adb devices` 为空，无法采集。复测命令与判据见追加六第 4 节；重点看 `ScreenOffCPUCheckKill` 的 used 百分比是否低于追加五的 8.879474%，以及 `前台服务已就绪` 是否只在启动时出现一次。
+
+### 3. 隐藏页降频（已实现，提交 `af0aade`）
+
+- 频谱推送是 25fps 的高频桥事件（`NativeAudioPlugin` 的 `spectrumPump`），页面不可见时没有任何可视化消费者。`MainActivity.onPause/onResume` 维护 `NativeAudioPlugin.setAppVisible`；隐藏时停掉频谱泵，回前台自动重启。
+- `progress` 回调在隐藏时从 500ms 放宽到 1s（通知栏进度由原生服务的心跳负责，网页只需维持心跳与状态）。
+
+### 4. 渲染进程死亡自愈（已实现，提交 `961890b`）
+
+- 在 `MainActivity` 注册 Capacitor 的 `WebViewListener`，接管 `onRenderProcessGone` 并返回 `true`，阻止系统默认的整进程清理。
+- 渲染进程死亡时只标记「待恢复」，熄屏/后台期间不做任何动作；下次 `onResume` 时 `recreate()` 重建 Activity（避免后台启动限制）。
+- 重建后网页从本地播放心跳恢复曲目与进度，原生播放器重新装载。代价是重建瞬间 ExoPlayer 会被释放，播放出现约 1~2 秒中断，随后由冷启动续播链路接上。
+
+### 5. 原生侧兜底解析（未执行，工作量评估后保留）
+
+LX 音源解析依赖网页内的脚本运行时（`lxRuntime`）与音源脚本，迁到原生需要单独实现脚本宿主与网络代理，属于独立项目，本轮不改。短期的过渡手段是提高原生预置深度（当前 3 首），为渲染进程被杀后的恢复争取时间，但会提前消耗解析请求与内存，需真机确认收益后再定。
+
+### 本轮本地校验
+
+| 项目 | 结果 |
+|---|---|
+| `gradlew testDebugUnitTest` | BUILD SUCCESSFUL；`BackgroundAudioMetaChangeTest` 3/3 通过 |
+| `gradlew assembleDebug --no-daemon` | BUILD SUCCESSFUL（102 tasks）；APK 9,075,857 字节，SHA-256 `fc1fa320865fc259efe193ef0be542c148b9f9064f4289a7d1d5727633465916` |
+| 真实熄屏/渲染进程击杀/前台重建 | 未执行（无线调试关闭） |
+
 
 
 - `src/lib/nativeQueue.ts`：新增原生下一首决策纯函数（顺序/随机/单曲/末首续播的预置序列、key 定位）。

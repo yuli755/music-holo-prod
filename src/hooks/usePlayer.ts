@@ -15,7 +15,11 @@ import { ERROR_CODE, toAppError, type AppError } from "@/lib/errors";
 import { decideResumeAction, readBufferedRanges } from "@/lib/mediaSeek";
 import { findTrackByKey, pickNativeNextIndices } from "@/lib/nativeQueue";
 import { KEEP_ALIVE_FREQUENCY_HZ, KEEP_ALIVE_GAIN } from "@/lib/keepAlive";
-import { savePlaybackHeartbeat } from "@/lib/playbackHeartbeat";
+import {
+  loadPlaybackHeartbeat,
+  resolveResumeSeconds,
+  savePlaybackHeartbeat,
+} from "@/lib/playbackHeartbeat";
 import { pushNativeSpectrum } from "@/hooks/useLyricEnergy";
 import { decideQuality, shouldSwitchQuality, autoQualityApplies } from "@/lib/networkQuality";
 import {
@@ -102,6 +106,8 @@ const NativeAudio = registerPlugin<{
     url?: string;
     ended?: boolean;
   }>;
+  /** 读取并清除「渲染进程死亡后重建」标记：重建过的页面据此自动续播 */
+  consumeRendererRecovery: () => Promise<{ recovered?: boolean }>;
   addListener: (
     event: string,
     callback: (data: {
@@ -261,6 +267,8 @@ export function usePlayer(deps: PlayerDeps) {
   const lastMediaPositionSecRef = useRef(-1);
   /** 最近一次记录过播放的曲目：用于「真正播出声音后」刷新最近播放列表 */
   const playedKeyRef = useRef<string | null>(null);
+  /** 冷启动续播位置：原生侧推迟到用户点播放时才装载，先记在这里 */
+  const resumeSecondsRef = useRef(0);
   const historyReloadRef = useRef(deps.onHistoryRecorded);
 
   useEffect(() => {
@@ -854,6 +862,9 @@ export function usePlayer(deps: PlayerDeps) {
       candidatesRef.current = (candidates ?? [])
         .map((c) => toPlayable(c.url))
         .filter((u, i, arr) => u !== playable && arr.indexOf(u) === i);
+      const resume = pendingResumeRef;
+      pendingResumeRef = null;
+      const resumeAt = resume && resume.seconds > 0 ? resume.seconds : 0;
       if (isAppRuntime) {
         const cur = rawRef.current;
         void NativeAudio.load({
@@ -863,12 +874,21 @@ export function usePlayer(deps: PlayerDeps) {
           artwork: rawRef.current?.picUrl || "",
           // 原生侧记下曲目标识，供前台恢复时对齐「原生播到哪一首」
           key: cur ? trackKey(cur.platformId, cur.id) : undefined,
-        }).then(() => NativeAudio.play()).then(() => depsRef.current.notify("ok", "原生播放器已开始播放")).catch((err) => {
-          setIsPlaying(false);
-          setRecoveryState("recovering");
-          depsRef.current.notify("info", "正在切换音源…");
-          void nativeRecoverRef.current();
-        });
+        })
+          /*
+           * 续播位置必须在起播前交给原生。
+           * 原先这条链路只给网页 <audio> 用 resumeAt，App 内走原生 ExoPlayer
+           * 时参数被直接丢弃，结果「恢复上次播放」永远从 0 开始。
+           */
+          .then(() => (resumeAt > 0 ? NativeAudio.seek({ position: Math.round(resumeAt * 1000) }) : null))
+          .then(() => NativeAudio.play())
+          .then(() => depsRef.current.notify("ok", "原生播放器已开始播放"))
+          .catch((err) => {
+            setIsPlaying(false);
+            setRecoveryState("recovering");
+            depsRef.current.notify("info", "正在切换音源…");
+            void nativeRecoverRef.current();
+          });
         setIsPlaying(true);
         return;
       }
@@ -899,10 +919,6 @@ export function usePlayer(deps: PlayerDeps) {
        * 另外不再覆盖 `a.oncanplay`：改成 addEventListener 的一次性监听，
        * 避免把 ensureAudio 里那个负责清除 reconnectRef 的处理器顶掉。
        */
-      const resume = pendingResumeRef;
-      pendingResumeRef = null;
-      const resumeAt = resume && resume.seconds > 0 ? resume.seconds : 0;
-
       a.src = playable;
       a.load();
 
@@ -1144,6 +1160,8 @@ export function usePlayer(deps: PlayerDeps) {
 
       // 冷启动续播：只有在调用方显式要求时才拉起进度，普通点播一律从头
       pendingResumeRef = opts.resumeAt && opts.resumeAt > 0 ? { seconds: opts.resumeAt } : null;
+      // 续播位置已经通过本次调用交出去，避免残留到下一次点播
+      resumeSecondsRef.current = 0;
 
       rawRef.current = raw;
       infoRef.current = info;
@@ -1232,7 +1250,9 @@ export function usePlayer(deps: PlayerDeps) {
     if (isAppRuntime) {
       // 冷启动恢复只还原了曲目，原生 ExoPlayer 尚未 load；首次点击播放必须重新解析并装载。
       if (!resolvedRef.current && rawRef.current) {
-        void play(rawRef.current, { addToQueue: false });
+        const at = resumeSecondsRef.current;
+        resumeSecondsRef.current = 0;
+        void play(rawRef.current, { addToQueue: false, resumeAt: at > 0 ? at : undefined });
         return;
       }
       void NativeAudio.getState().then((state) => state.playing ? NativeAudio.pause() : NativeAudio.play()).catch(() => {});
@@ -1288,27 +1308,55 @@ export function usePlayer(deps: PlayerDeps) {
    * 由 page.tsx 在「上一次会话还留着队列」时自动调用：直接从上次那首、
    * 那个进度接着放，做到「像网易云一样打开继续听」。
    *
-   * 注意：现代浏览器要求用户手势才能出声，所以冷启动这里**不自动播**，
-   * 只把曲目和进度准备到「按一下播放就续上」的状态，避免被系统拦截后
-   * 标记成「播放失败」进而触发整套自动跳过逻辑。
+   * 位置来源优先用播放心跳：进度快照只在页面隐藏 / 暂停时写一次，
+   * 原生自动切到下一首之后它与真实曲目就对不上了（见 resolveResumeSeconds）。
+   *
+   * 浏览器要求用户手势才能出声，所以网页端只准备到「按一下播放就续上」；
+   * App 内走原生 ExoPlayer，没有这个限制，但普通冷启动同样保持「按一下再播」，
+   * 只有渲染进程死亡触发的重建才自动续播（用户当时本来就在听）。
    */
-  const resumeLastSession = useCallback(() => {
-    const raw = rawRef.current;
-    if (!raw) return;
-    if (resolvedRef.current || isResolving) return; // 已经在放/正在解析，不打扰
-    const at = loadPlaybackProgress(toMusicInfo(raw).name);
-    if (at <= 0) return;
-    depsRef.current.notify("info", `已恢复上次播放：${toMusicInfo(raw).name}，接着听`);
-    void play(raw, { addToQueue: false, resumeAt: at });
-    // 恢复只是「准备好」，立刻暂停：用户按播放键即可从这个位置出声
-    globalThis.setTimeout(() => {
-      const a = audioRef.current;
-      if (a && !a.paused) {
-        a.pause();
-        setIsPlaying(false);
+  const resumeLastSession = useCallback(
+    async (opts: { autoPlay?: boolean } = {}) => {
+      const raw = rawRef.current;
+      if (!raw) return;
+      if (resolvedRef.current || isResolving) return; // 已经在放/正在解析，不打扰
+      const name = toMusicInfo(raw).name;
+      const at = resolveResumeSeconds(
+        name,
+        raw.duration ?? 0,
+        loadPlaybackHeartbeat(),
+        loadPlaybackProgress(name)
+      );
+      if (at <= 0) return;
+      depsRef.current.notify("info", `已恢复上次播放：${name}，接着听`);
+      if (!isAppRuntime) {
+        void play(raw, { addToQueue: false, resumeAt: at });
+        // 恢复只是「准备好」，立刻暂停：用户按播放键即可从这个位置出声
+        globalThis.setTimeout(() => {
+          const a = audioRef.current;
+          if (a && !a.paused) {
+            a.pause();
+            setIsPlaying(false);
+          }
+        }, 1500);
+        return;
       }
-    }, 1500);
-  }, [play, isResolving]);
+
+      let recovered = false;
+      try {
+        recovered = Boolean((await NativeAudio.consumeRendererRecovery()).recovered);
+      } catch {
+        /* 原生不可达时按普通冷启动处理 */
+      }
+      if (opts.autoPlay || recovered) {
+        void play(raw, { addToQueue: false, resumeAt: at });
+        return;
+      }
+      // 普通冷启动：先记下位置，用户按播放键时由 toggle 带进原生装载链路
+      resumeSecondsRef.current = at;
+    },
+    [play, isResolving]
+  );
 
   useEffect(() => {
     toggleRef.current = toggle;

@@ -21,6 +21,7 @@ const {
   loadPlaybackHeartbeat,
   heartbeatAdvanced,
   resetHeartbeatThrottle,
+  resolveResumeSeconds,
 } = await import("../../../src/lib/playbackHeartbeat.ts");
 
 let passed = 0;
@@ -95,6 +96,45 @@ check(
     { title: "谁的错", positionSec: 68, wallClockMs: t0 + 60_000, visible: false }
   ),
   true
+);
+
+// 续播位置：心跳比「隐藏时写下的进度快照」更新。
+// 真机 2026-11-18：进度记的是上一首（合唱版 105s），崩溃时实际在播伴奏 5s，
+// 标题对不上导致恢复直接放弃续播。心跳跟着当前曲目走，应优先采用。
+check(
+  "prefers fresh heartbeat over stale progress",
+  resolveResumeSeconds(
+    "甲乙丙丁 (你我怎么两清伴奏)",
+    210,
+    { title: "甲乙丙丁 (你我怎么两清伴奏)", positionSec: 5, wallClockMs: 1, visible: false },
+    105
+  ),
+  5
+);
+check(
+  "falls back to saved progress when heartbeat is another track",
+  resolveResumeSeconds(
+    "甲乙丙丁 (你我怎么两清伴奏)",
+    210,
+    { title: "甲乙丙丁 (合唱版)", positionSec: 5, wallClockMs: 1, visible: false },
+    105
+  ),
+  105
+);
+check(
+  "returns 0 when neither source matches",
+  resolveResumeSeconds("另一首", 210, null, 0),
+  0
+);
+check(
+  "drops resume point that is nearly the end",
+  resolveResumeSeconds("甲乙丙丁", 210, { title: "甲乙丙丁", positionSec: 205, wallClockMs: 1, visible: false }, 0),
+  0
+);
+check(
+  "returns 0 without a track name",
+  resolveResumeSeconds("", 210, { title: "", positionSec: 9, wallClockMs: 1, visible: false }, 9),
+  0
 );
 
 // 回读损坏数据不应抛错

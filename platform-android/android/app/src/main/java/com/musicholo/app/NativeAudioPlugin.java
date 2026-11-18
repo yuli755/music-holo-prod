@@ -116,6 +116,27 @@ public class NativeAudioPlugin extends Plugin {
      */
     private static volatile boolean appVisible = true;
 
+    /**
+     * 渲染进程死亡后正在重建 Activity。
+     * 重建后的网页会读这个标记，并把上次听到的曲目与进度自动续上 ——
+     * 否则页面虽然恢复可用，播放却停在原地，用户还得手动找歌。
+     */
+    private static volatile boolean rendererRecoveryPending = false;
+
+    /** 由 MainActivity 在 recreate() 之前调用 */
+    public static void markRendererRecovery() {
+        rendererRecoveryPending = true;
+    }
+
+    /** 网页在启动续播流程时读取并清除该标记 */
+    @PluginMethod public void consumeRendererRecovery(PluginCall call) {
+        boolean pending = rendererRecoveryPending;
+        rendererRecoveryPending = false;
+        JSObject ret = new JSObject();
+        ret.put("recovered", pending);
+        call.resolve(ret);
+    }
+
     /** 供 MainActivity 在前后台切换时调用；只在主线程执行。 */
     public static void setAppVisible(boolean visible) {
         appVisible = visible;

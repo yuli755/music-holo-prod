@@ -85,6 +85,38 @@ export function loadPlaybackHeartbeat(): PlaybackHeartbeat | null {
 }
 
 /**
+ * 距结尾不足这么多秒就视为「已经听完」，下次从头播放。
+ * 与 settings.ts 里 savePlaybackProgress 的尾部容差保持一致。
+ */
+export const RESUME_TAIL_TOLERANCE_SEC = 8;
+
+/**
+ * 决定续播从第几秒开始。
+ *
+ * 为什么优先用心跳而不是 savePlaybackProgress：
+ * 进度只在「页面隐藏 / 卸载 / 暂停」时写一次，之后原生自动切换到下一首，
+ * 这份进度的标题就与真正在播的曲目对不上了（真机 2026-11-18 复现：
+ * 进度记的是「合唱版 105s」，崩溃时实际在播「伴奏 5s」，恢复时直接放弃续播）。
+ * 心跳每 2 秒随播放推进刷新，标题与位置都跟着当前曲目走，是更可靠的来源。
+ */
+export function resolveResumeSeconds(
+  trackName: string,
+  durationSec: number,
+  heartbeat: PlaybackHeartbeat | null,
+  savedProgressSec: number
+): number {
+  if (!trackName) return 0;
+  let at = 0;
+  if (heartbeat && heartbeat.title === trackName && heartbeat.positionSec > 0) {
+    at = heartbeat.positionSec;
+  }
+  if (at <= 0 && savedProgressSec > 0) at = savedProgressSec;
+  if (at <= 0) return 0;
+  if (durationSec > 0 && at >= durationSec - RESUME_TAIL_TOLERANCE_SEC) return 0;
+  return Math.floor(at);
+}
+
+/**
  * 判断两次心跳是否证明「播放在这段时间里持续推进」。
  *
  * 判据：播放位置的增长量与墙钟流逝量相当（允许 tolerance 容差，

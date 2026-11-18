@@ -141,6 +141,8 @@ public class MainActivity extends BridgeActivity {
         // 放到下一帧执行：onResume 阶段直接 recreate 会打断当前生命周期
         new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
             try {
+                // 先打标记：重建后的网页据此把上次的曲目与进度自动续上
+                NativeAudioPlugin.markRendererRecovery();
                 recreate();
             } catch (Throwable t) {
                 android.util.Log.e(TAG, "Activity 重建失败，退回冷启动：" + t);

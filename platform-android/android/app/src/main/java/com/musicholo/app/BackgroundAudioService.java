@@ -209,6 +209,29 @@ public class BackgroundAudioService extends Service {
         return running;
     }
 
+    /**
+     * 这次同步是否真的改变了通知内容（纯函数，供单元测试钉住）。
+     *
+     * 入参为 null 表示该字段没随本次 intent 下发（沿用当前值），
+     * 与「下发了但值相同」区分开：后者也不该触发通知重建。
+     * 位置（position）刻意不参与判断：通知不显示进度数字，
+     * 锁屏进度由 MediaSession 的自走时钟负责。
+     */
+    static boolean isMetaChange(
+            String newTitle, String newArtist, String newArtwork,
+            Boolean newPlaying, Long newDuration, Boolean newLiked, Boolean newOverlay,
+            String curTitle, String curArtist, String curArtwork,
+            boolean curPlaying, long curDuration, boolean curLiked, boolean curOverlay) {
+        if (newTitle != null && !newTitle.isEmpty() && !newTitle.equals(curTitle)) return true;
+        if (newArtist != null && !newArtist.isEmpty() && !newArtist.equals(curArtist)) return true;
+        if (newArtwork != null && !newArtwork.equals(curArtwork)) return true;
+        if (newPlaying != null && newPlaying != curPlaying) return true;
+        if (newDuration != null && newDuration != curDuration) return true;
+        if (newLiked != null && newLiked != curLiked) return true;
+        if (newOverlay != null && newOverlay != curOverlay) return true;
+        return false;
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
@@ -324,47 +347,33 @@ public class BackgroundAudioService extends Service {
                 String t = intent.getStringExtra(EXTRA_TITLE);
                 String a = intent.getStringExtra(EXTRA_ARTIST);
                 String art = intent.getStringExtra(EXTRA_ARTWORK);
-                if (t != null && !t.isEmpty() && !t.equals(currentTitle)) metaChanged = true;
-                if (a != null && !a.isEmpty() && !a.equals(currentArtist)) metaChanged = true;
-                if (art != null && !art.equals(currentArtwork)) metaChanged = true;
-                if (intent.hasExtra(EXTRA_PLAYING)
-                        && intent.getBooleanExtra(EXTRA_PLAYING, true) != isPlaying) {
-                    metaChanged = true;
-                }
-                if (intent.hasExtra(EXTRA_DURATION)
-                        && intent.getLongExtra(EXTRA_DURATION, 0) != durationMs) {
-                    metaChanged = true;
-                }
-                if (intent.hasExtra(EXTRA_LIKED)
-                        && intent.getBooleanExtra(EXTRA_LIKED, false) != trackLiked) {
-                    metaChanged = true;
-                }
-                if (intent.hasExtra(EXTRA_OVERLAY_ON)
-                        && intent.getBooleanExtra(EXTRA_OVERLAY_ON, false) != overlayLyricOn) {
-                    metaChanged = true;
-                }
+                Boolean playingExtra = intent.hasExtra(EXTRA_PLAYING)
+                        ? intent.getBooleanExtra(EXTRA_PLAYING, true) : null;
+                Long durationExtra = intent.hasExtra(EXTRA_DURATION)
+                        ? intent.getLongExtra(EXTRA_DURATION, 0) : null;
+                Boolean likedExtra = intent.hasExtra(EXTRA_LIKED)
+                        ? intent.getBooleanExtra(EXTRA_LIKED, false) : null;
+                Boolean overlayExtra = intent.hasExtra(EXTRA_OVERLAY_ON)
+                        ? intent.getBooleanExtra(EXTRA_OVERLAY_ON, false) : null;
+                metaChanged = isMetaChange(t, a, art, playingExtra, durationExtra,
+                        likedExtra, overlayExtra, currentTitle, currentArtist, currentArtwork,
+                        isPlaying, durationMs, trackLiked, overlayLyricOn);
 
                 if (t != null && !t.isEmpty()) currentTitle = t;
                 if (a != null && !a.isEmpty()) currentArtist = a;
                 if (art != null) currentArtwork = art;
-                if (intent.hasExtra(EXTRA_PLAYING)) {
-                    isPlaying = intent.getBooleanExtra(EXTRA_PLAYING, true);
-                }
+                if (playingExtra != null) isPlaying = playingExtra;
                 if (intent.hasExtra(EXTRA_POSITION)) {
                     positionMs = intent.getLongExtra(EXTRA_POSITION, 0);
                     // 记录基准时刻：后台时网页冻结不再推送，靠它外推进度
                     lastPositionStampMs = android.os.SystemClock.elapsedRealtime();
                 }
-                if (intent.hasExtra(EXTRA_DURATION)) {
-                    durationMs = intent.getLongExtra(EXTRA_DURATION, 0);
-                }
-                if (intent.hasExtra(EXTRA_OVERLAY_ON)) {
-                    overlayLyricOn = intent.getBooleanExtra(EXTRA_OVERLAY_ON, false);
-                }
-                if (intent.hasExtra(EXTRA_LIKED)) {
+                if (durationExtra != null) durationMs = durationExtra;
+                if (overlayExtra != null) overlayLyricOn = overlayExtra;
+                if (likedExtra != null) {
                     // 收藏是真状态，不提供"缺省沿用上一次"的隐式行为：
                     // 切歌后上一首的红心状态必须清掉，不能残留成下一首的红心
-                    trackLiked = intent.getBooleanExtra(EXTRA_LIKED, false);
+                    trackLiked = likedExtra;
                 }
             }
 
@@ -378,7 +387,7 @@ public class BackgroundAudioService extends Service {
              * 这是后台/熄屏时每秒一次的高频路径，也是 MIUI 熄屏 CPU 统计里
              * 渲染进程之外的重复开销来源之一。
              */
-            if (foregroundStarted && !metaChanged) {
+            if (foregroundStarted && !metaChanged && !ACTION_START.equals(action)) {
                 return START_STICKY;
             }
 

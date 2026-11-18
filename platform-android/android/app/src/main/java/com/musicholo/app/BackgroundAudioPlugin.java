@@ -49,7 +49,15 @@ public class BackgroundAudioPlugin extends Plugin {
             Intent intent = new Intent(getContext(), BackgroundAudioService.class);
             intent.setAction(BackgroundAudioService.ACTION_START);
             applyExtras(intent, call);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            /**
+             * 服务已在前台运行时重新调用 start 只用于刷新内容，
+             * 普通 startService 即可；startForegroundService 会给系统
+             * 重新挂一个 5 秒内必须 startForeground 的计时器，
+             * 而纯位置同步路径刻意跳过了通知重建，两者叠加会被系统判崩溃。
+             */
+            if (BackgroundAudioService.isRunning()) {
+                getContext().startService(intent);
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 getContext().startForegroundService(intent);
             } else {
                 getContext().startService(intent);

@@ -253,6 +253,12 @@ export function usePlayer(deps: PlayerDeps) {
   const durationRef = useRef(0);
   /** MediaSession.metadata 上次刷新时间：逐字歌词的刷新节流锚点 */
   const lastMediaMetaAtRef = useRef(0);
+  /** 上一次写入 MediaSession 的元数据内容键：内容没变就不重建 MediaMetadata */
+  const lastMediaMetaKeyRef = useRef("");
+  /** 上一次写入的播放状态，避免每秒重复赋值 */
+  const lastMediaPlaybackStateRef = useRef<MediaSessionPlaybackState | null>(null);
+  /** 上一次写入的进度（整秒），避免同一秒内重复 setPositionState */
+  const lastMediaPositionSecRef = useRef(-1);
   /** 最近一次记录过播放的曲目：用于「真正播出声音后」刷新最近播放列表 */
   const playedKeyRef = useRef<string | null>(null);
   const historyReloadRef = useRef(deps.onHistoryRecorded);
@@ -1538,24 +1544,41 @@ export function usePlayer(deps: PlayerDeps) {
     const ms = navigator.mediaSession;
     const t = currentTrack;
     const meta = depsRef.current.getMediaLyric();
-    const now = Date.now();
-    // 曲目切换 / 播放状态变化必须立刻刷新，歌词行变化走节流
-    const mustFlush = now - lastMediaMetaAtRef.current >= MEDIA_META_THROTTLE_MS;
-    if (mustFlush) lastMediaMetaAtRef.current = now;
-    if (t && mustFlush) {
-      const second = meta.current || t.artist;
-      ms.metadata = new MediaMetadata({
-        title: t.name,
-        artist: meta.lines >= 2 && meta.next ? `${second}\n${meta.next}` : second,
-        album: t.album ? `${t.artist} · ${t.album}` : t.artist,
-        artwork: t.picUrl
-          ? [{ src: t.picUrl, sizes: "300x300", type: "image/jpeg" }]
-          : [{ src: "/icon.svg", sizes: "512x512", type: "image/svg+xml" }],
-      });
+    const second = meta.current || t?.artist || "";
+    /**
+     * 元数据只在「显示文本」真的变化时重建。
+     * 旧实现每次 currentTime 变化（每秒）都会重跑：new MediaMetadata +
+     * setPositionState + 7 个 action handler 全部注销再注册 ——
+     * 后台/熄屏时这些全是重复工作，也是渲染进程持续耗电的一环。
+     */
+    if (t) {
+      const metaKey = `${t.name}|${second}|${meta.lines >= 2 && meta.next ? meta.next : ""}|${t.album}|${t.picUrl}`;
+      const now = Date.now();
+      if (
+        metaKey !== lastMediaMetaKeyRef.current &&
+        now - lastMediaMetaAtRef.current >= MEDIA_META_THROTTLE_MS
+      ) {
+        lastMediaMetaKeyRef.current = metaKey;
+        lastMediaMetaAtRef.current = now;
+        ms.metadata = new MediaMetadata({
+          title: t.name,
+          artist: meta.lines >= 2 && meta.next ? `${second}\n${meta.next}` : second,
+          album: t.album ? `${t.artist} · ${t.album}` : t.artist,
+          artwork: t.picUrl
+            ? [{ src: t.picUrl, sizes: "300x300", type: "image/jpeg" }]
+            : [{ src: "/icon.svg", sizes: "512x512", type: "image/svg+xml" }],
+        });
+      }
     }
-    if (mustFlush) {
-      ms.playbackState = isPlaying ? "playing" : "paused";
-      if (t && durationRef.current > 0 && typeof ms.setPositionState === "function") {
+    const nextState: MediaSessionPlaybackState = isPlaying ? "playing" : "paused";
+    if (nextState !== lastMediaPlaybackStateRef.current) {
+      lastMediaPlaybackStateRef.current = nextState;
+      ms.playbackState = nextState;
+    }
+    if (t && durationRef.current > 0 && typeof ms.setPositionState === "function") {
+      const posSec = Math.floor(currentTimeRef.current);
+      if (posSec !== lastMediaPositionSecRef.current) {
+        lastMediaPositionSecRef.current = posSec;
         // 进度条：参数越界会抛异常，故整体吞掉（失败只影响进度条，不影响播放）
         try {
           ms.setPositionState({
@@ -1568,6 +1591,18 @@ export function usePlayer(deps: PlayerDeps) {
         }
       }
     }
+    // currentTime 变化时刷新媒体控件文本，实现逐句锁屏歌词（内部按文本去重）
+  }, [currentTrack, isPlaying, currentTime]);
+
+  /**
+   * 媒体键处理只注册一次。
+   * 这些 handler 全部通过 ref 读取最新状态，不需要跟随每秒的进度重建；
+   * 旧实现把注册与进度刷新放在同一个 effect 里，等于每秒注销/重挂 7 个
+   * action handler，属于无意义 IPC。
+   */
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    const ms = navigator.mediaSession;
     const safe = (a: MediaSessionAction, h: MediaSessionActionHandler | null) => {
       try {
         ms.setActionHandler(a, h);
@@ -1597,8 +1632,7 @@ export function usePlayer(deps: PlayerDeps) {
         ] as MediaSessionAction[]
       ).forEach((a) => safe(a, null));
     };
-    // currentTime 变化时刷新媒体控件文本，实现逐句锁屏歌词（内部已做 200ms 节流）
-  }, [currentTrack, isPlaying, currentTime, seek]);
+  }, [seek]);
 
   useEffect(() => () => audioRef.current?.pause(), []);
 

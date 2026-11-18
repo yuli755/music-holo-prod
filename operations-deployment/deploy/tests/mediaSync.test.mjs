@@ -6,7 +6,13 @@
  *  B. 载荷是索引敏感的 "|" 分隔格式，liked 只能追加在末位、
  *     旧 5 段载荷不得错位读出 liked。
  */
-import { NATIVE_SYNC_THROTTLE_MS, buildMediaPayload, decideMediaSync } from "../../../src/lib/mediaSync.ts";
+import {
+  NATIVE_SYNC_THROTTLE_MS,
+  POSITION_SYNC_MAX_AGE_MS,
+  buildMediaPayload,
+  decideMediaSync,
+  shouldSkipPositionSync,
+} from "../../../src/lib/mediaSync.ts";
 import { check, finish } from "./harness.mjs";
 
 const S = (o = {}) => ({ title: "A", subtitle: "B", artwork: "", playing: true, duration: 200, liked: false, ...o });
@@ -69,6 +75,46 @@ check(
   "换歌 → new-track 优先于节流",
   decideMediaSync(S({ title: "C" }), p0, 4100, 4000),
   { send: true, reason: "new-track" }
+);
+
+/* ---- D. 纯位置推进可以跳过（后台高频 IPC 的省电护栏） ----
+ * 原生每秒自走时钟刷新 MediaSession，网页逐秒再推位置是重复工作。
+ * 但暂停/换歌/大幅 seek 必须照常发；同时用 10 秒上限兜住外推误差。 */
+const p40 = buildMediaPayload(S({ position: 40 }));
+check(
+  "只有位置自然推进（+1s，且距上次同步不久）→ 跳过",
+  shouldSkipPositionSync(p40, S({ position: 41 }), 5000, 4000),
+  true
+);
+check(
+  "距上次同步达到上限 → 不再跳过，强制校准",
+  shouldSkipPositionSync(p40, S({ position: 41 }), 4000 + POSITION_SYNC_MAX_AGE_MS, 4000),
+  false
+);
+check(
+  "暂停态的位置变化（多为 seek）→ 不跳过",
+  shouldSkipPositionSync(buildMediaPayload(S({ position: 40, playing: false })), S({ position: 41, playing: false }), 5000, 4000),
+  false
+);
+check(
+  "标题变化 → 不跳过",
+  shouldSkipPositionSync(p40, S({ position: 41, title: "C" }), 5000, 4000),
+  false
+);
+check(
+  "大幅跳变（seek 30s 以上）→ 不跳过",
+  shouldSkipPositionSync(p40, S({ position: 70 }), 5000, 4000),
+  false
+);
+check(
+  "首次同步（无历史载荷）→ 不跳过",
+  shouldSkipPositionSync("", S({ position: 41 }), 5000, 0),
+  false
+);
+check(
+  "旧 5 段载荷没有 position → 不跳过",
+  shouldSkipPositionSync("A|B||true|200", S({ position: 41 }), 5000, 4000),
+  false
 );
 
 /* ---- B. 旧 5 段载荷兼容（升级瞬间不错位误发） ---- */

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { loadServerUrlOverride } from "@/lib/settings";
-import { buildMediaPayload, decideMediaSync } from "@/lib/mediaSync";
+import { buildMediaPayload, decideMediaSync, shouldSkipPositionSync } from "@/lib/mediaSync";
 
 /**
  * 移动端原生后台保活桥（Android）
@@ -424,6 +424,14 @@ export function useNativeBackground(
       };
       const decision = decideMediaSync(snapshot, lastPayloadRef.current, Date.now(), lastSyncAtRef.current);
       if (!decision.send) return;
+      /**
+       * 只有位置在自然推进时跳过：
+       * 原生每秒自走时钟刷新 MediaSession，网页再逐秒推一遍纯属重复 IPC。
+       * 每 10 秒强制发一次校准，seek/暂停/切歌等变化仍会立刻下发。
+       */
+      if (shouldSkipPositionSync(lastPayloadRef.current, snapshot, Date.now(), lastSyncAtRef.current)) {
+        return;
+      }
       const payload = buildMediaPayload(snapshot);
       lastSyncAtRef.current = Date.now();
       lastPayloadRef.current = payload;

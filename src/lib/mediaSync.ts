@@ -14,6 +14,21 @@
 
 export const NATIVE_SYNC_THROTTLE_MS = 1200;
 
+/**
+ * 仅位置变化时的最小 IPC 间隔（毫秒）。
+ *
+ * 原生侧有 1 秒一次的进度心跳，会按 elapsedRealtime 自行外推位置，
+ * 网页每秒再推一次「只有 position 变了」的同步属于纯重复劳动：
+ * 后台/熄屏时它既占 WebView 桥回调，又会让原生走一遍通知刷新路径。
+ * 保留 10 秒上限是为了兜住外推误差与用户拖动进度条后的小幅定位。
+ */
+export const POSITION_SYNC_MAX_AGE_MS = 10_000;
+
+/**
+ * 位置漂移达到该秒数就视为用户 seek，必须立刻同步（不能当作自然推进跳过）。
+ */
+export const POSITION_SYNC_MAX_DRIFT_SEC = 30;
+
 export type MediaSyncSnapshot = {
   title: string;
   subtitle: string;
@@ -85,4 +100,43 @@ export function decideMediaSync(
   if (isStateChange) return { send: true, reason: "state-change" };
   if (now - lastSyncAt >= NATIVE_SYNC_THROTTLE_MS) return { send: true, reason: "interval" };
   return { send: false, reason: "throttled" };
+}
+
+/**
+ * 「只有播放位置在自然推进」的同步是否可以跳过。
+ *
+ * 判据（全部满足才跳过）：
+ *   - 有历史载荷（首帧必须发）；
+ *   - 仍在播放（暂停/结束必须发，否则原生会用错误的 playing 状态）；
+ *   - 除 position 外的所有字段与上次完全相同；
+ *   - 位置漂移 < POSITION_SYNC_MAX_DRIFT_SEC（更大的跳变视为 seek，必须发）；
+ *   - 距上次成功同步不足 POSITION_SYNC_MAX_AGE_MS（到点强制校准一次）。
+ *
+ * 原生进度心跳会自走时钟，跳过的这段时间通知栏/锁屏进度仍然平滑。
+ */
+export function shouldSkipPositionSync(
+  prevPayload: string,
+  s: MediaSyncSnapshot,
+  now: number,
+  lastSyncAt: number
+): boolean {
+  if (!prevPayload) return false;
+  if (!s.playing) return false;
+  if (now - lastSyncAt >= POSITION_SYNC_MAX_AGE_MS) return false;
+
+  const prev = prevPayload.split("|");
+  // 旧 5 段载荷没有 position 段，来源不明，宁可直接发
+  if (prev.length <= 6) return false;
+
+  const prevPos = Number(prev[6]);
+  const nextPos = Math.floor(s.position ?? 0);
+  if (!Number.isFinite(prevPos) || !Number.isFinite(nextPos)) return false;
+  if (Math.abs(nextPos - prevPos) >= POSITION_SYNC_MAX_DRIFT_SEC) return false;
+
+  const next = buildMediaPayload(s).split("|");
+  for (let i = 0; i < next.length; i += 1) {
+    if (i === 6) continue;
+    if ((prev[i] ?? "") !== next[i]) return false;
+  }
+  return true;
 }

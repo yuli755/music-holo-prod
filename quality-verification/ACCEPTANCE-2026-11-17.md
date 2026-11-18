@@ -18,7 +18,7 @@ Web 端验收全部通过；Android 端构建、打包、静态元数据校验�
 | Android | 后台媒体键（暂停/播放/下一首） | 通过（无 FATAL） |
 | Android | 歌单广场 / 歌手专区 / 风格大厅 | 通过（真机截图见「Android 真机运行时」） |
 | Android | 通知栏拖进度条 / 退出 Activity | 未复现触发（ADB 模拟拖动未调用 onSeekTo，见「未执行项与复现命令」） |
-| Android | 后台连播（原生预置 3 首播放列表 → 自动过渡） | 通过（最终 APK 19:34 安装：连续 18 分钟推进 index 1→27、预置深度至 31、网页 JS 冻结期间媒体键仍完成过渡、解冻后免 load 接管）；页面冻结已二次修复：零增益保活判静音仍会冻结，改为 1 Hz/0.1 振幅后真机后台 57 分钟持续解析（`6504e2b`）；真机熄屏 40 分钟内网页持续完成 URL 解析与整曲装载（见「追加五」），中断原因变为 MIUI 熄屏 CPU 配额杀渲染进程 |
+| Android | 后台连播（原生预置 3 首播放列表 → 自动过渡） | 通过（最终 APK 19:34 安装：连续 18 分钟推进 index 1→27、预置深度至 31、网页 JS 冻结期间媒体键仍完成过渡、解冻后免 load 接管）；页面冻结已二次修复：零增益保活判静音仍会冻结，改为 1 Hz/0.1 振幅后真机后台 57 分钟持续解析（`6504e2b`）；真机熄屏 40 分钟内网页持续完成 URL 解析与整曲装载（见「追加五」），中断原因变为 MIUI 熄屏 CPU 配额杀渲染进程；已削减后台每秒重复 IPC 与通知重建（见「追加六」，真机复测未执行） |
 
 ## 环境
 
@@ -358,6 +358,54 @@ Chromium 的 page freeze 冻结，预置耗尽即停。本轮定位与修复如�
 
 - 熄屏窗口内页面每 500ms 输出一次状态日志（`Capacitor/Console`，调试通道转发到 logcat），这部分诊断输出本身也计入渲染进程 CPU；真机日常运行（无调试输出）的功耗应低于实测的 8.88%。要让熄屏长时间播放稳定越过 ROM 阈值，还需降低隐藏页面的 JS/渲染频率（如隐藏时暂停 UI 状态更新），或将应用在 MIUI「省电策略/自启动」中设为无限制。
 - 同类 ROM 策略（`ScreenOffCPUCheckKill`）在保留的 8 小时事件缓冲中仅出现 2 次，且均指向 WebView 渲染沙箱，尚无其它进程被同规则误杀的证据。
+
+## 熄屏后续优化：削减后台每秒重复 IPC（2026-11-18 追加六）
+
+追加五把中断原因定位到 MIUI 熄屏 CPU 配额（阈值 2.0%）。本轮不再改播放链路，只削减「每秒都在发生、但没有任何可见收益」的重复工作，目标是让隐藏页面的渲染进程 CPU 降下来。
+
+### 1. 定位到的三处重复开销
+
+- **通知重建**：`useNativeBackground` 每秒同步一次 position，原生 `onStartCommand` 对每次同步都执行 `buildNotification()` + `startForeground()`。旧日志里「前台服务已就绪」每 2 秒一条，即每次同步都在重建通知与前台状态。
+- **MediaSession 重挂**：`usePlayer` 的媒体控件 effect 依赖 `currentTime`，每秒注销并重新注册 7 个 action handler，并无条件 `new MediaMetadata`。
+- **重复位置 IPC**：原生服务已有 1 秒一次的进度心跳（按 `SystemClock.elapsedRealtime` 自走时钟刷新锁屏进度），网页逐秒再推 position 属于重复劳动；后台/熄屏时每次同步还要过一遍 Capacitor 桥与 Service 启动。
+
+### 2. 改动
+
+| 层 | 提交 | 改动 |
+|---|---|---|
+| 网页 | `c41dfef` | `mediaSync.ts` 新增 `shouldSkipPositionSync`：暂停、换歌、≥30 秒跳变或距上次同步 ≥10 秒时照常下发，其余「只有位置自然推进」的同步直接跳过；`useNativeBackground.ts` 接入 |
+| 网页 | `f3272cd` | `usePlayer.ts` 把 MediaSession 元数据改为按内容键更新、位置按整秒更新，7 个 action handler 改为只注册一次（全部通过 ref 读取最新状态） |
+| 原生 | `b5c9927`、`ee02350` | `BackgroundAudioService`：已在前台且元数据未变时只刷新 MediaSession、跳过通知构建；元数据仅在标题/歌手/封面/播放态/时长/收藏/歌词开关变化时重建。`BackgroundAudioPlugin`：服务已运行时 `start/update` 改用普通 `startService`，避免重复挂 5 秒 `startForeground` 计时器 |
+
+判定逻辑抽成纯函数 `BackgroundAudioService.isMetaChange`，位置不参与比较（通知不显示进度数字）。
+
+### 3. 本地校验
+
+| 项目 | 结果 |
+|---|---|
+| `npm test`（20 个套件，mediaSync 20/20，新增 7 项位置跳过用例） | 全部通过，退出码 0 |
+| `npx tsc --noEmit` | 通过（无输出） |
+| `NEXT_OUTPUT_EXPORT=1 npx next build` | 成功，静态页 4/4 |
+| `gradlew testDebugUnitTest` | BUILD SUCCESSFUL；`BackgroundAudioMetaChangeTest` 3/3 通过（0 skipped / 0 failures） |
+| `gradlew assembleDebug --no-daemon` | BUILD SUCCESSFUL（93 tasks）；APK 9,075,857 字节，SHA-256 `d7a573e44badf67e843ad831818ac1ce64e4c92e22106323dcd2e09b91a02861` |
+| `eslint src/lib/mediaSync.ts src/hooks/useNativeBackground.ts src/hooks/usePlayer.ts` | 仅 1 条既有 `set-state-in-effect`（`usePlayer.ts:267`），本次未新增 |
+
+### 4. 真机验证
+
+未执行：本轮结束时无线调试仍处于关闭状态（`adb devices` 与 `adb mdns services` 均为空，熄屏后 MIUI 按规则关闭了无线调试）。以下为可复现步骤：
+
+```bash
+adb -s <serial> logcat -c
+# 起播后按 HOME 退到后台，正常播放 10 分钟
+adb -s <serial> logcat -d | grep -c "前台服务已就绪"   # 预期：仅启动时 1 条，不再每 2 秒一条
+adb -s <serial> shell dumpsys media_session | grep -A3 com.musicholo.app   # 预期：PLAYING，position 继续推进
+# 熄屏 40 分钟后回读 events 缓冲
+adb -s <serial> logcat -d -b events | grep -E "ScreenOffCPUCheckKill|auto-advanced"
+```
+
+需要确认的两点：① 通知栏歌词随换行更新、暂停/播放/收藏/桌面歌词按钮行为不变；② 熄屏窗口内 `ScreenOffCPUCheckKill` 的 used 百分比明显低于追加五记录的 8.879474%。
+
+预期与上限：本轮削减的是网页与原生服务侧的重复 IPC/通知重建；MIUI 统计的渲染进程 CPU 里仍包含 WebAudio 保活音频渲染与 React 每秒一次进度刷新，若真机仍接近 2.0% 阈值，还需要在 ROM 侧把应用设为「无省电限制 / 自启动」，或在原生侧把 progress 事件从 500ms 放宽到 1s（后者会牺牲进度条的平滑度）。
 
 
 

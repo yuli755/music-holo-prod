@@ -13,7 +13,7 @@ import { API, MESSAGE } from "@/lib/constants";
 import { PLATFORM_MAP } from "@/lib/platforms";
 import { ERROR_CODE, toAppError, type AppError } from "@/lib/errors";
 import { decideResumeAction, readBufferedRanges } from "@/lib/mediaSeek";
-import { findTrackByKey, pickNativeNextIndices } from "@/lib/nativeQueue";
+import { findTrackByKey, nativePrefetchDepth, pickNativeNextIndices } from "@/lib/nativeQueue";
 import { KEEP_ALIVE_FREQUENCY_HZ, KEEP_ALIVE_GAIN } from "@/lib/keepAlive";
 import {
   loadPlaybackHeartbeat,
@@ -69,13 +69,6 @@ const toPlayable = (url: string) => {
 
 const RESOLVE_CACHE = new Map<string,{expires:number,data:ResolvedAudioResult}>();
 
-/**
- * 原生预置几首：网页冻结期间原生每播完一首就消耗一份缓冲，
- * 一次多预置几首可以让 ExoPlayer 的播放列表自己走完这一段，
- * 等网页恢复后再按当前曲目续上后面的（解析 URL 仍必须由网页完成）。
- */
-const NATIVE_PREFETCH = 3;
-
 /** 连续解析/播放失败时最多自动跳过几首，超过即停下提示，避免整队列疯狂空转 */
 const AUTO_SKIP_LIMIT = 5;
 
@@ -93,9 +86,10 @@ const NativeAudio = registerPlugin<{
   stop: () => Promise<unknown>;
   seek: (o: { position: number }) => Promise<unknown>;
   setSpectrumEnabled: (o: { enabled: boolean }) => Promise<unknown>;
-  /** 把解析好的后续曲目追加进原生播放列表（后台自动过渡，不依赖 WebView） */
-  setNextItem: (o: { key: string; url: string; title?: string; artist?: string; artwork?: string }) => Promise<unknown>;
-  clearNext: () => Promise<unknown>;
+  /** 一次性替换原生播放列表里「当前曲目之后」的全部预置项（后台自动过渡，不依赖 WebView） */
+  setNextItems: (o: {
+    items: Array<{ key: string; url: string; title?: string; artist?: string; artwork?: string }>;
+  }) => Promise<unknown>;
   /** 单曲循环交给原生 REPEAT_MODE_ONE，JS 被冻结也能继续循环 */
   setRepeatOne: (o: { enabled: boolean }) => Promise<unknown>;
   getState: () => Promise<{
@@ -353,12 +347,18 @@ export function usePlayer(deps: PlayerDeps) {
     });
 
     /**
-     * 回到前台时对齐原生。
+     * 回到前台时对齐原生；切到后台时趁 JS 还能跑，立刻把原生预置加深。
+     *
      * WebView 冻结期间 ended/advanced 事件可能已经送达但没被处理（或直接丢失），
      * 只靠事件会停在上一首，必须主动读一次原生状态补齐。
+     * 而进入后台后网页随时可能被冻结，再也没机会补货 —— 真机「挂后台只播
+     * 1~3 首就停」正是缓冲耗尽的时刻，所以这里必须先手加深。
      */
-    const onVisible = () => {
-      if (document.visibilityState !== "visible") return;
+    const onVisibility = () => {
+      if (document.visibilityState !== "visible") {
+        preResolveNextRef.current();
+        return;
+      }
       void NativeAudio.getState()
         .then((state) => {
           if (!state) return;
@@ -380,7 +380,7 @@ export function usePlayer(deps: PlayerDeps) {
         })
         .catch(() => {});
     };
-    document.addEventListener("visibilitychange", onVisible);
+    document.addEventListener("visibilitychange", onVisibility);
 
     /**
      * 原生频谱 → 前端共享能量。
@@ -396,7 +396,7 @@ export function usePlayer(deps: PlayerDeps) {
     });
 
     return () => {
-      document.removeEventListener("visibilitychange", onVisible);
+      document.removeEventListener("visibilitychange", onVisibility);
       void sub.then((listener) => listener.remove());
       void errors.then((listener) => listener.remove());
       void ended.then((listener) => listener.remove());
@@ -1057,7 +1057,7 @@ export function usePlayer(deps: PlayerDeps) {
         length: list.length,
         autoContinue: depsRef.current.shouldAutoContinue?.() !== false,
       },
-      NATIVE_PREFETCH
+      nativePrefetchDepth(document.visibilityState)
     );
 
     // 每次预置都先清掉旧序列再按新决策重建：播放模式/队列可能已变
@@ -1069,12 +1069,15 @@ export function usePlayer(deps: PlayerDeps) {
     const sourceId = d.getSourceId();
 
     /**
-     * 顺序解析并逐首交给原生：解析结果乱序完成会打乱原生日程顺序，
-     * 因此串行；每步都校验 token 与当前曲目，切歌/重入时立即作废。
+     * 先串行解析完全部目标，再一次性替换原生预置队列。
+     *
+     * 旧实现是「先 clearNext 再逐首解析+追加」：解析要打网络，深度越大窗口越长，
+     * 这期间原生手里一首缓冲都没有，当前曲目恰好播完就直接停住 ——
+     * 恰好落在换曲边界时就是用户看到的「突然不播了」。
+     * 现在解析期间旧缓冲原样保留，替换是一次桥调用，空窗期可忽略。
      */
     void (async () => {
-      await NativeAudio.clearNext().catch(() => {});
-      if (prefetchTokenRef.current !== token) return;
+      const items: Array<{ key: string; url: string; title?: string; artist?: string; artwork?: string }> = [];
       for (const nextIdx of chain) {
         if (prefetchTokenRef.current !== token) return;
         const nextRaw = list[nextIdx];
@@ -1106,14 +1109,19 @@ export function usePlayer(deps: PlayerDeps) {
         const now = infoRef.current;
         if (!now || now.id !== cur.id || now.platform !== cur.platform) return;
 
-        await NativeAudio.setNextItem({
+        items.push({
           key: trackKey(nextRaw.platformId, nextRaw.id),
           url: data.url,
           title: nextInfo.name,
           artist: nextInfo.artist,
           artwork: nextRaw.picUrl || "",
-        }).catch(() => {});
+        });
       }
+
+      if (prefetchTokenRef.current !== token) return;
+      const now = infoRef.current;
+      if (!now || now.id !== cur.id || now.platform !== cur.platform) return;
+      await NativeAudio.setNextItems({ items }).catch(() => {});
     })();
   }, []);
 

@@ -456,48 +456,63 @@ public class NativeAudioPlugin extends Plugin {
     }
 
     /**
-     * 预置下一批：网页解析好 URL 后交给原生，追加进 ExoPlayer 播放列表。
-     * 播放器播完当前项会自动过渡到这些项，不依赖 WebView 是否存活。
-     * 同一 key 重复预置直接忽略（网页回前台对齐时会重跑一遍预置）。
+     * 一次性替换「当前曲目之后」的全部预置项。
+     *
+     * 旧链路是 clearNext + 逐首 setNextItem：解析要打网络，中间那段窗口里原生
+     * 一首缓冲都没有，当前曲目恰好在窗口内唱完就直接停住 —— 深度越大越危险。
+     * 现在网页先整批解析好，再一次性交过来，原生只做一次「删旧 + 追加」，
+     * 空窗期缩短到一次桥调用。空的 items 等于清空后续预置（单曲循环/队列变更）。
      */
-    @PluginMethod public void setNextItem(PluginCall call) {
-        String url = call.getString("url", "");
-        if (url.isEmpty()) { call.reject("URL_REQUIRED"); return; }
-        ExoPlayer p = player;
-        if (p == null) { call.reject("PLAYER_NOT_READY"); return; }
-        String key = call.getString("key");
-        String title = call.getString("title");
-        String artist = call.getString("artist");
-        String artwork = call.getString("artwork");
-        if (key != null) {
-            for (QueuedTrack q : queue) {
-                if (key.equals(q.key)) { call.resolve(state()); return; }
-            }
-        }
-        queue.add(new QueuedTrack(url, key, title, artist, artwork));
-        p.addMediaItem(MediaItem.fromUri(url));
-        refreshBufferedCount();
-        Log.i(TAG, "next item queued: " + title + " / " + key + " depth=" + queue.size());
-        call.resolve(state());
-    }
+    @PluginMethod public void setNextItems(PluginCall call) {
+        com.getcapacitor.JSArray items = call.getArray("items");
+        if (items == null) { call.reject("ITEMS_REQUIRED"); return; }
+        ExoPlayer p = ensurePlayer();
+        try {
+            suppressTransition = true;
+            try {
+                final int currentIndex = p.getCurrentMediaItemIndex();
+                final int count = p.getMediaItemCount();
+                if (count > currentIndex + 1) p.removeMediaItems(currentIndex + 1, count);
 
-    /** 清掉当前曲目之后的所有预置项（切到单曲循环、队列变更、重新预置前） */
-    @PluginMethod public void clearNext(PluginCall call) {
-        ExoPlayer p = player;
-        int keep = 0;
-        if (p != null) {
-            final int currentIndex = p.getCurrentMediaItemIndex();
-            final int count = p.getMediaItemCount();
-            if (count > currentIndex + 1) {
-                p.removeMediaItems(currentIndex + 1, count);
+                int keep = currentIndex + 1;
+                if (keep < 0) keep = 0;
+                if (keep > queue.size()) keep = queue.size();
+                while (queue.size() > keep) queue.remove(queue.size() - 1);
+
+                int added = 0;
+                for (int i = 0; i < items.length(); i++) {
+                    org.json.JSONObject o = items.optJSONObject(i);
+                    if (o == null) continue;
+                    String url = o.optString("url", "");
+                    if (url.isEmpty()) continue;
+                    String key = o.has("key") && !o.isNull("key") ? o.optString("key", null) : null;
+                    if (key != null) {
+                        boolean dup = false;
+                        for (QueuedTrack q : queue) {
+                            if (key.equals(q.key)) { dup = true; break; }
+                        }
+                        if (dup) continue;
+                    }
+                    queue.add(new QueuedTrack(
+                            url,
+                            key,
+                            o.has("title") && !o.isNull("title") ? o.optString("title", "") : "",
+                            o.has("artist") && !o.isNull("artist") ? o.optString("artist", "") : "",
+                            o.has("artwork") && !o.isNull("artwork") ? o.optString("artwork", "") : ""));
+                    p.addMediaItem(MediaItem.fromUri(url));
+                    added++;
+                }
+                notifiedIndex = p.getCurrentMediaItemIndex();
+                refreshBufferedCount();
+                Log.i(TAG, "next items replaced: added=" + added + " queued=" + (queue.size() - keep));
+            } finally {
+                suppressTransition = false;
             }
-            keep = currentIndex + 1;
-            if (keep < 0 || keep > queue.size()) keep = queue.size();
-            notifiedIndex = currentIndex;
+            call.resolve(state());
+        } catch (Throwable t) {
+            Log.e(TAG, "setNextItems failed", t);
+            call.reject("QUEUE_FAILED", t.getMessage());
         }
-        while (queue.size() > keep) queue.remove(queue.size() - 1);
-        refreshBufferedCount();
-        call.resolve(state());
     }
 
     /** 单曲循环直接交给 ExoPlayer，网页冻结时也一直循环 */

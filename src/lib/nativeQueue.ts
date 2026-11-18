@@ -43,6 +43,18 @@ export function pickNativeNextIndex(input: NativeNextPickInput): number | null {
   return (index + 1) % length;
 }
 
+/**
+ * 原生预置深度。
+ *
+ * 前台有网页实时补货，4 首足够；切到后台后网页随时可能被冻结，
+ * 必须在它还能跑的时候尽量多交几首给原生，否则原生播完缓冲就停
+ * （2026-11-18 真机：息屏后只播 1~3 首即停）。
+ * 每首约 3~4 分钟，10 首覆盖半小时以上的无人值守连播。
+ */
+export function nativePrefetchDepth(visibility: string | undefined): number {
+  return visibility === "hidden" ? 10 : 4;
+}
+
 /** 按 trackKey（`platform:id`）在队列里找曲目；找不到返回 null。 */
 export function findTrackByKey<T extends { platformId: string; id: string }>(
   list: T[],

@@ -12,7 +12,7 @@ import { check, finish } from "./harness.mjs";
 
 register(new URL("./aliasHooks.mjs", import.meta.url));
 
-const { pickNativeNextIndex, pickNativeNextIndices, findTrackByKey } = await import("../../../src/lib/nativeQueue.ts");
+const { pickNativeNextIndex, pickNativeNextIndices, findTrackByKey, nativePrefetchDepth } = await import("../../../src/lib/nativeQueue.ts");
 
 console.log("订单模式");
 
@@ -115,5 +115,13 @@ check(
   pickNativeNextIndices({ mode: "shuffle", index: 0, length: 2, autoContinue: true, rand: () => 0.9 }, 5).length,
   1
 );
+
+console.log("预置深度");
+
+// 前台有网页实时补货，深预置只会白白多打解析请求；切后台后网页随时被冻结，
+// 必须一次多交几首，否则原生播完缓冲就停（真机「挂后台只播 1~3 首」）。
+check("前台预置 4 首", nativePrefetchDepth("visible"), 4);
+check("后台加深到 10 首", nativePrefetchDepth("hidden"), 10);
+check("状态未知按前台处理", nativePrefetchDepth(undefined), 4);
 
 finish();

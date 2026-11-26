@@ -41,6 +41,7 @@ platform-android/android/build/
 platform-android/android/.gradle/
 
 # 本地构建与工具产物
+artifacts/
 .tmp-*
 *.out
 *.trace

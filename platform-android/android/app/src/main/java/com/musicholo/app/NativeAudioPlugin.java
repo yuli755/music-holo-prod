@@ -464,6 +464,11 @@ public class NativeAudioPlugin extends Plugin {
      * 空窗期缩短到一次桥调用。空的 items 等于清空后续预置（单曲循环/队列变更）。
      */
     @PluginMethod public void setNextItems(PluginCall call) {
+        String expectedKey = call.getString("expectedKey", null);
+        if (expectedKey != null && !expectedKey.equals(currentKey)) {
+            call.reject("STALE_PREFETCH", "native already advanced beyond " + currentKey);
+            return;
+        }
         com.getcapacitor.JSArray items = call.getArray("items");
         if (items == null) { call.reject("ITEMS_REQUIRED"); return; }
         ExoPlayer p = ensurePlayer();
@@ -513,6 +518,16 @@ public class NativeAudioPlugin extends Plugin {
             Log.e(TAG, "setNextItems failed", t);
             call.reject("QUEUE_FAILED", t.getMessage());
         }
+    }
+
+    /**
+     * 判断一次「当前曲目之后」的预置批次是否仍可接受。
+     * 原生若已推进到别的曲目（currentKey 变更），或播放器已释放（currentKey 为 null），
+     * 旧批次不得再覆盖原生队列，避免网页恢复后把过期 URL 重新塞回播放列表。
+     */
+    public static boolean acceptsQueueReplacement(String expectedKey, String currentKey) {
+        if (currentKey == null) return false;
+        return expectedKey == null || expectedKey.equals(currentKey);
     }
 
     /** 单曲循环直接交给 ExoPlayer，网页冻结时也一直循环 */

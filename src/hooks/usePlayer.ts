@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { isAppRuntime, readNetworkState, onNetworkChange } from "@/lib/appRuntime";
 import { registerPlugin } from "@capacitor/core";
 import { appLocalStore } from "@/lib/appLocalStore";
@@ -13,7 +13,8 @@ import { API, MESSAGE } from "@/lib/constants";
 import { PLATFORM_MAP } from "@/lib/platforms";
 import { ERROR_CODE, toAppError, type AppError } from "@/lib/errors";
 import { decideResumeAction, readBufferedRanges } from "@/lib/mediaSeek";
-import { findTrackByKey, nativePrefetchDepth, pickNativeNextIndices } from "@/lib/nativeQueue";
+import { findTrackByKey, nativePrefetchDepth } from "@/lib/nativeQueue";
+import { runNativePrefetch, type NativePrefetchSnapshot } from "@/lib/nativePrefetch";
 import { KEEP_ALIVE_FREQUENCY_HZ, KEEP_ALIVE_GAIN } from "@/lib/keepAlive";
 import {
   loadPlaybackHeartbeat,
@@ -54,7 +55,7 @@ export interface PlayerDeps {
   /** 队列播完是否自动续播相似歌曲（订单模式）；缺省视为开 */
   shouldAutoContinue?: () => boolean;
   /** 抓取与种子曲目相似的曲目；失败返回空数组（由播放器回落顺序循环） */
-  getSimilarTracks?: (seed: MusicInfo) => Promise<RawPlatformTrack[]>;
+  getSimilarTracks?: (seed: MusicInfo, limit?: number) => Promise<RawPlatformTrack[]>;
 }
 
 /** 所有外部直链统一经同源代理，消除 Mixed Content / 防盗链 / CORS / MIME 不确定性 */
@@ -89,6 +90,7 @@ const NativeAudio = registerPlugin<{
   /** 一次性替换原生播放列表里「当前曲目之后」的全部预置项（后台自动过渡，不依赖 WebView） */
   setNextItems: (o: {
     items: Array<{ key: string; url: string; title?: string; artist?: string; artwork?: string }>;
+    expectedKey?: string;
   }) => Promise<unknown>;
   /** 单曲循环交给原生 REPEAT_MODE_ONE，JS 被冻结也能继续循环 */
   setRepeatOne: (o: { enabled: boolean }) => Promise<unknown>;
@@ -163,7 +165,7 @@ export function usePlayer(deps: PlayerDeps) {
   const playbackRateRef = useRef(1);
   const [playMode, setPlayMode] = useState<PlayMode>("order");
   const [quality, setQuality] = useState<QualityKey>("320k");
-  const [queue, setQueue] = useState<RawPlatformTrack[]>([]);
+  const [queue, setQueueState] = useState<RawPlatformTrack[]>([]);
   const [lyrics, setLyrics] = useState<LyricLine[]>([]);
   const [failure, setFailure] = useState<(AppError & { raw?: unknown }) | null>(null);
   /** 无感换源阶段，供播放器轻量反馈与真机验收观测。 */
@@ -264,6 +266,20 @@ export function usePlayer(deps: PlayerDeps) {
   /** 冷启动续播位置：原生侧推迟到用户点播放时才装载，先记在这里 */
   const resumeSecondsRef = useRef(0);
   const historyReloadRef = useRef(deps.onHistoryRecorded);
+  const queueRevisionRef = useRef(0);
+  const nativeConfigurationRef = useRef<{ revision: number; policy: string } | null>(null);
+  const queueNeedsClearRef = useRef(false);
+
+  // Update the authoritative queue immediately: an older resolver can finish before React's next effect.
+  const setQueue = useCallback<Dispatch<SetStateAction<RawPlatformTrack[]>>>((update) => {
+    const next = typeof update === "function" ? update(queueRef.current) : update;
+    if (next === queueRef.current) return;
+    queueRef.current = next;
+    queueRevisionRef.current += 1;
+    prefetchTokenRef.current += 1;
+    setQueueState(next);
+    if (isAppRuntime) appLocalStore.setQueue(next);
+  }, []);
 
   useEffect(() => {
     if (isAppRuntime) { try { setQueue((current) => current.length ? current : appLocalStore.queue()); } catch {} }
@@ -407,7 +423,6 @@ export function usePlayer(deps: PlayerDeps) {
 
   useEffect(() => {
     playbackRateRef.current = playbackRate;
-    queueRef.current = queue;
     modeRef.current = playMode;
     infoRef.current = currentTrack;
     qualityRef.current = quality;
@@ -1039,90 +1054,62 @@ export function usePlayer(deps: PlayerDeps) {
 
   /* ---------------- 预解析下一批（移动端后台连播） ---------------- */
   const preResolveNextTrack = useCallback(() => {
-    const list = queueRef.current.length ? queueRef.current : depsRef.current.getFallbackList();
-    if (!list.length) return;
-    const cur = infoRef.current;
-    if (!cur) return;
-    const idx = list.findIndex((t) => t.id === cur.id && t.platformId === cur.platform);
-    if (idx < 0) return;
-
-    /**
-     * 预置序列由纯函数按播放模式决定（单曲循环 / 订单末首续播返回空）。
-     * 决策语义由 nativeQueue.test.mjs 钉死。
-     */
-    const chain = pickNativeNextIndices(
-      {
-        mode: modeRef.current,
-        index: idx,
-        length: list.length,
-        autoContinue: depsRef.current.shouldAutoContinue?.() !== false,
-      },
-      nativePrefetchDepth(document.visibilityState)
-    );
-
-    // 每次预置都先清掉旧序列再按新决策重建：播放模式/队列可能已变
+    if (!isAppRuntime || !infoRef.current) return;
     const token = ++prefetchTokenRef.current;
-    if (!isAppRuntime) return;
-
-    const d = depsRef.current;
-    const strategy = d.getStrategy();
-    const sourceId = d.getSourceId();
-
-    /**
-     * 先串行解析完全部目标，再一次性替换原生预置队列。
-     *
-     * 旧实现是「先 clearNext 再逐首解析+追加」：解析要打网络，深度越大窗口越长，
-     * 这期间原生手里一首缓冲都没有，当前曲目恰好播完就直接停住 ——
-     * 恰好落在换曲边界时就是用户看到的「突然不播了」。
-     * 现在解析期间旧缓冲原样保留，替换是一次桥调用，空窗期可忽略。
-     */
-    void (async () => {
-      const items: Array<{ key: string; url: string; title?: string; artist?: string; artwork?: string }> = [];
-      for (const nextIdx of chain) {
-        if (prefetchTokenRef.current !== token) return;
-        const nextRaw = list[nextIdx];
-        if (!nextRaw) continue;
-        const nextInfo = toMusicInfo(nextRaw);
-        const cacheKey = `${nextInfo.platform}:${nextInfo.id}:${qualityRef.current}:${strategy}:${sourceId ?? "auto"}`;
-
-        let data: ResolvedAudioResult | null = null;
+    const readSnapshot = (): NativePrefetchSnapshot => {
+      const d = depsRef.current;
+      const cur = infoRef.current;
+      return {
+        queue: queueRef.current,
+        currentKey: cur ? trackKey(cur.platform, cur.id) : "",
+        mode: modeRef.current,
+        autoContinue: d.shouldAutoContinue?.() !== false,
+        depth: nativePrefetchDepth(document.visibilityState),
+        quality: qualityRef.current,
+        strategy: d.getStrategy(),
+        sourceId: d.getSourceId(),
+        publicFallback: d.getPublicFallback(),
+      };
+    };
+    const snapshot = readSnapshot();
+    void runNativePrefetch(snapshot, {
+      current: readSnapshot,
+      cancelled: () => prefetchTokenRef.current !== token,
+      resolve: async (raw, state) => {
+        const info = toMusicInfo(raw);
+        const cacheKey = `${info.platform}:${info.id}:${state.quality}:${state.strategy}:${state.sourceId ?? "auto"}`;
         const cached = RESOLVE_CACHE.get(cacheKey);
-        if (cached && cached.expires > Date.now()) {
-          data = cached.data;
-        } else {
-          const res = await resolveService
-            .resolve({
-              musicInfo: nextInfo,
-              sourceId: strategy === "single" ? sourceId : null,
-              sourceMode: strategy,
-              quality: qualityRef.current,
-              publicFallback: d.getPublicFallback(),
-            })
-            .catch(() => null);
-          if (!res || !res.ok || !res.data) continue; // 这一首解析失败，跳过它继续预置后面的
+        let data = cached && cached.expires > Date.now() ? cached.data : null;
+        if (!data) {
+          const res = await resolveService.resolve({
+            musicInfo: info,
+            sourceId: state.strategy === "single" ? state.sourceId : null,
+            sourceMode: state.strategy,
+            quality: state.quality as QualityKey,
+            publicFallback: state.publicFallback,
+          });
+          if (!res.ok || !res.data) return null;
           data = res.data;
           RESOLVE_CACHE.set(cacheKey, { expires: Date.now() + 600_000, data });
         }
-
-        if (prefetchTokenRef.current !== token) return;
-        // 解析期间用户可能已切歌：只在仍是同一首时才预置
-        const now = infoRef.current;
-        if (!now || now.id !== cur.id || now.platform !== cur.platform) return;
-
-        items.push({
-          key: trackKey(nextRaw.platformId, nextRaw.id),
-          url: data.url,
-          title: nextInfo.name,
-          artist: nextInfo.artist,
-          artwork: nextRaw.picUrl || "",
-        });
-      }
-
-      if (prefetchTokenRef.current !== token) return;
-      const now = infoRef.current;
-      if (!now || now.id !== cur.id || now.platform !== cur.platform) return;
-      await NativeAudio.setNextItems({ items }).catch(() => {});
-    })();
+        return { key: trackKey(raw.platformId, raw.id), url: toPlayable(data.url), title: info.name, artist: info.artist, artwork: raw.picUrl || "" };
+      },
+      similar: (raw, limit) => depsRef.current.getSimilarTracks?.(toMusicInfo(raw), limit) ?? Promise.resolve([]),
+      commit: async (items, additions) => {
+        // No await between the final snapshot check and publishing keys for advanced events.
+        if (additions.length) {
+          const next = [...queueRef.current, ...additions];
+          queueRef.current = next;
+          setQueueState(next);
+          appLocalStore.setQueue(next);
+        }
+        await NativeAudio.setNextItems({ items, expectedKey: snapshot.currentKey });
+      },
+      report: ({ reason, count }) => {
+        if (reason === "applied") console.info(`[native-prefetch] queued=${count}`);
+        else console.warn(`[native-prefetch] ${reason}`);
+      },
+    });
   }, []);
 
   /**

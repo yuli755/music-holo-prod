@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Music Holo · 墨境</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#08080a}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Songti SC","SimSun",serif}
+#c{position:fixed;inset:0;display:block}
+
+/* ---------- 叠在最上的文字层 ---------- */
+.ui{position:fixed;inset:0;z-index:10;pointer-events:none}
+
+/* 顶部：极简，只有曲名，靠墨色区分 */
+.top{
+  padding:calc(env(safe-area-inset-top,0px) + 42px) 30px 0;
+  text-align:center;
+}
+.top .name{
+  font-size:15px;font-weight:600;color:rgba(232,228,220,.92);
+  letter-spacing:.22em;text-indent:.22em;
+  font-family:"Songti SC","SimSun",serif;
+}
+.top .by{
+  margin-top:7px;font-size:10.5px;color:rgba(232,228,220,.34);
+  letter-spacing:.16em;text-indent:.16em;
+}
+
+/* 中央：当前句 —— 整屏唯一的重心 */
+.verse{
+  position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);
+  text-align:center;padding:0 34px;
+}
+.now{
+  font-family:"Songti SC","SimSun",serif;
+  font-size:27px;font-weight:400;line-height:1.7;
+  color:rgba(240,236,228,.96);
+  letter-spacing:.14em;text-indent:.14em;
+  text-shadow:0 0 32px rgba(240,236,228,.22),0 0 70px rgba(240,236,228,.10);
+  transition:opacity .9s ease, transform .9s cubic-bezier(.22,1,.36,1);
+  white-space:nowrap;
+}
+.now.in{opacity:1;transform:translateY(0) scale(1)}
+.now.out{opacity:0;transform:translateY(-14px) scale(.97)}
+
+/* 前后句：淡淡的墨影，作为节奏线索 */
+.echo{
+  position:absolute;left:0;right:0;text-align:center;
+  font-family:"Songti SC","SimSun",serif;
+  letter-spacing:.12em;text-indent:.12em;
+  transition:all 1.1s cubic-bezier(.22,1,.36,1);
+  pointer-events:none;
+}
+.echo.prev{font-size:14px;color:rgba(232,228,220,.15);filter:blur(.4px)}
+.echo.next{font-size:14px;color:rgba(232,228,220,.19);filter:blur(.3px)}
+
+/* 朱砂点缀：只在当前句下方一横，像落款的一方小印 */
+.seal{
+  position:absolute;left:50%;transform:translateX(-50%);
+  bottom:-30px;width:26px;height:2px;
+  background:linear-gradient(90deg,transparent,rgba(194,12,12,.55),transparent);
+  transition:opacity .8s;
+}
+
+/* 底部控制：压到最低调 */
+.bottom{
+  position:absolute;left:0;right:0;bottom:0;
+  padding:0 30px calc(env(safe-area-inset-bottom,0px) + 28px);
+  pointer-events:auto;
+}
+.line{
+  height:1px;background:rgba(232,228,220,.10);position:relative;overflow:hidden;
+}
+.line .done{
+  position:absolute;left:0;top:0;bottom:0;width:31%;
+  background:rgba(232,228,220,.42);
+}
+.times{
+  display:flex;justify-content:space-between;margin-top:9px;
+  font-size:9.5px;color:rgba(232,228,220,.26);
+  letter-spacing:.08em;font-family:-apple-system,sans-serif;
+}
+.ctrl{display:flex;align-items:center;justify-content:space-between;margin-top:20px}
+.ctrl button{
+  border:0;background:0;cursor:pointer;display:grid;place-items:center;
+  color:rgba(232,228,220,.42);transition:color .25s;
+}
+.ctrl button:hover{color:rgba(232,228,220,.78)}
+.ctrl svg{width:19px;height:19px}
+.ctrl .center{
+  width:52px;height:52px;border-radius:50%;
+  color:rgba(240,236,228,.95);
+  border:1px solid rgba(232,228,220,.20);
+  background:rgba(232,228,220,.04);
+  backdrop-filter:blur(8px);
+}
+.ctrl .center svg{width:20px;height:20px}
+
+/* 场景切换：三枚小圆点，极不打扰 */
+.moods{
+  position:absolute;right:22px;bottom:calc(env(safe-area-inset-bottom,0px) + 112px);
+  display:flex;flex-direction:column;gap:14px;pointer-events:auto;
+}
+.moods button{
+  width:11px;height:11px;border-radius:50%;cursor:pointer;
+  border:1px solid rgba(232,228,220,.28);background:transparent;
+  padding:0;transition:.3s;
+}
+.moods button.on{
+  background:rgba(232,228,220,.72);
+  border-color:transparent;
+  box-shadow:0 0 12px rgba(232,228,220,.4);
+}
+
+/* 朱砂印：水墨画的落款，压在右下，不抢主视觉 */
+.seal-mark{
+  position:absolute;right:26px;bottom:calc(env(safe-area-inset-bottom,0px) + 176px);
+  width:34px;height:34px;border-radius:3px;
+  display:grid;place-items:center;
+  font-family:"Songti SC","SimSun",serif;
+  font-size:11px;font-weight:700;line-height:1.05;
+  letter-spacing:.02em;text-align:center;
+  color:rgba(255,240,236,.92);
+  background:rgba(194,12,12,.82);
+  box-shadow:0 0 18px rgba(194,12,12,.35), inset 0 0 8px rgba(0,0,0,.25);
+  opacity:.72;transition:opacity .5s;
+  transform:rotate(-2deg);
+}
+.seal-mark span{display:block}
+
+/* 启动淡入 */
+#veil{
+  position:fixed;inset:0;z-index:40;background:#08080a;
+  transition:opacity 1.4s ease;display:grid;place-items:center;
+}
+#veil.gone{opacity:0;pointer-events:none}
+#veil span{
+  font-family:"Songti SC","SimSun",serif;font-size:13px;
+  color:rgba(232,228,220,.3);letter-spacing:.4em;text-indent:.4em;
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="ui">
+  <div class="top">
+    <div class="name" id="songName">晴　天</div>
+    <div class="by" id="songBy">周杰伦 · 叶惠美</div>
+  </div>
+
+
+  <div class="bottom">
+    <div class="line"><div class="done"></div></div>
+    <div class="times"><span>1:23</span><span>4:29</span></div>
+    <div class="ctrl">
+      <button title="循环"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/></svg></button>
+      <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 20 9 12l10-8zM6 5h2v14H6z"/></svg></button>
+      <button class="center" id="play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+      <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4v16l10-8zM16 5h2v14h-2z"/></svg></button>
+      <button title="歌词"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    </div>
+  </div>
+
+  <div class="seal-mark"><span>墨</span><span>境</span></div>
+
+  <div class="moods">
+    <button class="on" data-mood="ink" title="墨境"></button>
+    <button data-mood="cinnabar" title="朱砂"></button>
+    <button data-mood="moon" title="月白"></button>
+  </div>
+</div>
+
+<div id="veil"><span>墨　境</span></div>
+
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js" } }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* =====================================================================
+   墨境 —— 水墨意境的歌词空间
+   ---------------------------------------------------------------------
+   设计取向：不用辉光、不用霓虹、不用星系。
+   整个画面只有三样东西：墨、纸、字。
+     · 墨：全屏 fbm 噪声，像宣纸上一团正在洇开的墨
+     · 纸：极暗的暖灰底，有细微颗粒
+     · 字：宋体，米白，边缘带一点墨晕
+   镜头几乎不动 —— 只在极缓慢地"呼吸"，因为水墨要静。
+
+   三套配色分别对应三种纸墨关系：
+     墨境（默认）：浓墨 + 宣纸
+     朱砂：墨里透一点朱红，像盖了印
+     月白：夜色纸 + 淡银字
+   ===================================================================== */
+
+const LYRICS = [
+  '故事的小黄花',
+  '从出生那年就飘着',
+  '童年的荡秋千',
+  '随记忆一直晃到现在',
+  '吹着前奏望着天空',
+  '我想起花瓣试着掉落',
+  '为你翘课的那一天',
+  '花落的那一天',
+  '教室的那一间',
+  '我怎么看不见',
+];
+
+const MOODS = {
+  ink:      { paper: 0x14110e, inkA: 0x050506, inkB: 0x121218, text: 0xefe9dd, accent: 0xc20c0c, accentAmt: 0.13 },
+  cinnabar: { paper: 0x140a0a, inkA: 0x0a0304, inkB: 0x24141a, text: 0xf6eae2, accent: 0xd42a2a, accentAmt: 0.26 },
+  moon:     { paper: 0x0b0d14, inkA: 0x04060a, inkB: 0x121824, text: 0xe4ecf6, accent: 0x8fa8c8, accentAmt: 0.18 },
+};
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+camera.position.set(0, 0, 0);
+
+/* ============================ 墨 · 全屏底 ============================ */
+/**
+ * 一整块贴住相机的平面，用 fbm 噪声画出「墨在水中洇开」。
+ * 为什么不用粒子：水墨的质感来自连续的浓度变化，
+ * 粒子会显得脏、显得像星空 —— 那是上一版的错误方向。
+ */
+const inkUniforms = {
+  uTime: { value: 0 },
+  uPaper: { value: new THREE.Color(MOODS.ink.paper) },
+  uInkA: { value: new THREE.Color(MOODS.ink.A) },
+  uInkB: { value: new THREE.Color(MOODS.ink.B) },
+  uAccent: { value: new THREE.Color(MOODS.ink.accent) },
+  uAccentAmt: { value: MOODS.ink.accentAmt },
+  uPulse: { value: 0 },
+};
+
+const inkMat = new THREE.ShaderMaterial({
+  uniforms: inkUniforms,
+  vertexShader: `
+    varying vec2 vUv;
+    void main(){
+      vUv = uv;
+      gl_Position = vec4(position.xy, 0.999, 1.0);
+    }
+  `,
+  fragmentShader: `
+    varying vec2 vUv;
+    uniform float uTime;
+    uniform vec3 uPaper;
+    uniform vec3 uInkA;
+    uniform vec3 uInkB;
+    uniform vec3 uAccent;
+    uniform float uAccentAmt;
+    uniform float uPulse;
+
+    float hash(vec2 p){
+      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+    }
+    float noise(vec2 p){
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+        mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+        f.y);
+    }
+    float fbm(vec2 p){
+      float v = 0.0, a = 0.5;
+      for (int i = 0; i < 5; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; }
+      return v;
+    }
+
+    void main(){
+      // 以屏幕中心为原点，保持长宽比
+      vec2 uv = (vUv - 0.5) * vec2(1.78, 1.0);
+
+      // 三层不同尺度、不同速度的墨，叠出「浓淡」
+      float t = uTime * 0.035;
+      float m1 = fbm(uv * 1.15 + vec2(t, t * 0.6));
+      float m2 = fbm(uv * 2.35 - vec2(t * 1.4, t * 0.9) + 11.3);
+      float m3 = fbm(uv * 4.60 + vec2(-t * 0.8, t * 1.7) + 37.7);
+
+      // 中心更浓，边缘更淡 —— 像一盏灯照在纸上
+      float center = 1.0 - smoothstep(0.0, 1.10, length(uv));
+
+      // 三层叠加后做一次「阈值化」：水墨的浓淡是有边界的，
+      // 平滑过渡会变成灰雾（第一版就是这样），必须收紧过渡区间。
+      float density = (m1 * 0.58 + m2 * 0.28 + m3 * 0.14);
+      density = smoothstep(0.44, 0.68, density);
+      density *= (0.22 + center * 1.05);
+      density = clamp(density, 0.0, 1.0);
+      density += uPulse * 0.05;
+
+      // 第二层「飞白」：阈值更高的稀疏墨点，模拟笔锋扫过的干笔
+      float dry = smoothstep(0.62, 0.78, fbm(uv * 5.4 + vec2(t * 1.9, -t * 1.15) + 74.1));
+      density = max(density, dry * 0.55 * center);
+
+      // 墨色在深浅两色之间过渡
+      vec3 ink = mix(uInkA, uInkB, m2);
+
+      // 纸底：极暗暖灰，带一点噪点颗粒（印刷感）
+      vec3 paper = uPaper;
+      float grain = hash(vUv * 900.0) * 0.028;
+      paper += grain;
+
+      vec3 col = mix(paper, ink, clamp(density, 0.0, 1.0));
+
+      // 朱砂：只在最浓的墨心极淡地透出来
+      float red = smoothstep(0.55, 1.0, center) * smoothstep(0.42, 0.9, m1);
+      col = mix(col, uAccent, red * uAccentAmt);
+
+      // 暗角
+      float vig = smoothstep(1.35, 0.35, length(vUv - 0.5));
+      col *= 0.55 + vig * 0.45;
+
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+  depthTest: false,
+  depthWrite: false,
+});
+
+const inkPlane = new THREE.PlaneGeometry(2, 2);
+const inkScreen = new THREE.Mesh(inkPlane, inkMat);
+inkScreen.frustumCulled = false;
+scene.add(inkScreen);
+
+/* ============================ 字 · 三个平面 ============================ */
+/**
+ * 只放三行：前一句（淡）、当前句（浓）、后一句（淡）。
+ * 上一版把十句全排出来，结果屏幕上到处是字、互相干扰；
+ * 水墨的留白要求「一次只说一句」。
+ */
+const LYR_W = 1200, LYR_H = 300;
+
+function drawVerse(text, mood) {
+  const cv = document.createElement('canvas');
+  cv.width = LYR_W; cv.height = LYR_H;
+  const g = cv.getContext('2d');
+
+  let size = 148;
+  const font = (s) => `${s}px "Songti SC", "SimSun", "STSong", serif`;
+  g.font = font(size);
+  const maxW = LYR_W * 0.88;
+  while (g.measureText(text).width > maxW && size > 44) {
+    size -= 4;
+    g.font = font(size);
+  }
+
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+
+  const rgb = hexToRgb(mood.text);
+
+  // ① 远晕：大范围极淡的雾，模拟墨在纸纤维里洇开
+  g.filter = 'blur(26px)';
+  g.fillStyle = `rgba(${rgb},0.30)`;
+  g.fillText(text, LYR_W / 2, LYR_H / 2);
+
+  // ② 中晕：笔锋外的湿边
+  g.filter = 'blur(9px)';
+  g.fillStyle = `rgba(${rgb},0.55)`;
+  g.fillText(text, LYR_W / 2, LYR_H / 2);
+
+  // ③ 笔身：清晰的字，但不是死白，留一点透
+  g.filter = 'none';
+  g.fillStyle = `rgba(${rgb},0.93)`;
+  g.fillText(text, LYR_W / 2, LYR_H / 2);
+  g.globalCompositeOperation = 'source-over';
+
+  const tex = new THREE.CanvasTexture(cv);
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function hexToRgb(hex) {
+  const n = typeof hex === 'number' ? hex : parseInt(String(hex).replace('#', ''), 16);
+  return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
+}
+
+const verseMeshes = [];
+function buildVerses(mood) {
+  verseMeshes.forEach((m) => {
+    scene.remove(m);
+    m.geometry.dispose();
+    m.material.map?.dispose();
+    m.material.dispose();
+  });
+  verseMeshes.length = 0;
+
+  // 三个槽位：前 / 当前 / 后
+  const slots = [
+    { key: 'prev', y: 1.02, scale: 0.62, opacity: 0.32 },
+    { key: 'now', y: 0.0, scale: 1.0, opacity: 1.0 },
+    { key: 'next', y: -1.02, scale: 0.62, opacity: 0.38 },
+  ];
+
+  slots.forEach((slot) => {
+    const geo = new THREE.PlaneGeometry(2.5, 0.62);
+    const mat = new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity: slot.opacity,
+      depthWrite: false,
+      depthTest: false,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(0, slot.y, -6);
+    mesh.scale.set(slot.scale, slot.scale, 1);
+    mesh.userData.slot = slot;
+    mesh.renderOrder = slot.key === 'now' ? 2 : 1;
+    scene.add(mesh);
+    verseMeshes.push(mesh);
+  });
+}
+
+function setVerse(text, key, mood) {
+  const mesh = verseMeshes.find((m) => m.userData.slot.key === key);
+  if (!mesh) return;
+  const tex = drawVerse(text, mood);
+  mesh.material.map?.dispose();
+  mesh.material.map = tex;
+  mesh.material.needsUpdate = true;
+}
+
+/* ============================ 状态 ============================ */
+let mood = MOODS.ink;
+let activeIndex = 0;
+let playing = true;
+const clock = new THREE.Clock();
+
+/* ============================ HUD 同步 ============================ */
+
+function pushLine(index, animate = true) {
+  activeIndex = index;
+  const now = LYRICS[index] ?? '';
+  const prev = LYRICS[(index - 1 + LYRICS.length) % LYRICS.length];
+  const next = LYRICS[(index + 1) % LYRICS.length];
+
+  setVerse(now, 'now', mood);
+  setVerse(prev, 'prev', mood);
+  setVerse(next, 'next', mood);
+
+  if (animate) {
+    // 换字时给当前句一个「落笔」的微动
+    const nowMesh = verseMeshes.find((m) => m.userData.slot.key === 'now');
+    if (nowMesh) {
+      nowMesh.scale.set(0.97, 0.97, 1);
+      setTimeout(() => nowMesh.scale.set(1, 1, 1), 260);
+    }
+  }
+}
+
+/* ============================ 每帧 ============================ */
+let pulseTarget = 0;
+let pulse = 0;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+
+  // 模拟节拍（真实接入时换成频谱）
+  const beat = Math.sin(t * 2.0) * 0.5 + 0.5;
+  pulse += (beat - pulse) * 0.06;
+
+  inkUniforms.uTime.value = t;
+  inkUniforms.uPulse.value = playing ? pulse : 0;
+
+  // 镜头：极缓慢的呼吸，几乎察觉不到，但让画面活
+  camera.position.x = Math.sin(t * 0.045) * 0.16;
+  camera.position.y = Math.cos(t * 0.037) * 0.10;
+  camera.lookAt(0, 0, -6);
+  camera.rotation.z = Math.sin(t * 0.031) * 0.0035;
+
+  // 三个文字平面轻微浮动，制造呼吸感
+  verseMeshes.forEach((m, i) => {
+    const base = m.userData.slot.y;
+    m.position.y = base + Math.sin(t * 0.5 + i * 1.7) * 0.014;
+    if (m.userData.slot.key === 'now') {
+      const s = 1 + Math.sin(t * 1.1) * 0.004 + pulse * 0.006;
+      m.scale.set(s, s, 1);
+    }
+  });
+
+  renderer.render(scene, camera);
+}
+
+/* ============================ 交互 ============================ */
+setInterval(() => {
+  if (!playing) return;
+  pushLine((activeIndex + 1) % LYRICS.length);
+}, 3600);
+
+document.getElementById('play').addEventListener('click', (e) => {
+  playing = !playing;
+  e.currentTarget.innerHTML = playing
+    ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+});
+
+document.querySelectorAll('.moods button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.moods button').forEach((b) => b.classList.remove('on'));
+    btn.classList.add('on');
+    mood = MOODS[btn.dataset.mood];
+    inkUniforms.uPaper.value.setHex(mood.paper);
+    inkUniforms.uInkA.value.setHex(mood.inkA);
+    inkUniforms.uInkB.value.setHex(mood.inkB);
+    inkUniforms.uAccent.value.setHex(mood.accent);
+    inkUniforms.uAccentAmt.value = mood.accentAmt;
+    pushLine(activeIndex, false);
+  });
+});
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+/* ============================ 启动 ============================ */
+buildVerses(mood);
+pushLine(0, false);
+animate();
+setTimeout(() => document.getElementById('veil').classList.add('gone'), 700);
+</script>
+</body>
+</html>

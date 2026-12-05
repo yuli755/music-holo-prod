@@ -7,6 +7,7 @@ import { appLocalStore } from "@/lib/appLocalStore";
 import type { LyricLine, MusicInfo, RawPlatformTrack, ResolvedAudioResult } from "@/types/music";
 import { toMusicInfo, trackKey, type PlayMode, type QualityKey } from "@/lib/platforms";
 import { auditTrack, ensurePlayableTrack } from "@/lib/trackNormalize";
+import { classifyFailure, shouldAutoSkip, globalFailureMessage } from "@/lib/failureClass";
 import { dedupeQueue as dedupeQueueTracks, pickFreshTracks } from "@/lib/queueUtils";
 import { catalogService, libraryService, resolveService } from "@/lib/services";
 import { attachCharTimings, mergeLyrics } from "@/lib/lrcParser";
@@ -472,6 +473,11 @@ export function usePlayer(deps: PlayerDeps) {
 
   /* ---------------- 解析/播放失败：自动跳过下一首 ---------------- */
   const autoSkipOnFailure = useCallback((info: MusicInfo | null, reason: string): boolean => {
+    // 网络已断开时连跳没有意义：每一首都会因为同样的原因失败
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      depsRef.current.notify("err", globalFailureMessage("global"));
+      return false;
+    }
     const list = queueRef.current.length ? queueRef.current : depsRef.current.getFallbackList();
     // 上限同时受「队列长度」与「AUTO_SKIP_LIMIT」约束，杜绝死循环
     const limit = Math.min(AUTO_SKIP_LIMIT, Math.max(list.length, 1));
@@ -1228,11 +1234,20 @@ export function usePlayer(deps: PlayerDeps) {
         setResolved(null);
         setFailure(res.error ?? toAppError("解析失败"));
         setIsPlaying(false);
-        setFailedKeys((prev) => new Set(prev).add(key));
         const reason = res.error?.title ?? "解析失败";
-        d.notify("err", reason);
-        // 解析失败的歌曲自动跳过，不再让用户手动一首首点
-        autoSkipOnFailure(info, reason);
+        const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+        const kind = classifyFailure(res.error, { offline });
+        if (shouldAutoSkip(kind)) {
+          setFailedKeys((prev) => new Set(prev).add(key));
+          d.notify("err", reason);
+          // 解析失败的歌曲自动跳过，不再让用户手动一首首点
+          autoSkipOnFailure(info, reason);
+        } else {
+          // 全局故障：不是这首歌的问题，连跳只会让整队列空转。
+          // 停在当前曲目，保留可重试的失败态。
+          autoSkipRef.current = 0;
+          d.notify("err", globalFailureMessage(kind));
+        }
         return;
       }
 

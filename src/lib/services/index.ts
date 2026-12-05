@@ -564,11 +564,59 @@ export const resolveService = {
           return ok({ url: direct.result.url, quality: direct.result.quality, requestedQuality: payload.quality, sourceName: direct.result.channel, engine: "public-direct", probed: direct.result.probed, candidates: direct.candidates.map((item) => ({ url: item.url, channel: item.channel, quality: item.quality })) });
         }
         traces.push(detail);
-        return fail(null, traces.join(" | "));
       } catch (e) {
         traces.push(e instanceof Error ? e.message : String(e));
-        return fail(null, traces.join(" | "));
       }
+
+      /**
+       * 跨平台同曲换源（与 Web 服务端语义一致）。
+       *
+       * 为什么 App 端必须有这一步：公开直链通道只覆盖网易云；
+       * QQ / 酷狗 / 酷我 的曲目在用户没有导入 LX 音源时，原本没有任何播放通路，
+       * 用户看到的是「能搜到、点不动」。这里按歌名 + 歌手 + 时长在网易云
+       * 匹配同一首歌（阈值 60 分、歌手一票否决），再走网易云通道解析。
+       */
+      if (payload.musicInfo.platform !== "netease") {
+        try {
+          const { findNeteaseEquivalentDetailed } = await import("@/lib/crossPlatform");
+          const outcome = await findNeteaseEquivalentDetailed(payload.musicInfo, 6000);
+          if (outcome.match) {
+            const via = await resolvePublicDirectLink(outcome.match.musicInfo, payload.quality, {
+              expectedDuration: outcome.match.musicInfo.duration,
+            });
+            if (via.result) {
+              return ok({
+                url: via.result.url,
+                quality: via.result.quality,
+                requestedQuality: payload.quality,
+                sourceName: `跨平台换源 → 网易云 · ${via.result.channel}`,
+                engine: "cross-platform",
+                probed: via.result.probed,
+                candidates: via.candidates.map((item) => ({ url: item.url, channel: item.channel, quality: item.quality })),
+                substitute: {
+                  platform: "netease",
+                  id: outcome.match.musicInfo.id,
+                  name: outcome.match.musicInfo.name,
+                  artist: outcome.match.musicInfo.artist,
+                  score: outcome.match.score,
+                  reason: outcome.match.reason,
+                },
+              });
+            }
+            traces.push(`跨平台换源：匹配到网易云「${outcome.match.musicInfo.name}」，但网易云通道解析失败`);
+          } else if (outcome.nearest) {
+            traces.push(
+              `跨平台换源：网易云最接近「${outcome.nearest.name} - ${outcome.nearest.artist}」（得分 ${outcome.nearest.score} < 60），不用翻唱冒充原唱`
+            );
+          } else {
+            traces.push("跨平台换源：网易云目录未找到同一首歌");
+          }
+        } catch (e) {
+          traces.push(`跨平台换源失败：${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
+
+      return fail(null, traces.join(" | "));
     }
     try {
       const json = await post<{

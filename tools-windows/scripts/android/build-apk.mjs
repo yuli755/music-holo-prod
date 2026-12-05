@@ -111,8 +111,23 @@ export function collectProvenance(root) {
 
 function gradleBuild(root, run, env) {
   const cwd = path.join(root, 'platform-android/android');
-  if (process.platform === 'win32') run(process.env.ComSpec || 'cmd.exe', ['/d', '/c', 'gradlew.bat', 'testDebugUnitTest', 'assembleDebug', '--no-daemon'], { cwd, env });
-  else run('./gradlew', ['testDebugUnitTest', 'assembleDebug', '--no-daemon'], { cwd, env });
+  if (process.platform === 'win32') {
+    /**
+     * 必须用绝对路径调用 gradlew.bat。
+     *
+     * 踩过的坑：Windows 组策略/安全设置可能启用
+     * `NoDefaultCurrentDirectoryInExePath`，此时 cmd 不再从当前目录解析命令，
+     * 相对路径 `gradlew.bat` 会报「不是内部或外部命令」，而文件其实就在 cwd 里。
+     * 绝对路径不受该设置影响。
+     */
+    const wrapper = path.join(cwd, 'gradlew.bat');
+    if (!fs.existsSync(wrapper)) throw new Error(`Missing Gradle wrapper: ${wrapper}`);
+    run(process.env.ComSpec || 'cmd.exe', ['/d', '/c', wrapper, 'testDebugUnitTest', 'assembleDebug', '--no-daemon'], { cwd, env });
+  } else {
+    const wrapper = path.join(cwd, 'gradlew');
+    if (!fs.existsSync(wrapper)) throw new Error(`Missing Gradle wrapper: ${wrapper}`);
+    run(wrapper, ['testDebugUnitTest', 'assembleDebug', '--no-daemon'], { cwd, env });
+  }
 }
 
 export function buildApk(repositoryRoot, options = {}) {

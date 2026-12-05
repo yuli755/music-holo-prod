@@ -52,6 +52,9 @@ export default function LocalPlayerApp() {
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(FAVORITES_KEY) || "[]");
+      // 与 page.tsx 同理：收藏只存在于客户端 localStorage，静态导出的 HTML
+      // 首次渲染必然为空。改用惰性初始化会造成 App 内 hydration 不一致。
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 客户端专属状态初始化，惰性初始化会造成 hydration 不一致
       if (Array.isArray(saved)) setFavorites(saved);
     } catch {}
     if (Capacitor.isNativePlatform()) void loadLibrary();

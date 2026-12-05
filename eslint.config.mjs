@@ -4,5 +4,15 @@ import nextCoreWebVitals from "eslint-config-next/core-web-vitals";
 export default defineConfig([
   // Keep the starter on the flat config export that actually runs under the pinned ESLint/Next toolchain.
   ...nextCoreWebVitals,
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),
+  globalIgnores([
+    ".next/**",
+    "out/**",
+    "build/**",
+    "next-env.d.ts",
+    // Gradle 构建产物（含 Capacitor 注入的 native-bridge.js）：每次构建重新生成，
+    // 不属于源码；lint 它们只会报出产物自身的规则定义缺失。
+    "platform-android/android/app/build/**",
+    "platform-android/android/build/**",
+    "platform-android/android/capacitor-cordova-android-plugins/build/**",
+  ]),
 ]);

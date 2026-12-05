@@ -285,7 +285,8 @@ export function usePlayer(deps: PlayerDeps) {
 
   useEffect(() => {
     if (isAppRuntime) { try { setQueue((current) => current.length ? current : appLocalStore.queue()); } catch {} }
-  }, []);
+    // setQueue 是 useState 的 setter，标识稳定，加入依赖不会改变执行次数
+  }, [setQueue]);
 
   useEffect(() => {
     if (!isAppRuntime) return;
@@ -1274,7 +1275,7 @@ export function usePlayer(deps: PlayerDeps) {
       // 彻底消除移动端因后台异步等待过长导致被系统杀掉播放会话的问题！
       preResolveNextTrack();
     },
-    [loadLyrics, playUrl, autoSkipOnFailure, preResolveNextTrack]
+    [loadLyrics, playUrl, autoSkipOnFailure, preResolveNextTrack, setQueue]
   );
 
   /* ---------------- 传输控制 ---------------- */
@@ -1456,7 +1457,7 @@ export function usePlayer(deps: PlayerDeps) {
       }
       void play(list[next], { addToQueue: false });
     },
-    [play]
+    [play, setQueue]
   );
 
   useEffect(() => {
@@ -1758,7 +1759,7 @@ export function usePlayer(deps: PlayerDeps) {
       if (isAppRuntime) appLocalStore.setQueue(next);
     }
     return removed;
-  }, [queue]);
+  }, [queue, setQueue]);
 
   return {
     // 状态

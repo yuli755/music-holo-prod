@@ -377,6 +377,10 @@ export default function MusicHoloApp() {
   useEffect(() => {
     if (isAppRuntime) {
       const local = readLocalAuth();
+      // 这里刻意在 effect 里同步 setState：登录态只存在于 localStorage（客户端），
+      // 静态导出的 HTML 预渲染时读到的是未登录。改成 useState 惰性初始化会让
+      // App 内已登录用户的首次客户端渲染与预渲染 HTML 不一致（hydration mismatch）。
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 客户端专属状态初始化，惰性初始化会造成 hydration 不一致
       if (local.authenticated && local.user) { setAuthUser(local.user); saveSettings({ nickname: local.user.displayName || local.user.username }); }
       return;
     }

@@ -508,6 +508,9 @@ export function SettingsPage({
   const [serverUrlMsg, setServerUrlMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   /** 启动地址默认折叠：这是「救急项」，平时不该占据设置面板的视觉重心 */
   const [serverUrlOpen, setServerUrlOpen] = useState(false);
+  /** 运行诊断：采集/解析的端侧账本，导出给排障用（只含端点名/状态码/耗时） */
+  const [diagOpen, setDiagOpen] = useState(false);
+  const [diagMsg, setDiagMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [isNativeShell, setIsNativeShell] = useState(false);
   React.useEffect(() => {
     let alive = true;
@@ -609,9 +612,49 @@ export function SettingsPage({
     }
   };
 
-  /** 从用户选中的 JSON 文件恢复（合并模式：不覆盖现有数据） */
-  const restoreBackup = async (file: File) => {
+  /**
+   * 导出运行诊断账本。
+   *
+   * 只导出端点名、状态码、耗时与错误摘要（见 diagnosticLedger.sanitizeDiagText），
+   * 不含完整 URL 与账号信息，用户可以放心回传。
+   */
+  const exportDiagnostics = async () => {
     try {
+      const { readLedger, exportLedger, summarize } = await import("@/lib/diagnosticLedger");
+      const entries = readLedger();
+      if (!entries.length) {
+        setDiagMsg({ type: "err", text: "还没有诊断记录：先搜索或播放几首歌，再回来导出" });
+        return;
+      }
+      const rows = summarize(entries);
+      const failed = rows.filter((r) => r.rate !== "100%").length;
+      const blob = new Blob(
+        [
+          exportLedger(entries, {
+            appVersion: isNativeShell ? "android-1.0" : "web",
+            platform: isNativeShell ? "android" : "web",
+          }),
+        ],
+        { type: "application/json" }
+      );
+      const url = URL.createObjectURL(blob);
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `music-holo-diagnostics-${stamp}.json`;
+      a.click();
+      globalThis.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setDiagMsg({
+        type: failed ? "err" : "ok",
+        text: `已导出 ${entries.length} 条记录 · ${rows.length} 个端点${failed ? `，其中 ${failed} 个有失败` : "，全部成功"}`,
+      });
+    } catch (e) {
+      setDiagMsg({ type: "err", text: `导出失败：${e instanceof Error ? e.message : String(e)}` });
+    }
+  };
+
+  /** 从用户选中的 JSON 文件恢复（合并模式：不覆盖现有数据） */
+  const restoreBackup = async (file: File) => {    try {
       const text = await file.text();
       const parsed = JSON.parse(text);
       const { appLocalStore } = await import("@/lib/appLocalStore");
@@ -1553,6 +1596,59 @@ export function SettingsPage({
                       }`}
                     >
                       {backupMsg.text}
+                    </p>
+                  )}
+                </div>
+              </CollapsibleCard>
+            </Surface>
+
+            {/* 运行诊断：采集/解析失败的端侧账本。
+                用户反馈「有时取不到歌曲资料」时，没有这份记录只能靠口述复现；
+                有它就能看出到底是哪个平台、哪个通道、失败几次。 */}
+            <Surface className="overflow-hidden">
+              <CollapsibleCard
+                icon={Activity}
+                title="运行诊断（取不到歌曲资料时导出这个）"
+                desc="记录最近 200 次搜索/榜单/解析尝试的端点、状态码与耗时。导出为 JSON 不含歌单、账号与完整直链"
+                preview={
+                  <span className="rounded-full bg-[#eef1f7] px-1.5 py-0.5 text-[9px] text-[#6b6f83]">
+                    最近 200 条
+                  </span>
+                }
+                isOpen={diagOpen}
+                onToggle={() => setDiagOpen((v) => !v)}
+              >
+                <div className="flex flex-col gap-2 px-4 pb-3">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={exportDiagnostics}
+                      className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[var(--holo-red)] px-3 text-[11px] font-bold text-white transition hover:opacity-90"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      导出诊断
+                    </button>
+                    <button
+                      onClick={async () => {
+                        const { clearLedger } = await import("@/lib/diagnosticLedger");
+                        clearLedger();
+                        setDiagMsg({ type: "ok", text: "诊断记录已清空" });
+                      }}
+                      className="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#e2e4ee] bg-white px-3 text-[11px] font-bold text-[#4a4d61] transition hover:border-[#cdd1e0]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      清空
+                    </button>
+                  </div>
+                  <p className="text-[10px] leading-relaxed text-[#a0a3b1]">
+                    播放失败或搜索空白时，先导出这份记录，能直接定位是平台接口还是直链通道出了问题。
+                  </p>
+                  {diagMsg && (
+                    <p
+                      className={`text-[10px] leading-relaxed ${
+                        diagMsg.type === "ok" ? "text-emerald-600" : "text-rose-500"
+                      }`}
+                    >
+                      {diagMsg.text}
                     </p>
                   )}
                 </div>

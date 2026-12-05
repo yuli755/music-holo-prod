@@ -26,6 +26,7 @@ verify/*.xml
 verify/*.out.txt
 quality-verification/verify/node_modules/
 quality-verification/verify/shots/
+quality-verification/verify/reports/
 quality-verification/verify/*.png
 quality-verification/verify/*.xml
 quality-verification/verify/*.out.txt

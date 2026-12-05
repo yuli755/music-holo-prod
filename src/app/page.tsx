@@ -1441,7 +1441,9 @@ export default function MusicHoloApp() {
               <span>
                 <b className="font-semibold">部分结果来自本机缓存</b>
                 ：{catalog.cachedPlatforms.map((id) => PLATFORM_MAP[id as PlatformId]?.short ?? id).join("、")}
-                （网络暂不可用，联网后自动刷新）
+                {/* 命中新鲜缓存时网络可能是好的（后台正在刷新），
+                    不能一律说「网络暂不可用」——那会让用户误判自己的网络 */}
+                {isOnline ? "（已命中缓存，正在后台刷新）" : "（网络暂不可用，联网后自动刷新）"}
               </span>
               <button
                 type="button"

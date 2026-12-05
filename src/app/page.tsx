@@ -236,6 +236,28 @@ export default function MusicHoloApp() {
   /** 在线状态：断网时给出全局提示，避免用户把「没网」误判成「产品坏了」 */
   const isOnline = useOnlineStatus();
 
+  /**
+   * 目录缓存落盘时机。
+   *
+   * 缓存写回做了 800ms 防抖（避免每次搜索都序列化整个缓存）；
+   * 页面转入后台或关闭前必须立刻落盘，否则这段时间的更新会丢。
+   * App 内 WebView 切后台只触发 visibilitychange，pagehide 不一定来。
+   */
+  useEffect(() => {
+    const flush = () => {
+      void import("@/lib/catalogCache").then((m) => m.flushCatalogCache());
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", flush);
+    };
+  }, []);
+
   /** 下拉刷新：榜单域刷当前平台榜单，搜索域按当前关键词重跑 */
   const refreshFromPull = useCallback(async () => {
     if (catalog.view === "search") {

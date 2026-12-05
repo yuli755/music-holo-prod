@@ -67,13 +67,19 @@ export function readEntry<T = unknown>(
 }
 
 /**
- * 写入一条缓存并裁剪，返回新 store（不修改入参）。
+ * 写入一条缓存，返回新 store（不修改入参）。
  *
- * 裁剪顺序：
+ * 裁剪顺序（在 pruneStore 中）：
  *   1. 丢弃超过陈旧期的条目；
  *   2. 每个平台只保留最新的 MAX_ENTRIES_PER_PLATFORM 条；
  *   3. 总量超过字节预算时，从最旧的开始丢。
+ *
+ * 性能约束：一次搜索会写 4 个平台，若每次都全量裁剪（遍历 + 两次排序），
+ * store 越大越慢。这里先做一次 O(n) 统计，只有真正越线时才排序裁剪；
+ * 常规写入是 O(n) 拷贝，不触发排序。
  */
+const PRUNE_GUARD = MAX_ENTRIES_PER_PLATFORM * 4 + 20;
+
 export function writeEntry(
   store: CatalogCacheStore,
   input: { platform: string; op: string; key: string; data: unknown },
@@ -87,7 +93,19 @@ export function writeEntry(
     size: estimateSize(input.data),
     data: input.data,
   };
-  return pruneStore({ ...store, [input.key]: entry }, now);
+  const next: CatalogCacheStore = { ...store, [input.key]: entry };
+
+  let count = 0;
+  let bytes = 0;
+  let samePlatform = 0;
+  for (const item of Object.values(next)) {
+    count += 1;
+    bytes += item.size;
+    if (item.platform === input.platform) samePlatform += 1;
+  }
+  const overLimit =
+    samePlatform > MAX_ENTRIES_PER_PLATFORM || bytes > MAX_TOTAL_BYTES || count > PRUNE_GUARD;
+  return overLimit ? pruneStore(next, now) : next;
 }
 
 export function pruneStore(
@@ -196,21 +214,70 @@ export function readCached<T = unknown>(
   return readEntry<T>(getStore(storage), key, now);
 }
 
+/**
+ * 写回 localStorage 的防抖延迟。
+ *
+ * 一次「全平台搜索」会连续写 4 条缓存；若每条都 JSON.stringify 整个 store
+ * （最大 1.5MB），低端机会出现可感知的卡顿。内存镜像立即更新，
+ * 落盘合并到一次，最多丢 800ms 内的缓存更新（缓存非关键数据，可接受）。
+ */
+const FLUSH_DELAY_MS = 800;
+
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+let flushStorage: StorageLike | null = null;
+
+function flushNow(): void {
+  if (flushTimer) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
+  if (!flushStorage || !memoryStore) return;
+  try {
+    // 空缓存不落盘：直接移除键，避免留下 "{}" 掩盖「已清空」的语义
+    if (!Object.keys(memoryStore).length) {
+      flushStorage.removeItem(CATALOG_CACHE_KEY);
+      return;
+    }
+    flushStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify(memoryStore));
+  } catch {
+    // 配额不足：放弃缓存，不影响主流程
+    memoryStore = null;
+  }
+}
+
+function scheduleFlush(storage: StorageLike | null): void {
+  flushStorage = storage ?? flushStorage;
+  if (flushTimer) return;
+  flushTimer = setTimeout(() => {
+    flushTimer = null;
+    flushNow();
+  }, FLUSH_DELAY_MS);
+}
+
 export function writeCached(
   input: { platform: string; op: string; key: string; data: unknown },
   storage: StorageLike | null = defaultStorage()
 ): void {
   try {
-    const next = writeEntry(getStore(storage), input);
-    memoryStore = next;
-    storage?.setItem(CATALOG_CACHE_KEY, JSON.stringify(next));
+    memoryStore = writeEntry(getStore(storage), input);
+    scheduleFlush(storage);
   } catch {
-    // 配额不足时放弃缓存：目录缓存是加速手段，不是必须数据
-    memoryStore = null;
+    // 写入失败时保留旧镜像，下次读取仍可用
   }
 }
 
+/** 立即落盘（页面隐藏 / 清缓存前调用） */
+export function flushCatalogCache(storage: StorageLike | null = defaultStorage()): void {
+  flushStorage = storage ?? flushStorage;
+  flushNow();
+}
+
 export function clearCatalogCache(storage: StorageLike | null = defaultStorage()): void {
+  // 先取消待写回：否则清空后 800ms 的定时器会把旧数据又写回去
+  if (flushTimer) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
   memoryStore = {};
   try {
     storage?.removeItem(CATALOG_CACHE_KEY);

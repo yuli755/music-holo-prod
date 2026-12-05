@@ -11,10 +11,16 @@ import {
   writeEntry,
   pruneStore,
   parseStore,
+  readCached,
+  writeCached,
+  flushCatalogCache,
+  clearCatalogCache,
+  resetCatalogCacheMemory,
   FRESH_MS,
   STALE_MS,
   MAX_ENTRIES_PER_PLATFORM,
   MAX_TOTAL_BYTES,
+  CATALOG_CACHE_KEY,
 } from "../../../src/lib/catalogCache.ts";
 
 let pass = 0;
@@ -109,6 +115,30 @@ const parsed = parseStore({
 });
 check("只保留合法条目", Object.keys(parsed).length, 1);
 check("size 字符串转数字", parsed.good.size, 10);
+
+console.log("目录缓存 · 存储接线（内存即时 + 落盘防抖）");
+class FakeStorage {
+  constructor() { this.map = new Map(); }
+  getItem(key) { return this.map.has(key) ? this.map.get(key) : null; }
+  setItem(key, value) { this.map.set(key, value); }
+  removeItem(key) { this.map.delete(key); }
+}
+const storage = new FakeStorage();
+resetCatalogCacheMemory();
+writeCached({ platform: "netease", op: "search", key: "k", data: { songs: [1] } }, storage);
+ok("内存镜像立即可读", readCached("k", Date.now(), storage) !== null);
+check("防抖期间尚未落盘", storage.map.has(CATALOG_CACHE_KEY), false);
+flushCatalogCache(storage);
+ok("flush 后已落盘", storage.map.has(CATALOG_CACHE_KEY));
+ok("落盘内容可解析", JSON.parse(storage.map.get(CATALOG_CACHE_KEY)).k.data.songs.length === 1);
+clearCatalogCache(storage);
+check("清空后内存为空", readCached("k", Date.now(), storage), null);
+check("清空后存储移除", storage.map.has(CATALOG_CACHE_KEY), false);
+// 清空后即使旧定时器已排程也不能把数据写回（clear 内部会取消定时器）
+writeCached({ platform: "qq", op: "search", key: "q", data: { x: 1 } }, storage);
+clearCatalogCache(storage);
+flushCatalogCache(storage);
+check("清空后不会被写回", storage.map.has(CATALOG_CACHE_KEY), false);
 
 console.log(`\n目录缓存: ${pass} 通过, ${fail} 失败`);
 if (fail > 0) process.exit(1);

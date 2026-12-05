@@ -12,6 +12,8 @@ import { appLocalStore } from "@/lib/appLocalStore";
 import { cacheKey, readCached, writeCached, clearCatalogCache } from "@/lib/catalogCache";
 import { resolveCacheKey, loadResolveCached, saveResolveCached } from "@/lib/resolveCache";
 import { builtinAppSource, normalizeAppSources, pickActiveSourceCode } from "@/lib/appSources";
+import { fetchLyricFromProvider } from "@/lib/adapters/lyricProviders";
+import { normalizeTitle } from "@/lib/matchScore";
 import { sharedInflight } from "@/lib/inflight";
 import { recordDiagnostic } from "@/lib/diagnosticLedger";
 import { resolvePublicDirectLink, probeAudioUrl } from "@/lib/publicChannels";
@@ -471,9 +473,77 @@ export const catalogService = {
     const empty = { lyric: "", tlyric: "", yrc: "" };
     try {
       if (APP_INTERNAL) {
-        const adapter = PLATFORM_ADAPTERS[musicInfo.platform];
-        const lyric = await adapter?.getLyric?.(musicInfo.id);
-        return ok({ lyric: lyric?.lyric ?? "", tlyric: lyric?.tlyric ?? "", yrc: lyric?.yrc ?? "" });
+        /**
+         * 跨平台歌词回退链。
+         *
+         * 1. 先走曲目自身平台（QQ → QQ，酷狗 → 酷狗），命中率最高；
+         * 2. 没拿到时按「QQ → 酷狗 → 网易云」尝试其他来源；
+         * 3. 全部失败才返回空歌词 —— 歌词是增强项，不能阻断播放。
+         *
+         * 这一步解决的是「能播但没歌词」：用户在 QQ/酷狗 搜到的歌，
+         * 此前只能回网易云取词，网易云没有该条目时就彻底没有歌词。
+         */
+        const nativeId =
+          musicInfo.platform === "kugou"
+            ? String(musicInfo.nativeParams?.hash ?? musicInfo.id)
+            : String(musicInfo.nativeParams?.songmid ?? musicInfo.id);
+
+        const ownAdapter = PLATFORM_ADAPTERS[musicInfo.platform];
+        if (ownAdapter?.getLyric && nativeId) {
+          try {
+            const own = await ownAdapter.getLyric(nativeId);
+            if (own?.lyric) {
+              return ok({ lyric: own.lyric, tlyric: own.tlyric ?? "", yrc: own.yrc ?? "" });
+            }
+          } catch {
+            /* 自身平台失败，继续回退 */
+          }
+        }
+
+        const fallbacks: Array<{ provider: "qq" | "kugou"; id: string }> = [];
+        /**
+         * 只有 ID 确实属于该平台时才用它。
+         *
+         * 坑：各平台都把主 ID 写进 nativeParams.songmid（酷我的 rid、咪咕的
+         * copyrightId 也会落到这里），直接拿去问 QQ 只会得到 code 24001 空歌词。
+         * 因此按 platform 精确取字段，不做跨平台的「songmid 猜测」。
+         */
+        if (musicInfo.platform === "qq") {
+          const mid = musicInfo.nativeParams?.songmid;
+          if (mid) fallbacks.push({ provider: "qq", id: String(mid) });
+        } else if (musicInfo.platform === "kugou") {
+          const h = musicInfo.nativeParams?.hash;
+          if (h) fallbacks.push({ provider: "kugou", id: String(h) });
+        }
+        // 网易云作为最后的跨平台回退：按歌名+歌手搜到同一首再取词
+        for (const item of fallbacks) {
+          try {
+            const got = await fetchLyricFromProvider(item.provider, item.id);
+            if (got?.lyric) return ok({ lyric: got.lyric, tlyric: got.tlyric ?? "", yrc: got.yrc ?? "" });
+          } catch {
+            /* 单个来源失败继续下一个 */
+          }
+        }
+
+        // 兜底：用歌名在网易云搜索并取词（跨平台曲目没有网易云 ID 时）
+        try {
+          const search = await PLATFORM_ADAPTERS.netease.search(
+            `${musicInfo.name} ${musicInfo.artist}`.trim(),
+            1,
+            3
+          );
+          const hit = search.find(
+            (t) => normalizeTitle(t.name) === normalizeTitle(musicInfo.name)
+          );
+          if (hit) {
+            const ne = await PLATFORM_ADAPTERS.netease.getLyric?.(hit.id);
+            if (ne?.lyric) return ok({ lyric: ne.lyric, tlyric: ne.tlyric ?? "", yrc: ne.yrc ?? "" });
+          }
+        } catch {
+          /* 兜底也失败：返回空歌词 */
+        }
+
+        return ok(empty);
       }
       const json = await post<{
         success: boolean;

@@ -374,3 +374,19 @@ SHA-256 `a4b8b782c6c8ce7c6e0a5edbcfaed3e476ac2d071038948d8051168e52ebd4c1`
 
 浏览器探针 `probe-web-diagnostics-ui.mjs`：**12/12 通过**
 真机探针 `probe-device-diagnostics-entry.mjs`：**3/3 通过**（正常播放不误报）
+
+---
+
+## 十三、第八轮：移动端诊断面板折叠（P5）
+
+产物：`MusicHolo-10ffae1e-42f33981197e-debug.apk`
+SHA-256 `42f33981197e25a83f9a6d9afa3fdf7829d20d949c8ac3f1168109e413f51c5f`
+
+| 改动 | 说明 |
+|---|---|
+| musicInfo JSON 默认折叠 | 面板外层已可滚动，JSON 数十行会挤掉结论与轨迹并造成双层滚动 |
+| 桌面端保持展开 | `md:block` 强制显示，空间充裕时无需多点一次 |
+| 无障碍 | 折叠开关带 `aria-expanded`，点击后状态正确翻转 |
+
+验证：浏览器 **13/13 通过**（折叠 `false → true`，展开后 `pre` 可见）；
+真机 **3/3 通过**（正常播放不误报）。

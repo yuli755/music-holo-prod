@@ -10,6 +10,7 @@ import { Capacitor } from "@capacitor/core";
 import { CATALOG_PLATFORMS, PLATFORM_ADAPTERS, type SquarePlaylist, type SquareArtist } from "@/lib/adapters";
 import { appLocalStore } from "@/lib/appLocalStore";
 import { cacheKey, readCached, writeCached, clearCatalogCache } from "@/lib/catalogCache";
+import { resolveCacheKey, loadResolveCached, saveResolveCached } from "@/lib/resolveCache";
 import { resolvePublicDirectLink } from "@/lib/publicChannels";
 import { resolveWithClientLx, disposeAllClientLxScripts } from "@/lib/clientLxHost";
 import { parseScriptMeta } from "@/lib/scriptMeta";
@@ -535,6 +536,21 @@ export const resolveService = {
   /** 解析可播放直链 */
   async resolve(payload: ResolvePayload): Promise<ServiceResult<ResolvedAudioResult | null>> {
     if (APP_INTERNAL) {
+      /**
+       * 端侧解析缓存（8 分钟）：单曲循环 / 切回上一首 / 失败重试
+       * 都会在几分钟内重复解析同一首歌，白白撞上游限流。
+       * 键里带音源选择，用户换源后不会命中旧结果。
+       */
+      const persistentKey = resolveCacheKey(
+        payload.musicInfo.platform,
+        payload.musicInfo.id,
+        payload.quality,
+        payload.sourceId,
+        payload.sourceMode
+      );
+      const cachedResult = loadResolveCached(persistentKey);
+      if (cachedResult) return ok(cachedResult);
+
       // App 内独立运行：优先走用户授权的端侧 LX 音源脚本，
       // 失败再退回宿主内置的公开直链通道（星海 / GD / 网易官方）。
       const traces: string[] = [];
@@ -543,13 +559,15 @@ export const resolveService = {
         try {
           const { result, attempts } = await resolveWithClientLx(lxCode, payload.musicInfo, payload.quality);
           traces.push(`端侧音源「${result.sourceName}」解析成功（${attempts.map((a) => a.quality).join("→")}）`);
-          return ok({ ...result, engine: "lx", attempts: attempts.map((a) => ({
+          const resolved = { ...result, engine: "lx" as const, attempts: attempts.map((a) => ({
             sourceId: null,
             sourceName: result.sourceName ?? "端侧音源",
             quality: a.quality as QualityKey,
             success: !a.error,
             error: a.error,
-          })) });
+          })) };
+          saveResolveCached(persistentKey, resolved);
+          return ok(resolved);
         } catch (e: any) {
           traces.push(`端侧音源失败：${e?.message || String(e)}`);
         }
@@ -561,7 +579,9 @@ export const resolveService = {
         const direct = await resolvePublicDirectLink(payload.musicInfo, payload.quality, { expectedDuration: payload.musicInfo.duration });
         const detail = direct.trace.map((item) => `${item.channel}: ${item.detail || "失败"}`).join("；");
         if (direct.result) {
-          return ok({ url: direct.result.url, quality: direct.result.quality, requestedQuality: payload.quality, sourceName: direct.result.channel, engine: "public-direct", probed: direct.result.probed, candidates: direct.candidates.map((item) => ({ url: item.url, channel: item.channel, quality: item.quality })) });
+          const directResolved = { url: direct.result.url, quality: direct.result.quality, requestedQuality: payload.quality, sourceName: direct.result.channel, engine: "public-direct" as const, probed: direct.result.probed, candidates: direct.candidates.map((item) => ({ url: item.url, channel: item.channel, quality: item.quality })) };
+          saveResolveCached(persistentKey, directResolved);
+          return ok(directResolved);
         }
         traces.push(detail);
       } catch (e) {
@@ -585,12 +605,12 @@ export const resolveService = {
               expectedDuration: outcome.match.musicInfo.duration,
             });
             if (via.result) {
-              return ok({
+              const crossResolved = {
                 url: via.result.url,
                 quality: via.result.quality,
                 requestedQuality: payload.quality,
                 sourceName: `跨平台换源 → 网易云 · ${via.result.channel}`,
-                engine: "cross-platform",
+                engine: "cross-platform" as const,
                 probed: via.result.probed,
                 candidates: via.candidates.map((item) => ({ url: item.url, channel: item.channel, quality: item.quality })),
                 substitute: {
@@ -601,7 +621,9 @@ export const resolveService = {
                   score: outcome.match.score,
                   reason: outcome.match.reason,
                 },
-              });
+              };
+              saveResolveCached(persistentKey, crossResolved);
+              return ok(crossResolved);
             }
             traces.push(`跨平台换源：匹配到网易云「${outcome.match.musicInfo.name}」，但网易云通道解析失败`);
           } else if (outcome.nearest) {

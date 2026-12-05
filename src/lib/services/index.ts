@@ -13,6 +13,7 @@ import { cacheKey, readCached, writeCached, clearCatalogCache } from "@/lib/cata
 import { resolveCacheKey, loadResolveCached, saveResolveCached } from "@/lib/resolveCache";
 import { builtinAppSource, normalizeAppSources, pickActiveSourceCode } from "@/lib/appSources";
 import { fetchLyricFromProvider } from "@/lib/adapters/lyricProviders";
+import { fetchKugouArtist } from "@/lib/adapters/kugouArtist";
 import { normalizeTitle } from "@/lib/matchScore";
 import { sharedInflight } from "@/lib/inflight";
 import { recordDiagnostic } from "@/lib/diagnosticLedger";
@@ -322,8 +323,46 @@ export const catalogService = {
   async artist(name: string): Promise<ServiceResult<unknown | null>> {
     try {
       if (APP_INTERNAL) {
-        const data = await PLATFORM_ADAPTERS.netease.getArtist?.(name);
-        return ok(data ?? null);
+        /**
+         * 歌手资料回退链：网易云 → 酷狗。
+         *
+         * 网易云没有的艺人（网络歌手、翻唱达人）此前点开就是空页。
+         * 酷狗覆盖更广，且提供简介、歌曲数、热门歌曲，足以撑起歌手页。
+         */
+        const clean = name.trim();
+        if (!clean) return ok(null);
+        try {
+          const ne = await PLATFORM_ADAPTERS.netease.getArtist?.(clean);
+          if (ne && ((ne.hotSongs?.length ?? 0) > 0 || ne.briefDesc)) return ok(ne);
+        } catch {
+          /* 网易云失败，尝试酷狗 */
+        }
+        try {
+          const kg = await fetchKugouArtist(clean);
+          if (kg) {
+            return ok({
+              id: kg.id,
+              name: kg.name,
+              avatar: kg.avatar,
+              briefDesc: kg.briefDesc,
+              musicSize: kg.musicSize,
+              albumSize: kg.albumSize,
+              hotSongs: kg.hotSongs.map((song) => ({
+                id: song.hash,
+                platformId: "kugou",
+                name: song.name,
+                artists: [{ name: kg.name }],
+                album: { id: song.albumId, name: "" },
+                duration: song.duration,
+                nativeParams: { hash: song.hash, songmid: song.hash, albumId: song.albumId },
+              })),
+              source: "kugou",
+            });
+          }
+        } catch {
+          /* 酷狗也失败：返回 null，UI 显示未找到 */
+        }
+        return ok(null);
       }
       const json = await request<{ success: boolean; data?: unknown; error?: string }>(
         `${API.artist}?name=${encodeURIComponent(name)}`,

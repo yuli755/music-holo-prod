@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Holo · 3D 歌词舞台概念原型</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{
+  background:#05060d;color:#fff;min-height:100vh;
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  overflow-x:hidden;
+}
+.stage{
+  position:fixed;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;overflow:hidden;
+}
+canvas{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+
+/* 顶部信息 */
+.hud-top{
+  position:absolute;top:0;left:0;right:0;padding:44px 20px 0;
+  text-align:center;z-index:10;pointer-events:none;
+}
+.hud-top .t{font-size:17px;font-weight:800;letter-spacing:-.01em;text-shadow:0 2px 20px rgba(0,0,0,.8)}
+.hud-top .a{font-size:12px;color:rgba(255,255,255,.5);margin-top:4px}
+
+/* 场景切换 */
+.switcher{
+  position:absolute;top:104px;left:0;right:0;display:flex;gap:8px;
+  justify-content:center;z-index:20;
+}
+.switcher button{
+  border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);
+  backdrop-filter:blur(12px);color:rgba(255,255,255,.7);
+  border-radius:20px;padding:7px 15px;font-size:11.5px;font-weight:700;
+  cursor:pointer;font-family:inherit;transition:.22s;
+}
+.switcher button.on{
+  background:rgba(255,255,255,.94);color:#0b0d1a;border-color:transparent;
+  box-shadow:0 4px 20px rgba(255,255,255,.22);
+}
+
+/* 歌词层 */
+.lyric-layer{
+  position:absolute;inset:0;z-index:10;pointer-events:none;
+  display:flex;align-items:center;justify-content:center;
+  perspective:900px;
+}
+.scene{display:none;width:100%;height:100%;position:absolute;inset:0}
+.scene.on{display:block}
+
+/* ========== 方案 A：星核环绕 ========== */
+.orbit-core{
+  position:absolute;left:50%;top:64%;transform:translate(-50%,-50%);
+  width:120px;height:120px;border-radius:50%;
+  background:radial-gradient(circle at 38% 32%, rgba(255,200,215,.95) 0%, rgba(255,110,140,.72) 14%, rgba(194,12,12,.42) 42%, rgba(70,5,20,.25) 68%, transparent 78%);
+  box-shadow:0 0 60px rgba(255,110,140,.55),0 0 140px rgba(194,12,12,.3),inset 0 0 40px rgba(255,180,200,.4);
+  backdrop-filter:blur(2px);
+  border:1px solid rgba(255,180,200,.28);
+  animation:corePulse 4s ease-in-out infinite;
+}
+@keyframes corePulse{
+  0%,100%{transform:translate(-50%,-50%) scale(1);box-shadow:0 0 80px rgba(255,90,120,.5),0 0 160px rgba(194,12,12,.3)}
+  50%{transform:translate(-50%,-50%) scale(1.06);box-shadow:0 0 110px rgba(255,90,120,.68),0 0 210px rgba(194,12,12,.42)}
+}
+.orbit-ring{
+  position:absolute;left:50%;top:50%;border-radius:50%;
+  border:1px solid rgba(140,190,255,.24);
+  transform:translate(-50%,-50%) rotateX(74deg);
+}
+.orbit-ring:nth-child(1){width:340px;height:340px;animation:spin 22s linear infinite}
+.orbit-ring:nth-child(2){width:480px;height:480px;border-color:rgba(180,120,255,.13);animation:spin 34s linear infinite reverse}
+.orbit-ring:nth-child(3){width:620px;height:620px;border-color:rgba(80,220,255,.09);animation:spin 48s linear infinite}
+@keyframes spin{to{transform:translate(-50%,-50%) rotateX(74deg) rotate(360deg)}}
+
+/* 环绕歌词：沿椭圆轨道分布 */
+.orbit-lyric{
+  position:absolute;left:50%;top:50%;
+  font-size:13px;font-weight:600;color:rgba(255,255,255,.28);
+  white-space:nowrap;transform-origin:center;
+  transition:all .7s cubic-bezier(.4,0,.2,1);
+}
+.orbit-lyric.active{
+  font-size:22px;font-weight:900;color:#fff;
+  text-shadow:0 0 30px rgba(255,120,150,.9),0 0 70px rgba(194,12,12,.6);
+}
+.orbit-lyric.past{color:rgba(255,255,255,.07)}
+
+/* ========== 方案 B：粒子聚合 ========== */
+.particle-field{position:absolute;inset:0}
+.merge-lyric{
+  position:absolute;left:0;right:0;text-align:center;
+  font-weight:800;letter-spacing:.02em;white-space:nowrap;
+  transition:all .8s cubic-bezier(.34,1.4,.5,1);
+}
+.merge-lyric.active{
+  font-size:26px;color:#fff;
+  text-shadow:0 0 24px rgba(100,220,255,1),0 0 60px rgba(80,140,255,.8),0 0 120px rgba(152,114,255,.5);
+  animation:mergeFloat 6s ease-in-out infinite;
+}
+@keyframes mergeFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.merge-lyric.near{font-size:16px;color:rgba(140,200,255,.42);filter:blur(.6px)}
+.merge-lyric.far{font-size:13px;color:rgba(120,140,200,.2);filter:blur(1.6px)}
+.merge-lyric.past{opacity:0;transform:scale(.8)}
+
+/* ========== 方案 C：隧穿 ========== */
+.tunnel{position:absolute;inset:0;overflow:hidden;perspective:600px}
+.tunnel-wall{
+  position:absolute;left:50%;top:50%;width:200%;height:200%;
+  transform:translate(-50%,-50%);
+  background:
+    repeating-conic-gradient(from 0deg at 50% 50%,
+      rgba(80,180,255,.05) 0deg 2deg, transparent 2deg 12deg),
+    radial-gradient(circle, transparent 18%, rgba(120,80,255,.1) 46%, rgba(255,80,140,.08) 72%, transparent 88%);
+  animation:tunnelSpin 30s linear infinite;
+}
+@keyframes tunnelSpin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+.tunnel-lyric{
+  position:absolute;left:0;right:0;text-align:center;
+  font-weight:900;white-space:nowrap;
+  transition:all .65s cubic-bezier(.22,1,.36,1);
+}
+.tunnel-lyric.active{
+  font-size:25px;color:#fff;
+  text-shadow:0 0 20px #42d9ff,0 0 50px #42d9ff,0 0 100px #9872ff;
+  transform:scale(1) translateZ(200px);
+}
+.tunnel-lyric.near{font-size:15px;color:rgba(120,210,255,.4);transform:scale(.75) translateZ(0)}
+.tunnel-lyric.far{font-size:12px;color:rgba(100,160,220,.18);transform:scale(.55) translateZ(0);filter:blur(1.4px)}
+
+/* 底部控制 */
+.hud-bottom{
+  position:absolute;bottom:0;left:0;right:0;padding:0 22px 30px;z-index:20;
+}
+.progress{display:flex;align-items:center;gap:10px;font-size:10.5px;color:rgba(255,255,255,.45)}
+.progress .bar{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.14);position:relative;overflow:hidden}
+.progress .bar i{position:absolute;inset:0;width:31%;border-radius:2px;background:linear-gradient(90deg,#42d9ff,#9872ff,#ff6a8a)}
+.controls{display:flex;align-items:center;justify-content:space-between;margin-top:20px}
+.controls button{border:0;background:0;color:rgba(255,255,255,.72);cursor:pointer;display:grid;place-items:center}
+.controls .big{
+  width:58px;height:58px;border-radius:50%;
+  background:linear-gradient(135deg,#42d9ff,#9872ff);
+  color:#0b0d1a;box-shadow:0 8px 32px rgba(80,180,255,.4);
+}
+.controls svg{width:22px;height:22px}
+.controls .big svg{width:25px;height:25px}
+
+/* 说明面板 */
+.info{
+  position:fixed;left:0;right:0;bottom:0;z-index:40;
+  background:rgba(10,12,22,.92);backdrop-filter:blur(20px);
+  border-top:1px solid rgba(255,255,255,.08);
+  padding:16px 20px;transform:translateY(calc(100% - 46px));
+  transition:transform .3s cubic-bezier(.4,0,.2,1);
+}
+.info.open{transform:translateY(0)}
+.info .handle{
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  height:30px;margin:-16px -20px 0;cursor:pointer;
+}
+.info .handle span{width:34px;height:4px;border-radius:2px;background:rgba(255,255,255,.22)}
+.info h3{font-size:13px;font-weight:800;margin-bottom:10px;color:#fff}
+.info p{font-size:11.5px;line-height:1.75;color:rgba(255,255,255,.55);margin-bottom:8px}
+.info code{background:rgba(255,255,255,.08);padding:1px 5px;border-radius:4px;font-size:10.5px;color:#7dd3fc}
+.info .tag{
+  display:inline-block;font-size:9.5px;font-weight:700;padding:2px 7px;border-radius:6px;
+  background:rgba(80,180,255,.16);color:#7dd3fc;margin-right:6px;
+}
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <canvas id="bg"></canvas>
+
+  <div class="hud-top">
+    <div class="t" id="trackTitle">晴天</div>
+    <div class="a" id="trackArtist">周杰伦 · 叶惠美</div>
+  </div>
+
+  <div class="switcher">
+    <button class="on" data-scene="orbit">星核环绕</button>
+    <button data-scene="merge">粒子聚合</button>
+    <button data-scene="tunnel">光隧穿行</button>
+  </div>
+
+  <div class="lyric-layer">
+    <!-- A 星核环绕 -->
+    <div class="scene on" id="scene-orbit">
+      <div class="orbit-core"></div>
+      <div class="orbit-ring"></div>
+      <div class="orbit-ring"></div>
+      <div class="orbit-ring"></div>
+      <div id="orbitLyrics"></div>
+    </div>
+
+    <!-- B 粒子聚合 -->
+    <div class="scene" id="scene-merge">
+      <div id="mergeLyrics"></div>
+    </div>
+
+    <!-- C 光隧穿行 -->
+    <div class="scene" id="scene-tunnel">
+      <div class="tunnel"><div class="tunnel-wall"></div></div>
+      <div id="tunnelLyrics"></div>
+    </div>
+  </div>
+
+  <div class="hud-bottom">
+    <div class="progress"><span>1:23</span><div class="bar"><i></i></div><span>4:29</span></div>
+    <div class="controls">
+      <button title="循环"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/></svg></button>
+      <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 20 9 12l10-8zM6 5h2v14H6z"/></svg></button>
+      <button class="big" id="playBtn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+      <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4v16l10-8zM16 5h2v14h-2z"/></svg></button>
+      <button title="歌词设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    </div>
+  </div>
+</div>
+
+<div class="info" id="info">
+  <div class="handle" onclick="document.getElementById('info').classList.toggle('open')"><span></span></div>
+  <h3 id="infoTitle">方案 A · 星核环绕</h3>
+  <p id="infoBody"></p>
+</div>
+
+<script>
+/* ==================================================================
+   3D 歌词舞台概念原型
+   纯 Canvas 2D 绘制（无需 three.js），可直接在浏览器预览观感
+   ================================================================== */
+
+const LYRICS = [
+  "故事的小黄花",
+  "从出生那年就飘着",
+  "童年的荡秋千",
+  "随记忆一直晃到现在",
+  "吹着前奏望着天空",
+  "我想起花瓣试着掉落",
+  "为你翘课的那一天",
+  "花落的那一天",
+  "教室的那一间",
+  "我怎么看不见",
+];
+
+let activeIndex = 0;
+let currentScene = "orbit";
+const canvas = document.getElementById("bg");
+const ctx = canvas.getContext("2d");
+let W = 0, H = 0, DPR = Math.min(devicePixelRatio || 1, 2);
+
+function resize() {
+  W = canvas.clientWidth; H = canvas.clientHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener("resize", resize);
+resize();
+
+/* ---------- 每个场景的 Canvas 背景 ---------- */
+let t = 0;
+let particles = [];
+let stars = [];
+
+function initParticles() {
+  particles = Array.from({ length: 220 }, () => ({
+    a: Math.random() * Math.PI * 2,
+    r: 30 + Math.random() * Math.max(W, H) * 0.62,
+    s: 0.0006 + Math.random() * 0.0022,
+    z: 0.4 + Math.random() * 0.6,
+    hue: Math.random() < 0.5 ? 348 : Math.random() < 0.5 ? 258 : 196,
+  }));
+  stars = Array.from({ length: 160 }, () => ({
+    x: Math.random(), y: Math.random(),
+    s: Math.random() * 1.4 + 0.3, tw: Math.random() * Math.PI * 2,
+  }));
+}
+initParticles();
+
+function drawOrbit() {
+  const cx = W / 2, cy = H / 2;
+  // 背景径向渐变
+  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.75);
+  g.addColorStop(0, "rgba(60,10,24,.9)");
+  g.addColorStop(0.45, "rgba(20,8,26,.85)");
+  g.addColorStop(1, "rgba(4,5,12,1)");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  // 星点
+  for (const s of stars) {
+    const a = 0.25 + Math.sin(t * 0.0018 + s.tw) * 0.3;
+    ctx.fillStyle = `rgba(200,220,255,${a})`;
+    ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.s, 0, 7); ctx.fill();
+  }
+
+  // 环绕粒子
+  for (const p of particles) {
+    p.a += p.s;
+    const x = cx + Math.cos(p.a) * p.r;
+    const y = cy + Math.sin(p.a) * p.r * 0.34;
+    const size = 0.8 + p.z * 1.6;
+    const alpha = 0.16 + p.z * 0.5;
+    ctx.fillStyle = `hsla(${p.hue},85%,68%,${alpha})`;
+    ctx.beginPath(); ctx.arc(x, y, size, 0, 7); ctx.fill();
+  }
+
+  // 中心光晕
+  const cg = ctx.createRadialGradient(cx, cy, 0, cx, cy, 190);
+  cg.addColorStop(0, "rgba(255,120,150,.32)");
+  cg.addColorStop(0.5, "rgba(194,12,12,.12)");
+  cg.addColorStop(1, "transparent");
+  ctx.fillStyle = cg;
+  ctx.beginPath(); ctx.arc(cx, cy, 190, 0, 7); ctx.fill();
+}
+
+function drawMerge() {
+  const cx = W / 2, cy = H / 2;
+  ctx.fillStyle = "rgba(5,8,18,1)"; ctx.fillRect(0, 0, W, H);
+
+  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.7);
+  g.addColorStop(0, "rgba(20,50,90,.5)");
+  g.addColorStop(1, "rgba(5,8,18,0)");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  // 粒子向中心汇聚
+  for (const p of particles) {
+    p.a += p.s * 1.6;
+    const shrink = 0.55 + ((Math.sin(t * 0.0008 + p.a) + 1) / 2) * 0.75;
+    const r = p.r * shrink;
+    const x = cx + Math.cos(p.a) * r;
+    const y = cy + Math.sin(p.a) * r;
+    const dist = Math.hypot(x - cx, y - cy);
+    const alpha = Math.max(0, 1 - dist / (Math.max(W, H) * 0.55)) * 0.85;
+    const size = 0.7 + p.z * 1.5;
+    ctx.fillStyle = `hsla(${p.hue},92%,72%,${alpha})`;
+    ctx.beginPath(); ctx.arc(x, y, size, 0, 7); ctx.fill();
+  }
+}
+
+function drawTunnel() {
+  const cx = W / 2, cy = H / 2;
+  ctx.fillStyle = "#03040a"; ctx.fillRect(0, 0, W, H);
+
+  // 同心环向外推
+  const rings = 26;
+  for (let i = 0; i < rings; i++) {
+    const prog = ((t * 0.00022 + i / rings) % 1);
+    const r = prog * Math.max(W, H) * 0.95;
+    const alpha = (1 - prog) * 0.5;
+    const hue = 200 + i * 4;
+    ctx.strokeStyle = `hsla(${hue},95%,65%,${alpha})`;
+    ctx.lineWidth = 0.6 + (1 - prog) * 2.4;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.stroke();
+  }
+
+  // 径向光束
+  const spokes = 16;
+  for (let i = 0; i < spokes; i++) {
+    const ang = (i / spokes) * Math.PI * 2 + t * 0.00012;
+    ctx.strokeStyle = "rgba(90,160,255,.07)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(ang) * Math.max(W, H), cy + Math.sin(ang) * Math.max(W, H));
+    ctx.stroke();
+  }
+
+  // 中心亮点
+  const cg = ctx.createRadialGradient(cx, cy, 0, cx, cy, 110);
+  cg.addColorStop(0, "rgba(150,220,255,.5)");
+  cg.addColorStop(1, "transparent");
+  ctx.fillStyle = cg;
+  ctx.beginPath(); ctx.arc(cx, cy, 110, 0, 7); ctx.fill();
+}
+
+function loop() {
+  t += 16;
+  if (currentScene === "orbit") drawOrbit();
+  else if (currentScene === "merge") drawMerge();
+  else drawTunnel();
+  requestAnimationFrame(loop);
+}
+loop();
+
+/* ---------- 歌词渲染 ---------- */
+const orbitWrap = document.getElementById("orbitLyrics");
+const mergeWrap = document.getElementById("mergeLyrics");
+const tunnelWrap = document.getElementById("tunnelLyrics");
+
+function renderLyrics() {
+  // A：环绕 —— 沿椭圆分布，当前句放大居中
+  orbitWrap.innerHTML = "";
+  LYRICS.forEach((line, i) => {
+    const el = document.createElement("div");
+    el.className = "orbit-lyric";
+    const el2 = el;
+    const dist = Math.abs(i - activeIndex);
+    if (i === activeIndex) el2.classList.add("active");
+    else if (i < activeIndex) el2.classList.add("past");
+    el2.textContent = line;
+    const angle = ((i - activeIndex) * 26) * Math.PI / 180;
+    const rx = 165, ry = 250;
+    const x = Math.sin(angle) * rx;
+    const y = -Math.cos(angle) * ry - 30;
+    el2.style.transform = `translate(-50%,-50%) translate(${x}px,${y}px)`;
+    el2.style.opacity = i === activeIndex ? 1 : Math.max(0.06, 1 - dist * 0.24);
+    orbitWrap.appendChild(el2);
+  });
+
+  // B：聚合 —— 垂直排列，当前句最大最亮
+  mergeWrap.innerHTML = "";
+  LYRICS.forEach((line, i) => {
+    const el = document.createElement("div");
+    el.className = "merge-lyric";
+    const d = i - activeIndex;
+    if (d === 0) el.classList.add("active");
+    else if (d === -1 || d === 1) el.classList.add("near");
+    else if (d === -2 || d === 2) el.classList.add("far");
+    else el.classList.add("past");
+    el.textContent = line;
+    el.style.top = `calc(50% + ${d * 46}px)`;
+    el.style.transform = "translateY(-50%)";
+    mergeWrap.appendChild(el);
+  });
+
+  // C：隧穿 —— 向观察者迎面推来
+  tunnelWrap.innerHTML = "";
+  LYRICS.forEach((line, i) => {
+    const el = document.createElement("div");
+    el.className = "tunnel-lyric";
+    const d = i - activeIndex;
+    if (d === 0) el.classList.add("active");
+    else if (d === -1 || d === 1) el.classList.add("near");
+    else el.classList.add("far");
+    el.textContent = line;
+    el.style.top = `calc(50% + ${d * 52}px)`;
+    el.style.transform = "translateY(-50%)";
+    el.style.opacity = d === 0 ? 1 : Math.max(0, 1 - Math.abs(d) * 0.36);
+    tunnelWrap.appendChild(el);
+  });
+}
+renderLyrics();
+
+/* ---------- 场景切换 ---------- */
+const INFO = {
+  orbit: {
+    title: "方案 A · 星核环绕",
+    body: "歌词沿椭圆轨道环绕核心分布，当前句放大发光并推向观察者。<br><span class='tag'>4D</span>时间轴：过去的句子沿轨道沉入暗部，未来的句子从远处缓缓靠近，形成「时间在空间里流动」的观感。<br><span class='tag'>实现</span>CSS 3D transform + 椭圆轨道数学；核心用 three.js 球体替代。<br><span class='tag'>成本</span>低（1 天）",
+  },
+  merge: {
+    title: "方案 B · 粒子聚合",
+    body: "背景是数万颗粒子，随音乐节拍向内聚合与扩散；歌词在当前句位置凝聚成型。<br><span class='tag'>4D</span>时间轴：当前句悬浮、前后句按距离衰减模糊与透明度，制造景深。<br><span class='tag'>实现</span>three.js Points + 音频频谱驱动半径；歌词用 CSS 层叠。<br><span class='tag'>成本</span>中（2 天）",
+  },
+  tunnel: {
+    title: "方案 C · 光隧穿行",
+    body: "歌词沿光之隧道迎面推来，当前句从远处飞入并停在观察者面前，唱完再飞向身后。<br><span class='tag'>4D</span>时间轴：行进感最强，视线随句子推进，像在音乐里穿行。<br><span class='tag'>实现</span>CSS perspective + translateZ + 视差，canvas 画隧道环。<br><span class='tag'>成本</span>中（1.5 天）",
+  },
+};
+
+function switchScene(name) {
+  currentScene = name;
+  document.querySelectorAll(".scene").forEach((s) => s.classList.remove("on"));
+  document.getElementById("scene-" + name).classList.add("on");
+  document.querySelectorAll(".switcher button").forEach((b) => {
+    b.classList.toggle("on", b.dataset.scene === name);
+  });
+  document.getElementById("infoTitle").textContent = INFO[name].title;
+  document.getElementById("infoBody").innerHTML = INFO[name].body;
+  renderLyrics();
+}
+
+document.querySelectorAll(".switcher button").forEach((btn) => {
+  btn.addEventListener("click", () => switchScene(btn.dataset.scene));
+});
+
+/* ---------- 歌词推进（演示用） ---------- */
+let playing = true;
+setInterval(() => {
+  if (!playing) return;
+  activeIndex = (activeIndex + 1) % LYRICS.length;
+  renderLyrics();
+}, 3200);
+
+document.getElementById("playBtn").addEventListener("click", () => {
+  playing = !playing;
+  document.getElementById("playBtn").innerHTML = playing
+    ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+});
+
+switchScene("orbit");
+</script>
+</body>
+</html>

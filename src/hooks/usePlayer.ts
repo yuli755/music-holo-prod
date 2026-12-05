@@ -1296,6 +1296,24 @@ export function usePlayer(deps: PlayerDeps) {
   );
 
   /* ---------------- 传输控制 ---------------- */
+  /**
+   * 重试当前曲目。
+   *
+   * 失败后用户的第一诉求是「再试一次」，而不是先看诊断面板。
+   * 这里清掉该曲目的解析缓存（否则会命中原失败链路的结果），
+   * 再重新走一遍解析。
+   */
+  const retryCurrent = useCallback(() => {
+    const raw = rawRef.current;
+    if (!raw) return;
+    // 清掉所有音质/策略维度的缓存条目，确保真正重新解析
+    for (const key of [...RESOLVE_CACHE.keys()]) {
+      if (key.startsWith(`${raw.platformId}:${raw.id}:`)) RESOLVE_CACHE.delete(key);
+    }
+    setFailure(null);
+    void play(raw, { addToQueue: false });
+  }, [play]);
+
   const toggle = useCallback(() => {
     if (isAppRuntime) {
       // 冷启动恢复只还原了曲目，原生 ExoPlayer 尚未 load；首次点击播放必须重新解析并装载。
@@ -1798,6 +1816,8 @@ export function usePlayer(deps: PlayerDeps) {
     failure,
     /** 最近一次失败（跳歌后仍保留，供「一键诊断」随时查看） */
     lastFailure,
+    /** 重试当前曲目（清解析缓存后重新解析） */
+    retryCurrent,
     recoveryState,
     failedKeys,
     audioRef,

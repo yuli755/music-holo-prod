@@ -2007,6 +2007,7 @@ export default function MusicHoloApp() {
         stageOpen={stageOpen}
         onToggleFav={() => void library.toggleFavorite(player.currentRaw.current)}
         onShowError={() => setDiagnosticsOpen(true)}
+        onRetry={() => player.retryCurrent()}
         onArtistClick={(name) => void catalog.openArtist(name)}
         verified={!!player.resolved?.verified}
         actualQuality={player.resolved?.quality ?? null}

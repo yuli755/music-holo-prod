@@ -26,6 +26,7 @@ import {
   HeartPulse,
   Subtitles,
   MoreHorizontal,
+  RefreshCcw,
 } from "lucide-react";
 import type { MusicInfo, RawPlatformTrack } from "@/types/music";
 import { formatTime } from "@/lib/lrcParser";
@@ -67,6 +68,12 @@ interface PlayerBarProps {
   onOpenScript?: () => void;
   onToggleFav: () => void;
   onShowError: () => void;
+  /**
+   * 失败后直接重试当前曲目。
+   * 此前失败只有一个「详情」入口，用户必须先进诊断面板再点重试，
+   * 多一步且不直观；失败态下「重试」应是第一动作。
+   */
+  onRetry?: () => void;
   onArtistClick?: (name: string) => void;
   verified?: boolean;
   /** 实际解析到的音质（可能与请求音质不同：降级/升档） */
@@ -321,10 +328,11 @@ export default function PlayerBar(props: PlayerBarProps) {
                 <button
                   onClick={props.onShowError}
                   title={error}
-                  className="inline-flex shrink-0 items-center rounded-full bg-rose-50 p-0.5 text-rose-600 ring-1 ring-rose-100 sm:hidden"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-50 px-2 py-1 text-[10px] font-medium text-rose-600 ring-1 ring-rose-100"
                   aria-label="查看解析失败详情"
                 >
-                  <AlertTriangle className="h-2.5 w-2.5" />
+                  <AlertTriangle className="h-3 w-3" />
+                  失败
                 </button>
               )}
             </div>
@@ -352,14 +360,29 @@ export default function PlayerBar(props: PlayerBarProps) {
                 </span>
               )}
               {error && (
-                <button
-                  onClick={props.onShowError}
-                  title={error}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-50 px-1.5 py-0.5 text-[9px] font-medium text-rose-600 ring-1 ring-rose-100 transition hover:bg-rose-100"
-                >
-                  <AlertTriangle className="h-2.5 w-2.5" />
-                  详情
-                </button>
+                <>
+                  {/* 失败态的第一动作是重试；「详情」用于排查，放在次要位置 */}
+                  {props.onRetry && (
+                    <button
+                      onClick={props.onRetry}
+                      title="重新解析并播放当前曲目"
+                      data-testid="player-retry"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--holo-red)] px-2 py-0.5 text-[9px] font-bold text-white transition hover:opacity-90"
+                    >
+                      <RefreshCcw className="h-2.5 w-2.5" />
+                      重试
+                    </button>
+                  )}
+                  <button
+                    onClick={props.onShowError}
+                    title={error}
+                    data-testid="player-detail"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-50 px-1.5 py-0.5 text-[9px] font-medium text-rose-600 ring-1 ring-rose-100 transition hover:bg-rose-100"
+                  >
+                    <AlertTriangle className="h-2.5 w-2.5" />
+                    详情
+                  </button>
+                </>
               )}
             </div>
           </div>

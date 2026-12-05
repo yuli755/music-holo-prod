@@ -122,6 +122,20 @@ if (panel.hasCopyBtn) {
   check("复制内容包含尝试轨迹或建议", /尝试轨迹|建议：/.test(clip) || clip.length > 120);
 }
 
+// 关闭面板后检查播放栏的「重试」入口（重试应是失败态的第一动作）
+await page.evaluate(() => {
+  const closeBtn = [...document.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "关闭");
+  closeBtn?.click();
+});
+await page.waitForTimeout(800);
+const barActions = await page.evaluate(() => ({
+  hasRetry: !!document.querySelector('[data-testid="player-retry"]'),
+  hasDetail: !!document.querySelector('[data-testid="player-detail"]'),
+}));
+console.log("  播放栏动作:", barActions);
+check("播放栏提供「重试」按钮（失败第一动作）", barActions.hasRetry);
+check("播放栏保留「详情」入口", barActions.hasDetail);
+
 await browser.close();
 const failed = results.filter((r) => !r.ok);
 console.log(`\n结果: ${results.length - failed.length}/${results.length} 通过`);

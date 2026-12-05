@@ -9,6 +9,7 @@ import { API, HISTORY_WINDOW, LIMIT, type HistoryWindow } from "@/lib/constants"
 import { Capacitor } from "@capacitor/core";
 import { CATALOG_PLATFORMS, PLATFORM_ADAPTERS, type SquarePlaylist, type SquareArtist } from "@/lib/adapters";
 import { appLocalStore } from "@/lib/appLocalStore";
+import { cacheKey, readCached, writeCached, clearCatalogCache } from "@/lib/catalogCache";
 import { resolvePublicDirectLink } from "@/lib/publicChannels";
 import { resolveWithClientLx, disposeAllClientLxScripts } from "@/lib/clientLxHost";
 import { parseScriptMeta } from "@/lib/scriptMeta";
@@ -30,10 +31,36 @@ const APP_INTERNAL = Capacitor.isNativePlatform();
 
 async function appCatalogSearch(keyword: string, scope: "all" | PlatformId): Promise<any> {
   const targets = scope === "all" ? CATALOG_PLATFORMS : [scope];
-  const settled = await Promise.allSettled(targets.map(async (id) => ({ id, tracks: await PLATFORM_ADAPTERS[id].search(keyword, 1, LIMIT.searchPageSize) })));
-  const data: RawPlatformTrack[] = [], counts: Record<string, number> = {}, errors: Record<string, string> = {};
-  settled.forEach((result, index) => { const id = targets[index]; if (result.status === "fulfilled") { counts[id] = result.value.tracks.length; data.push(...result.value.tracks); } else { counts[id] = 0; errors[id] = String(result.reason); } });
-  return { success: true, data, counts, errors };
+  const settled = await Promise.allSettled(
+    targets.map(async (id) => {
+      const key = cacheKey(id, "search", `${keyword}|1|${LIMIT.searchPageSize}`);
+      // 空结果不写缓存：上游偶发返回 0 条时不能把「空」钉住 6 小时
+      const { data, cached } = await cachedCatalog(
+        key,
+        id,
+        "search",
+        () => PLATFORM_ADAPTERS[id].search(keyword, 1, LIMIT.searchPageSize),
+        (tracks) => Array.isArray(tracks) && tracks.length > 0
+      );
+      return { id, tracks: data, cached };
+    })
+  );
+  const data: RawPlatformTrack[] = [];
+  const counts: Record<string, number> = {};
+  const errors: Record<string, string> = {};
+  const cachedPlatforms: string[] = [];
+  settled.forEach((result, index) => {
+    const id = targets[index];
+    if (result.status === "fulfilled") {
+      counts[id] = result.value.tracks.length;
+      data.push(...result.value.tracks);
+      if (result.value.cached) cachedPlatforms.push(id);
+    } else {
+      counts[id] = 0;
+      errors[id] = String(result.reason);
+    }
+  });
+  return { success: true, data, counts, errors, cachedPlatforms };
 }
 
 async function request<T>(
@@ -114,14 +141,53 @@ export interface ServiceResult<T> {
   ok: boolean;
   data: T;
   error?: AppError;
+  /** 数据来自本机目录缓存（用户可感知：断网/弱网时仍有内容可看） */
+  cached?: boolean;
 }
 
 const ok = <T>(data: T): ServiceResult<T> => ({ ok: true, data });
+const okCached = <T>(data: T): ServiceResult<T> => ({ ok: true, data, cached: true });
 const fail = <T>(data: T, e: unknown, code?: AppError["code"]): ServiceResult<T> => ({
   ok: false,
   data,
   error: toAppError(e, code),
 });
+
+/**
+ * App 端目录读取的统一入口：缓存优先 + 网络降级。
+ *
+ *  - 命中新鲜缓存：立即返回（页面秒开），同时后台静默刷新，供下次使用；
+ *  - 未命中或已陈旧：走网络，成功写缓存；
+ *  - 网络失败但有陈旧缓存：返回陈旧数据（cached=true），而不是空白页；
+ *  - 都没有：抛出原错误，由调用方转成结构化 AppError。
+ */
+async function cachedCatalog<T>(
+  key: string,
+  platform: string,
+  op: string,
+  load: () => Promise<T>,
+  shouldCache: (value: T) => boolean = () => true
+): Promise<{ data: T; cached: boolean }> {
+  const hit = readCached<T>(key);
+  if (hit?.fresh && shouldCache(hit.data)) {
+    void load()
+      .then((fresh) => {
+        if (shouldCache(fresh)) writeCached({ platform, op, key, data: fresh });
+      })
+      .catch(() => {
+        /* 后台刷新失败不影响本次返回 */
+      });
+    return { data: hit.data, cached: true };
+  }
+  try {
+    const data = await load();
+    if (shouldCache(data)) writeCached({ platform, op, key, data });
+    return { data, cached: false };
+  } catch (e) {
+    if (hit && shouldCache(hit.data)) return { data: hit.data, cached: true };
+    throw e;
+  }
+}
 
 /* ============================ 目录服务 ============================ */
 
@@ -146,7 +212,14 @@ export const catalogService = {
       if (APP_INTERNAL) {
         const adapter = PLATFORM_ADAPTERS[platform];
         if (!adapter?.catalog) return fail([], "该平台暂未接入在线目录", ERROR_CODE.CATALOG_UNAVAILABLE);
-        return ok(await adapter.getCharts());
+        const { data, cached } = await cachedCatalog(
+          cacheKey(platform, "charts"),
+          platform,
+          "charts",
+          () => adapter.getCharts(),
+          (list) => Array.isArray(list) && list.length > 0
+        );
+        return cached ? okCached(data) : ok(data);
       }
       const json = await request<{ success: boolean; charts?: ChartMeta[]; error?: string }>(
         `${API.charts}?platform=${platform}&list=1`,
@@ -168,7 +241,14 @@ export const catalogService = {
       if (APP_INTERNAL) {
         const adapter = PLATFORM_ADAPTERS[platform];
         if (!adapter?.catalog) return fail([], "该平台暂未接入在线目录", ERROR_CODE.CATALOG_UNAVAILABLE);
-        return ok(await adapter.getTopList(chartId ?? undefined));
+        const { data, cached } = await cachedCatalog(
+          cacheKey(platform, "chartTracks", chartId ?? ""),
+          platform,
+          "chartTracks",
+          () => adapter.getTopList(chartId ?? undefined),
+          (list) => Array.isArray(list) && list.length > 0
+        );
+        return cached ? okCached(data) : ok(data);
       }
       const json = await request<{ success: boolean; data?: RawPlatformTrack[]; error?: string }>(
         `${API.charts}?platform=${platform}${qs}`,
@@ -191,9 +271,10 @@ export const catalogService = {
       tracks: RawPlatformTrack[];
       counts: Record<string, number>;
       errors: Record<string, string>;
+      cachedPlatforms: string[];
     }>
   > {
-    const empty = { tracks: [], counts: {}, errors: {} };
+    const empty = { tracks: [], counts: {}, errors: {}, cachedPlatforms: [] as string[] };
     try {
       const json = APP_INTERNAL
         ? await appCatalogSearch(keyword, scope)
@@ -208,7 +289,12 @@ export const catalogService = {
             { timeoutMs: 25_000 }
           );
       return json.success
-        ? ok({ tracks: json.data ?? [], counts: json.counts ?? {}, errors: json.errors ?? {} })
+        ? ok({
+            tracks: json.data ?? [],
+            counts: json.counts ?? {},
+            errors: json.errors ?? {},
+            cachedPlatforms: (json as { cachedPlatforms?: string[] }).cachedPlatforms ?? [],
+          })
         : fail(empty, json.error);
     } catch (e) {
       return fail(empty, e);
@@ -247,8 +333,16 @@ export const catalogService = {
     const empty = { total: 0, playlists: [] as SquarePlaylist[] };
     try {
       if (APP_INTERNAL) {
-        const data = await PLATFORM_ADAPTERS.netease.getPlaylistSquare?.(cat, page, limit);
-        return data ? ok(data) : fail(empty, "当前平台未接入歌单广场");
+        const key = cacheKey("netease", "playlistSquare", `${cat}|${page}|${limit}`);
+        const { data, cached } = await cachedCatalog(
+          key,
+          "netease",
+          "playlistSquare",
+          async () => PLATFORM_ADAPTERS.netease.getPlaylistSquare?.(cat, page, limit),
+          (value) => !!value && Array.isArray(value.playlists)
+        );
+        if (!data) return fail(empty, "当前平台未接入歌单广场");
+        return cached ? okCached(data) : ok(data);
       }
       const json = await request<{
         success: boolean;
@@ -276,8 +370,16 @@ export const catalogService = {
     const empty = { total: 0, hasMore: false, artists: [] as SquareArtist[] };
     try {
       if (APP_INTERNAL) {
-        const data = await PLATFORM_ADAPTERS.netease.getArtistSquare?.(category, page, limit);
-        return data ? ok(data) : fail(empty, "当前平台未接入歌手专区");
+        const key = cacheKey("netease", "artistSquare", `${category}|${page}|${limit}`);
+        const { data, cached } = await cachedCatalog(
+          key,
+          "netease",
+          "artistSquare",
+          async () => PLATFORM_ADAPTERS.netease.getArtistSquare?.(category, page, limit),
+          (value) => !!value && Array.isArray(value.artists)
+        );
+        if (!data) return fail(empty, "当前平台未接入歌手专区");
+        return cached ? okCached(data) : ok(data);
       }
       const json = await request<{
         success: boolean;
@@ -316,7 +418,16 @@ export const catalogService = {
   async albumTracks(albumId: string): Promise<ServiceResult<RawPlatformTrack[]>> {
     const empty: RawPlatformTrack[] = [];
     try {
-      if (APP_INTERNAL) return ok((await PLATFORM_ADAPTERS.netease.getAlbumTracks?.(albumId)) ?? empty);
+      if (APP_INTERNAL) {
+        const { data, cached } = await cachedCatalog(
+          cacheKey("netease", "albumTracks", albumId),
+          "netease",
+          "albumTracks",
+          async () => (await PLATFORM_ADAPTERS.netease.getAlbumTracks?.(albumId)) ?? empty,
+          (list) => Array.isArray(list) && list.length > 0
+        );
+        return cached ? okCached(data) : ok(data);
+      }
       const json = await request<{ success: boolean; data?: RawPlatformTrack[]; error?: string }>(
         `${API.album}?id=${encodeURIComponent(albumId)}`,
         { timeoutMs: 20_000 }
@@ -361,6 +472,20 @@ export const catalogService = {
         : fail(empty, json.error);
     } catch (e) {
       return fail(empty, e);
+    }
+  },
+
+  /**
+   * 清空本机目录缓存（设置页「清除缓存」用）。
+   * 返回是否执行成功；Web 端没有本机目录缓存，直接返回 true。
+   */
+  async clearCache(): Promise<boolean> {
+    if (!APP_INTERNAL) return true;
+    try {
+      clearCatalogCache();
+      return true;
+    } catch {
+      return false;
     }
   },
 };

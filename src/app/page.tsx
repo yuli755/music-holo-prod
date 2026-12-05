@@ -477,9 +477,11 @@ export default function MusicHoloApp() {
     catalog.view === "discover"
       ? "每天更新的专属推荐 · 全部基于你的收听信号"
       : catalog.view === "library"
-      ? `共 ${catalog.listTracks.length} 首 · ${pMeta.name}官方榜单实时数据`
+      ? `共 ${catalog.listTracks.length} 首 · ${pMeta.name}官方榜单实时数据${catalog.chartCached ? "（缓存）" : ""}`
       : catalog.view === "search"
-      ? `共 ${catalog.listTracks.length} 条结果 · 全部来自平台实时接口`
+      ? `共 ${catalog.listTracks.length} 条结果 · ${
+          catalog.cachedPlatforms.length ? "部分平台使用本机缓存" : "全部来自平台实时接口"
+        }`
       : catalog.view === "favorites"
       ? `共 ${library.favorites.length} 首收藏`
       : catalog.view === "artist"
@@ -1386,20 +1388,46 @@ export default function MusicHoloApp() {
             </Alert>
           )}
 
+          {catalog.view === "search" && catalog.cachedPlatforms.length > 0 && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-sky-200/60 bg-sky-50/60 px-3 py-1.5 text-[11px] text-[#3d5a78]">
+              <span>
+                <b className="font-semibold">部分结果来自本机缓存</b>
+                ：{catalog.cachedPlatforms.map((id) => PLATFORM_MAP[id as PlatformId]?.short ?? id).join("、")}
+                （网络暂不可用，联网后自动刷新）
+              </span>
+              <button
+                type="button"
+                onClick={() => void catalog.search(catalog.submittedKeyword, catalog.searchScope)}
+                className="shrink-0 rounded-full border border-sky-300/60 px-2 py-0.5 text-[10px] font-bold text-sky-800 transition hover:bg-sky-100"
+              >
+                重新搜索
+              </button>
+            </div>
+          )}
+
           {catalog.view === "search" && unavailableSearch.length > 0 && (
             <div className="rounded-xl border border-amber-200/60 bg-amber-50/50 px-3 py-1.5 text-[11px] text-[#765d33]">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-amber-800">
-                  {unavailableSearch.length} 个平台未返回直链（如实展示原生结果）
+                  {unavailableSearch.length} 个平台未返回结果（如实展示原生结果）
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setShowUnavailableDetails((v) => !v)}
-                  className="flex items-center gap-1 text-[10.5px] font-medium text-amber-900/70 hover:text-amber-900"
-                >
-                  <span>{showUnavailableDetails ? "收起原因" : "展开原因"}</span>
-                  <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${showUnavailableDetails ? "rotate-180" : ""}`} />
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void catalog.search(catalog.submittedKeyword, catalog.searchScope)}
+                    className="rounded-full border border-amber-300/70 px-2 py-0.5 text-[10px] font-bold text-amber-900 transition hover:bg-amber-100"
+                  >
+                    重试
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowUnavailableDetails((v) => !v)}
+                    className="flex items-center gap-1 text-[10.5px] font-medium text-amber-900/70 hover:text-amber-900"
+                  >
+                    <span>{showUnavailableDetails ? "收起原因" : "展开原因"}</span>
+                    <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${showUnavailableDetails ? "rotate-180" : ""}`} />
+                  </button>
+                </div>
               </div>
               {showUnavailableDetails && (
                 <div className="mt-1.5 flex flex-wrap gap-x-2.5 gap-y-1 border-t border-amber-200/40 pt-1.5 animate-fade-in">

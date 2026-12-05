@@ -109,23 +109,30 @@ export function collectProvenance(root) {
   return { revision, dirty: status.length > 0, diffSha256: sha256(diff), untrackedSha256: hash.digest('hex'), builtAt: new Date().toISOString() };
 }
 
-function gradleBuild(root, run, env) {
+/**
+ * 解析 Gradle wrapper 的绝对路径。
+ *
+ * 踩过的坑：Windows 组策略/安全设置可能启用
+ * `NoDefaultCurrentDirectoryInExePath`，此时 cmd 不再从当前目录解析命令，
+ * 相对路径 `gradlew.bat` 会报「不是内部或外部命令」，而文件其实就在 cwd 里。
+ * 绝对路径不受该设置影响；文件缺失时给出明确错误而不是交给 cmd 猜。
+ */
+export function gradleWrapperPath(root) {
   const cwd = path.join(root, 'platform-android/android');
+  const name = process.platform === 'win32' ? 'gradlew.bat' : 'gradlew';
+  const wrapper = path.join(cwd, name);
+  if (!fs.existsSync(wrapper)) throw new Error(`Missing Gradle wrapper: ${wrapper}`);
+  return { cwd, wrapper };
+}
+
+function gradleBuild(root, run, env, injected) {
+  const cwd = path.join(root, 'platform-android/android');
+  const name = process.platform === 'win32' ? 'gradlew.bat' : 'gradlew';
+  // 注入 run 的测试可以没有真实 wrapper；真实构建必须先确认 wrapper 存在
+  const wrapper = injected ? path.join(cwd, name) : gradleWrapperPath(root).wrapper;
   if (process.platform === 'win32') {
-    /**
-     * 必须用绝对路径调用 gradlew.bat。
-     *
-     * 踩过的坑：Windows 组策略/安全设置可能启用
-     * `NoDefaultCurrentDirectoryInExePath`，此时 cmd 不再从当前目录解析命令，
-     * 相对路径 `gradlew.bat` 会报「不是内部或外部命令」，而文件其实就在 cwd 里。
-     * 绝对路径不受该设置影响。
-     */
-    const wrapper = path.join(cwd, 'gradlew.bat');
-    if (!fs.existsSync(wrapper)) throw new Error(`Missing Gradle wrapper: ${wrapper}`);
     run(process.env.ComSpec || 'cmd.exe', ['/d', '/c', wrapper, 'testDebugUnitTest', 'assembleDebug', '--no-daemon'], { cwd, env });
   } else {
-    const wrapper = path.join(cwd, 'gradlew');
-    if (!fs.existsSync(wrapper)) throw new Error(`Missing Gradle wrapper: ${wrapper}`);
     run(wrapper, ['testDebugUnitTest', 'assembleDebug', '--no-daemon'], { cwd, env });
   }
 }
@@ -142,7 +149,7 @@ export function buildApk(repositoryRoot, options = {}) {
   const previous = fs.existsSync(apk) ? fs.readFileSync(apk) : null;
   // A successful command must produce an APK in this invocation; an old file is insufficient.
   if (fs.existsSync(apk)) fs.rmSync(apk);
-  try { gradleBuild(root, run, env); }
+  try { gradleBuild(root, run, env, Boolean(options.run)); }
   catch (error) { if (previous) fs.writeFileSync(apk, previous); throw error; }
   if (!fs.existsSync(apk)) {
     if (previous) fs.writeFileSync(apk, previous);

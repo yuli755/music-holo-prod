@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { syncExportAssets, buildApk, runStep } from '../../../tools-windows/scripts/android/build-apk.mjs';
+import { syncExportAssets, buildApk, runStep, gradleWrapperPath } from '../../../tools-windows/scripts/android/build-apk.mjs';
 
 const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 function fixture() {
@@ -63,6 +63,14 @@ test('source tree must contain an Android project before assets can be replaced'
 
 test('a failed child command reports failure rather than accepting an old output', () => {
   assert.throws(() => runStep(process.execPath, ['-e', 'process.exit(7)'], { cwd: repository }), /7/);
+});
+
+test('missing Gradle wrapper is reported before attempting the build', () => {
+  const f = fixture();
+  try {
+    // fixture 只有 assets，没有 platform-android/android/gradlew*
+    assert.throws(() => gradleWrapperPath(f.root), /Missing Gradle wrapper/);
+  } finally { f.cleanup(); }
 });
 
 test('failed web build never syncs assets or publishes a stale APK', () => {

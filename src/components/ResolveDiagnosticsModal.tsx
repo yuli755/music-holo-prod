@@ -83,6 +83,8 @@ export default function ResolveDiagnosticsModal({
   onOpenSourceManager,
 }: Props) {
   const [copied, setCopied] = React.useState(false);
+  /** musicInfo JSON 在移动端默认折叠，避免双层滚动；桌面端由 CSS 强制展开 */
+  const [jsonOpen, setJsonOpen] = React.useState(false);
   if (!isOpen || !failure) return null;
   const attempts = failure.attempts ?? [];
 
@@ -210,12 +212,29 @@ export default function ResolveDiagnosticsModal({
             )}
           </div>
 
-          <div className="flex max-h-[52vh] min-h-[260px] flex-col overflow-hidden rounded-xl bg-[#171717] text-white md:max-h-none">
-            <div className="flex shrink-0 items-center gap-2 border-b border-white/10 px-4 py-2.5 text-xs text-white/70">
+          {/*
+            移动端：musicInfo JSON 默认折叠。
+            面板本身有外层滚动，JSON 高达数十行，展开时会挤掉真正重要的
+            结论与轨迹，并形成「面板 + 内容」双层滚动。
+            桌面端空间充裕，始终展开（summary 不可点击）。
+          */}
+          <div className="overflow-hidden rounded-xl bg-[#171717] text-white">
+            <button
+              type="button"
+              onClick={() => setJsonOpen((v) => !v)}
+              aria-expanded={jsonOpen}
+              data-testid="diagnostics-json-toggle"
+              className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-xs text-white/70 md:pointer-events-none"
+            >
               <Braces className="h-3.5 w-3.5 text-[#ff6b6b]" />
               实际传给脚本的 musicInfo
-            </div>
-            <pre className="no-scrollbar flex-1 overflow-auto p-4 text-[11px] leading-relaxed text-[#d7e6f5]">
+              <ChevronDown
+                className={`ml-auto h-4 w-4 text-white/40 transition-transform md:hidden ${jsonOpen ? "rotate-180" : ""}`}
+              />
+            </button>
+            <pre
+              className={`no-scrollbar max-h-[52vh] overflow-auto border-t border-white/10 p-4 text-[11px] leading-relaxed text-[#d7e6f5] md:block md:max-h-none ${jsonOpen ? "block" : "hidden"}`}
+            >
               {JSON.stringify(failure.lxMusicInfo ?? track ?? {}, null, 2)}
             </pre>
           </div>

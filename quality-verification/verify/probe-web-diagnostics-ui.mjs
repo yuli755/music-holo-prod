@@ -126,6 +126,28 @@ if (panel.hasCopyBtn) {
   check("复制内容包含尝试轨迹或建议", /尝试轨迹|建议：/.test(clip) || clip.length > 120);
 }
 
+// P5：musicInfo JSON 默认折叠，点击可展开（减少移动端双层滚动）
+{
+  const state = await page.evaluate(() => {
+    const btn = document.querySelector('[data-testid="diagnostics-json-toggle"]');
+    if (!btn) return { found: false };
+    const before = btn.getAttribute("aria-expanded");
+    btn.click();
+    return { found: true, before };
+  });
+  await page.waitForTimeout(400);
+  const after = await page.evaluate(() => {
+    const btn = document.querySelector('[data-testid="diagnostics-json-toggle"]');
+    const pre = btn?.parentElement?.querySelector("pre");
+    return {
+      expanded: btn?.getAttribute("aria-expanded"),
+      preVisible: pre ? pre.getBoundingClientRect().height > 0 : false,
+    };
+  });
+  console.log(`  JSON 折叠: found=${state.found} ${state.before} → ${after.expanded}, pre可见=${after.preVisible}`);
+  check("JSON 区块初始折叠且可展开（P5）", state.found && state.before === "false" && after.expanded === "true" && after.preVisible);
+}
+
 // 关闭面板后检查播放栏的「重试」入口（重试应是失败态的第一动作）
 await page.evaluate(() => {
   const closeBtn = [...document.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === "关闭");

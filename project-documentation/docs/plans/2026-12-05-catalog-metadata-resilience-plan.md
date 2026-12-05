@@ -311,3 +311,24 @@ node quality-verification/verify/probe-resolve-matrix.mjs 1 李荣浩
    本轮改动文件单独 lint 通过；修复这些需要独立重构，未混入本次变更。
 3. **T15 跨平台去重** 主动暂缓：合并同名跨平台结果会隐藏真实候选，
    需要单独的交互设计（如分组展示）再实施。
+
+---
+
+## 附录 C · 第二轮查漏补缺（2026-12-05）
+
+在第一轮交付后端到端复核中又发现并修复的问题：
+
+| # | 问题 | 影响 | 修法 |
+|---|---|---|---|
+| 1 | `identity.ts` / `neteasePlaylist.ts` 用原生 `fetch` 请求外部域名 | App WebView 内被 CORS 拦截：**元数据补全在真机上永远失败**、歌单短链导入不可用 | 改走 `fetchRetry`（原生自动切 CapacitorHttp） |
+| 2 | 同一目录 key 并发请求不去重 | 连点重试/快速切平台会并发打同一上游，反而更容易触发限流 | `src/lib/inflight.ts` 同 key 合并 |
+| 3 | 目录缓存每次写入都全量序列化 + 全量排序裁剪 | 全平台搜索一次写 4 条，低端机可感知卡顿 | 超限才裁剪；落盘 800ms 防抖；隐藏/关闭前强制 flush |
+| 4 | 断网时界面没有任何提示 | 用户把「没网」误判成「产品坏了」 | `useOnlineStatus` + 全局离线横幅（含一键重试） |
+| 5 | 仓库 lint 基线 5 error | 无法把 lint 作为提交门禁 | `useTapLayer` 改 effect 同步 ref；两处客户端状态初始化加带理由的定向豁免；忽略 Gradle 产物；补 4 处 setQueue 依赖 |
+
+验证：`npm test` 全绿（新增 `inflight` 14 项，`catalogCache` 增至 31 项）；
+`npx eslint .` **0 error**；`tsc --noEmit` 通过；
+Web API 冒烟（搜索 4 平台各 3 条、榜单、歌词、身份校验拒绝错 ID）正常。
+
+APK 产物：`MusicHolo-e5029eb9-6fe9ebccbfbf-debug.apk`，
+SHA-256 `6fe9ebccbfbf9b66d0bda39f2f0baaf0f0e92415ada770d4fc79a501dfc996cd`。

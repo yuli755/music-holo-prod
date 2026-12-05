@@ -248,12 +248,20 @@ export async function resolvePublicDirectLink(
   }
 
   const songId = String(info.nativeParams?.songmid ?? info.id);
-  // 顺序依据实测：星海对 VIP 曲目可用且起播快 → GD 音质覆盖广 → 官方 enhance 兜底。
-  // 健康度只在某通道连续失败后才改变这个顺序（保持默认优先级不变）。
+  /**
+   * 通道默认顺序：GD → 官方 enhance → 星海。
+   *
+   * 2026-12-05 真机实测（Redmi K40S / Android 14，共 3 轮）：
+   *   GD  br=320 3/3、br=740 3/3（桌面端曾被限流到 503，手机上完全正常）
+   *   星海       1/3，两次 12s 连接超时
+   * 桌面端早期实测星海更快，但移动网络下它明显更差。把它放到最后，
+   * 每次冷启动就不用先白等一次 12 秒连接超时。
+   * 健康度仍会在某通道连续失败时继续调整 —— 这里只改默认起点。
+   */
   const tasks: Array<{ id: string; name: string; run: () => Promise<PublicChannelResult | null> }> = [
-    { id: "channel.xinghai", name: "星海公开聚合后端", run: () => tryXinghai(info, quality) },
     { id: "channel.gd", name: "GD 公开聚合接口", run: () => tryGdStudio(songId, quality) },
     { id: "channel.netease.enhance", name: "网易云官方 enhance", run: () => tryNeteaseEnhance(songId) },
+    { id: "channel.xinghai", name: "星海公开聚合后端", run: () => tryXinghai(info, quality) },
   ];
   const ordered = orderEndpoints(tasks, getChannelHealth());
 
@@ -274,8 +282,8 @@ export async function resolvePublicDirectLink(
    * 慢通道白等。付出的代价是容灾候选可能只拿到 1 个 —— 播放器的
    * 媒体错误会重新触发解析，比让用户多等 1s 更值。
    *
-   * 结果数组顺序与 tasks 一致，因此「谁优先」的语义（星海 → GD → 官方）
-   * 与原实现完全相同。
+   * 结果数组顺序与 tasks 一致，因此「谁优先」的语义（GD → 官方 → 星海）
+   * 与原实现完全不同：顺序变了，但机制没变。
    */
   const budgetLeft = Math.max(1500, deadline - Date.now());
   const pending = ordered.map(async (task) => {

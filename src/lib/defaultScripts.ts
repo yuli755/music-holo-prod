@@ -1,5 +1,6 @@
 // 内置高可用多通道直链源：LX 兼容格式（globalThis.lx）
-// 通道顺序：网易云官方 enhance → 星海公开聚合 → GD 公开聚合
+// 通道顺序（2026-12-05 真机实测调整）：GD 公开聚合 → 网易云官方 enhance → 星海公开聚合
+// 真机数据显示 GD 在移动网络 3/3 可用，星海仅 1/3（12s 连接超时）。
 // 不再盲目返回 outer/url（该地址对 VIP 曲目会 302 到 404 HTML，导致 media error 4）
 export const BUILTIN_LX_SOURCE_NAME = "Holo 多通道高可用直链源";
 
@@ -88,7 +89,9 @@ const chXinghai = async (musicInfo, songmid, quality) => {
   const body = await httpRequest('https://yy.zddyr.top/lx/api/?' + qs, {
     method: 'GET',
     headers: { 'User-Agent': 'lx-music-desktop' },
-    timeout: 9000
+    // 真机实测星海常以「连接超时」失败（3 次中 2 次，每次耗尽 12s）。
+    // 竞速时它无法贡献速度，只会占满总预算，因此单独给一个短超时。
+    timeout: 4000
   });
   const json = parseLoose(body);
   if (json && json.code === 200 && json.url && looksPlayable(json.url)) return secure(json.url);
@@ -162,11 +165,13 @@ on(EVENT_NAMES.request, async ({ source, action, info }) => {
   const songmid = String(musicInfo.songmid || musicInfo.id || '');
   if (!songmid) return Promise.reject(new Error('缺少网易云歌曲 ID (songmid)'));
 
+  // 竞速顺序按 2026-12-05 真机实测调整：GD 在移动网络下 3/3 可用，
+  // 星海仅 1/3（连接超时）。并发竞速本身不依赖顺序，但错误摘要会按此排列。
   return raceChannels(
     [
+      { label: 'GD', run: () => chGd(songmid, quality) },
       { label: 'enhance', run: () => chNetease(songmid) },
       { label: '星海', run: () => chXinghai(musicInfo, songmid, quality) },
-      { label: 'GD', run: () => chGd(songmid, quality) },
     ],
     9000
   );

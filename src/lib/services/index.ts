@@ -11,7 +11,9 @@ import { CATALOG_PLATFORMS, PLATFORM_ADAPTERS, type SquarePlaylist, type SquareA
 import { appLocalStore } from "@/lib/appLocalStore";
 import { cacheKey, readCached, writeCached, clearCatalogCache } from "@/lib/catalogCache";
 import { resolveCacheKey, loadResolveCached, saveResolveCached } from "@/lib/resolveCache";
-import { resolvePublicDirectLink } from "@/lib/publicChannels";
+import { builtinAppSource, normalizeAppSources, pickActiveSourceCode } from "@/lib/appSources";
+import { resolvePublicDirectLink, probeAudioUrl } from "@/lib/publicChannels";
+import { sizeMatchesDuration } from "@/lib/identity";
 import { resolveWithClientLx, disposeAllClientLxScripts } from "@/lib/clientLxHost";
 import { parseScriptMeta } from "@/lib/scriptMeta";
 import { resolveNeteasePlaylistId, fetchNeteasePlaylistMeta, fetchNeteasePlaylistTracks } from "@/lib/neteasePlaylist";
@@ -508,28 +510,17 @@ export interface ResolvePayload {
  *  - 优先取**当前已启用**且支持该平台的音源；
  *  - 用户明确指定 sourceId 时只取那一个；
  *  - 找不到已启用的，就取第一个声明支持该平台的用户音源（用户导入了就是想用）；
- *  - 内置占位源（id=0，code 为空）不参与端侧解析，它代表的是「走公开通道兜底」。
+ *  - 内置源（id=0）自 3.0.0 起携带真实多通道脚本并默认启用，
+ *    与用户导入的音源一样走端侧 LX 运行时。
  *
  * 返回空字符串表示「App 内无可用端侧音源脚本」，调用方应直接走公开直链通道。
  */
 function pickAppActiveSourceCode(platform: string): string {
-  let list: CustomSourceScript[];
   try {
-    list = localSources();
+    return pickActiveSourceCode(localSources(), platform);
   } catch {
     return "";
   }
-  const usable = list.filter((item) => item.code && item.code.trim());
-  if (!usable.length) return "";
-
-  const supports = (item: CustomSourceScript) =>
-    !item.supportedPlatforms?.length || item.supportedPlatforms.includes(platform);
-
-  const enabled = usable.find((item) => item.enabled && supports(item));
-  if (enabled) return enabled.code;
-
-  const declared = usable.find(supports);
-  return declared ? declared.code : "";
 }
 
 export const resolveService = {
@@ -558,6 +549,19 @@ export const resolveService = {
       if (lxCode) {
         try {
           const { result, attempts } = await resolveWithClientLx(lxCode, payload.musicInfo, payload.quality);
+          /**
+           * 端侧 LX 结果交付前探针校验。
+           *
+           * 与 Web 服务端同一原则：LX 脚本可能返回了另一首歌、或一个 302→404
+           * 的错误页。没有探针的话，用户会听到「放不出来」而不是换源成功。
+           */
+          const check = await probeAudioUrl(result.url);
+          const sizeCheck = check.ok
+            ? sizeMatchesDuration(check.contentLength, result.url, payload.musicInfo.duration, check.contentType)
+            : { ok: false, reason: check.reason ?? "探针未通过" };
+          if (!check.ok || !sizeCheck.ok) {
+            throw new Error(`端侧音源直链校验未通过：${sizeCheck.reason ?? "非音频响应"}`);
+          }
           traces.push(`端侧音源「${result.sourceName}」解析成功（${attempts.map((a) => a.quality).join("→")}）`);
           const resolved = { ...result, engine: "lx" as const, attempts: attempts.map((a) => ({
             sourceId: null,
@@ -690,40 +694,15 @@ const LOCAL_SOURCES_KEY = "music-holo-app-sources";
 /**
  * App 端音源清单（存 localStorage）。
  *
- * 内置占位源 id=0 的 code 为空 —— 它代表「用宿主内置的公开直链通道」，
- * 不是可执行的 LX 脚本，所以不会进入端侧解释器。
+ * 内置源（id=0）携带真实 LX 脚本并默认启用：网易云解析优先走
+ * 端侧 LX 运行时，失败后再退回宿主的公开直链通道。
+ * 规范化逻辑见 appSources.ts（纯函数，便于测试）。
  */
 function localSources(): CustomSourceScript[] {
-  const builtin: CustomSourceScript = {
-    id: 0,
-    name: "Holo 多通道高可用直链源",
-    code: "",
-    description: "App 内置公开直链通道",
-    version: "3.0.0",
-    author: "Music Holo",
-    enabled: true,
-    supportedPlatforms: ["netease"],
-    isBuiltin: true,
-  };
   try {
-    const current = JSON.parse(localStorage.getItem(LOCAL_SOURCES_KEY) || "null");
-    if (!Array.isArray(current)) return [builtin];
-    // 逐条补齐缺失字段：早期版本写入的数据没有 version / author 等列
-    return current.map((item: any) => ({
-      ...builtin,
-      ...item,
-      id: Number(item?.id) || Date.now(),
-      name: String(item?.name || "未命名音源"),
-      code: String(item?.code || ""),
-      description: String(item?.description || ""),
-      version: String(item?.version || "1.0.0"),
-      author: String(item?.author || "本机用户"),
-      enabled: item?.enabled !== false,
-      supportedPlatforms: Array.isArray(item?.supportedPlatforms) ? item.supportedPlatforms : ["netease"],
-      isBuiltin: !!item?.isBuiltin,
-    }));
+    return normalizeAppSources(JSON.parse(localStorage.getItem(LOCAL_SOURCES_KEY) || "null"));
   } catch {
-    return [builtin];
+    return [builtinAppSource()];
   }
 }
 export const sourceService = {

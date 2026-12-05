@@ -13,6 +13,7 @@ import { cacheKey, readCached, writeCached, clearCatalogCache } from "@/lib/cata
 import { resolveCacheKey, loadResolveCached, saveResolveCached } from "@/lib/resolveCache";
 import { builtinAppSource, normalizeAppSources, pickActiveSourceCode } from "@/lib/appSources";
 import { sharedInflight } from "@/lib/inflight";
+import { recordDiagnostic } from "@/lib/diagnosticLedger";
 import { resolvePublicDirectLink, probeAudioUrl } from "@/lib/publicChannels";
 import { sizeMatchesDuration } from "@/lib/identity";
 import { resolveWithClientLx, disposeAllClientLxScripts } from "@/lib/clientLxHost";
@@ -653,6 +654,19 @@ export const resolveService = {
         }
       }
 
+      /**
+       * 解析失败写入诊断账本。
+       *
+       * 用户反馈「点播放没反应/放不出来」时，诊断导出里必须有这一条，
+       * 才能看出是「无音源」还是「所有通道都失败」还是「匹配不到」。
+       * 只记平台与失败摘要（sanitizeDiagText 会去掉 URL 查询串）。
+       */
+      recordDiagnostic({
+        scope: "resolve",
+        op: `${payload.musicInfo.platform}:${payload.quality}`,
+        ok: false,
+        error: traces.join(" | "),
+      });
       return fail(null, traces.join(" | "));
     }
     try {

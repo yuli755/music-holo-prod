@@ -6,6 +6,7 @@ import { registerPlugin } from "@capacitor/core";
 import { appLocalStore } from "@/lib/appLocalStore";
 import type { LyricLine, MusicInfo, RawPlatformTrack, ResolvedAudioResult } from "@/types/music";
 import { toMusicInfo, trackKey, type PlayMode, type QualityKey } from "@/lib/platforms";
+import { auditTrack, ensurePlayableTrack } from "@/lib/trackNormalize";
 import { dedupeQueue as dedupeQueueTracks, pickFreshTracks } from "@/lib/queueUtils";
 import { catalogService, libraryService, resolveService } from "@/lib/services";
 import { attachCharTimings, mergeLyrics } from "@/lib/lrcParser";
@@ -1150,7 +1151,7 @@ export function usePlayer(deps: PlayerDeps) {
   const play = useCallback(
     async (raw: RawPlatformTrack, opts: { addToQueue?: boolean; resumeAt?: number } = {}) => {
       const token = ++tokenRef.current;
-      const info = toMusicInfo(raw);
+      let info = toMusicInfo(raw);
       const d = depsRef.current;
 
       // 冷启动续播：只有在调用方显式要求时才拉起进度，普通点播一律从头
@@ -1183,6 +1184,27 @@ export function usePlayer(deps: PlayerDeps) {
       // 保活必须在「用户手势同一次调用栈」内启动：此时 play() 还没被 await 打断，
       // 仍处于手势窗口内，静音音频可以合法自动播放；一旦 await 过就会丢窗口。
       if (keepAliveEnabledRef.current) startKeepAliveRef.current();
+
+      /**
+       * 元数据补全。
+       *
+       * 缺时长会让「体积↔时长」防错播校验静默跳过，缺歌手会让跨平台换源的
+       * 一票否决失效 —— 两者都是「解析能过但可能播错」的隐患。
+       * 只在确有缺失时回查一次（网易云有 song/detail），只补空字段。
+       * 放在保活启动之后：保活必须在用户手势的调用栈内完成。
+       */
+      if (!auditTrack(raw).ok) {
+        const ensured = await ensurePlayableTrack(raw);
+        if (ensured.track !== raw) {
+          raw = ensured.track;
+          info = toMusicInfo(raw);
+          rawRef.current = raw;
+          infoRef.current = info;
+          setCurrentTrack(info);
+          setDuration(info.duration);
+        }
+        if (token !== tokenRef.current) return;
+      }
 
       const strategy = d.getStrategy();
       const cacheKey=`${info.platform}:${info.id}:${qualityRef.current}:${strategy}:${sourceId??"auto"}`;

@@ -527,15 +527,32 @@ export const catalogService = {
             ? String(musicInfo.nativeParams?.hash ?? musicInfo.id)
             : String(musicInfo.nativeParams?.songmid ?? musicInfo.id);
 
+        /**
+         * 歌词来源记入诊断账本。
+         * 「这首歌为什么没歌词」是高频用户提问，必须能从导出记录里看出
+         * 走了哪几个来源、哪个成功 —— 只记来源名，不记歌词正文。
+         */
+        const lyricStart = Date.now();
+        const noteLyric = (provider: string, okFlag: boolean, chars = 0) =>
+          recordDiagnostic({
+            scope: "resolve",
+            op: `lyric:${musicInfo.platform}:${provider}`,
+            ok: okFlag,
+            ms: Date.now() - lyricStart,
+            error: okFlag ? undefined : `${chars} chars`,
+          });
+
         const ownAdapter = PLATFORM_ADAPTERS[musicInfo.platform];
         if (ownAdapter?.getLyric && nativeId) {
           try {
             const own = await ownAdapter.getLyric(nativeId);
             if (own?.lyric) {
+              noteLyric("own", true, own.lyric.length);
               return ok({ lyric: own.lyric, tlyric: own.tlyric ?? "", yrc: own.yrc ?? "" });
             }
+            noteLyric("own", false, 0);
           } catch {
-            /* 自身平台失败，继续回退 */
+            noteLyric("own", false, 0);
           }
         }
 
@@ -558,9 +575,13 @@ export const catalogService = {
         for (const item of fallbacks) {
           try {
             const got = await fetchLyricFromProvider(item.provider, item.id);
-            if (got?.lyric) return ok({ lyric: got.lyric, tlyric: got.tlyric ?? "", yrc: got.yrc ?? "" });
+            if (got?.lyric) {
+              noteLyric(item.provider, true, got.lyric.length);
+              return ok({ lyric: got.lyric, tlyric: got.tlyric ?? "", yrc: got.yrc ?? "" });
+            }
+            noteLyric(item.provider, false, 0);
           } catch {
-            /* 单个来源失败继续下一个 */
+            noteLyric(item.provider, false, 0);
           }
         }
 
@@ -576,10 +597,14 @@ export const catalogService = {
           );
           if (hit) {
             const ne = await PLATFORM_ADAPTERS.netease.getLyric?.(hit.id);
-            if (ne?.lyric) return ok({ lyric: ne.lyric, tlyric: ne.tlyric ?? "", yrc: ne.yrc ?? "" });
+            if (ne?.lyric) {
+              noteLyric("netease-lookup", true, ne.lyric.length);
+              return ok({ lyric: ne.lyric, tlyric: ne.tlyric ?? "", yrc: ne.yrc ?? "" });
+            }
           }
+          noteLyric("netease-lookup", false, 0);
         } catch {
-          /* 兜底也失败：返回空歌词 */
+          noteLyric("netease-lookup", false, 0);
         }
 
         return ok(empty);

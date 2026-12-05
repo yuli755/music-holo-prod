@@ -103,6 +103,9 @@ const panel = await page.evaluate(() => {
     hasMatchNote: text.includes("跨平台匹配"),
     hasCopyBtn: !!document.querySelector('[data-testid="diagnostics-copy"]'),
     hasSuggestions: text.includes("建议"),
+    // P3：结论先行
+    hasVerdict: !!document.querySelector('[data-testid="diagnostics-verdict"]'),
+    verdictText: (document.querySelector('[data-testid="diagnostics-verdict"]')?.textContent || "").trim().slice(0, 60),
   };
 });
 console.log("  ", panel);
@@ -110,6 +113,7 @@ check("诊断面板已打开", panel.opened);
 check("展示解析尝试轨迹或跨平台结论", panel.hasAttempts || panel.hasMatchNote,
   `attempts=${panel.hasAttempts} match=${panel.hasMatchNote}`);
 check("存在「复制诊断」按钮", panel.hasCopyBtn);
+check("顶部给出人话结论（P3）", panel.hasVerdict, panel.verdictText);
 
 console.log("\n=== 4) 复制诊断内容 ===");
 if (panel.hasCopyBtn) {
@@ -135,6 +139,14 @@ const barActions = await page.evaluate(() => ({
 console.log("  播放栏动作:", barActions);
 check("播放栏提供「重试」按钮（失败第一动作）", barActions.hasRetry);
 check("播放栏保留「详情」入口", barActions.hasDetail);
+
+// P1：列表行的失败标记应可点击（aria-label 含「查看失败原因」）
+const rowMark = await page.evaluate(() => {
+  const btn = [...document.querySelectorAll('button')].find((b) => (b.getAttribute("aria-label") || "").includes("查看失败原因"));
+  return { found: !!btn, count: [...document.querySelectorAll('button')].filter((b) => (b.getAttribute("aria-label") || "").includes("查看失败原因")).length };
+});
+console.log("  列表失败标记:", rowMark);
+check("列表行提供可点击的失败标记（P1）", rowMark.found, `${rowMark.count} 个`);
 
 await browser.close();
 const failed = results.filter((r) => !r.ok);

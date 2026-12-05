@@ -32,6 +32,48 @@ interface Props {
 const codeLabel = (code?: string) =>
   (code && ERROR_META[code as ErrorCode]?.title) || "解析失败";
 
+/**
+ * 把技术错误码翻译成用户能行动的结论。
+ *
+ * 面板会列出 3~5 条失败轨迹，但多数用户不会去读它们；
+ * 一句「最可能的原因 + 该做什么」比十条技术细节有用。
+ */
+const VERDICT: Record<string, { headline: string; action: string }> = {
+  UPSTREAM_UNAVAILABLE: {
+    headline: "音源服务当前不可用",
+    action: "多半是暂时的，点「重试」或稍后再试；持续失败可在音源中枢换一个音源。",
+  },
+  NO_AUDIO_URL: {
+    headline: "所有通道都没拿到可播放地址",
+    action: "该曲目可能需要会员或已下架。换个音质重试，或从其他平台搜索同一首歌。",
+  },
+  NO_AUTHORIZED_SOURCE: {
+    headline: "还没有可用的音源脚本",
+    action: "到音源中枢导入一个 LX 音源，导入后会自动启用。",
+  },
+  UNSUPPORTED_PLATFORM: {
+    headline: "当前音源不支持这个平台",
+    action: "切换到声明支持该平台的音源，或在设置里打开「智能路由」。",
+  },
+  ID_MISMATCH: {
+    headline: "曲目信息与实际不符",
+    action: "这条记录可能来自旧缓存或历史数据，请重新搜索并从实时结果中选择。",
+  },
+  NETWORK_ERROR: {
+    headline: "网络请求失败",
+    action: "检查网络连接后点「重试」。",
+  },
+  SOURCE_ERROR: {
+    headline: "音源脚本执行出错",
+    action: "到音源中枢的试听台测试该脚本，或换用其他音源。",
+  },
+};
+
+function verdictFor(code?: string): { headline: string; action: string } | null {
+  if (!code) return null;
+  return VERDICT[code] ?? null;
+}
+
 export default function ResolveDiagnosticsModal({
   isOpen,
   failure,
@@ -98,6 +140,21 @@ export default function ResolveDiagnosticsModal({
 
         <div className="grid max-h-[70vh] grid-cols-1 gap-4 overflow-y-auto p-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <div className="space-y-3">
+            {/* 结论先行：用户先知道「为什么」和「怎么办」，技术轨迹放在下面 */}
+            {(() => {
+              const verdict = verdictFor(failure.code);
+              if (!verdict) return null;
+              return (
+                <div
+                  data-testid="diagnostics-verdict"
+                  className="rounded-xl border border-[#ffe0b2] bg-[#fffaf0] p-3.5"
+                >
+                  <div className="mb-1 text-sm font-semibold text-[#8a5a00]">{verdict.headline}</div>
+                  <p className="text-xs leading-relaxed text-[#6b5410]">{verdict.action}</p>
+                </div>
+              );
+            })()}
+
             <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5">
               <div className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-[#b20b0b]">
                 <AlertTriangle className="h-4 w-4" /> 错误详情

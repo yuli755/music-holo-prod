@@ -180,6 +180,8 @@ export function usePlayer(deps: PlayerDeps) {
    * 这份记录保留到下一次成功播放，保证失败原因随时可查。
    */
   const [lastFailure, setLastFailure] = useState<(AppError & { trackLabel?: string }) | null>(null);
+  /** 本次播放是否由「重试」触发（成功后给一次性正反馈） */
+  const retryingRef = useRef(false);
   /** 无感换源阶段，供播放器轻量反馈与真机验收观测。 */
   const [recoveryState, setRecoveryState] = useState<"idle" | "recovering" | "failed">("idle");
   const [failedKeys, setFailedKeys] = useState<Set<string>>(new Set());
@@ -1244,6 +1246,8 @@ export function usePlayer(deps: PlayerDeps) {
 
       const key = trackKey(raw.platformId, raw.id);
       if (!res.ok || !res.data) {
+        // 重试也失败：清掉标记，避免下一次普通播放误报「已重新解析」
+        retryingRef.current = false;
         setResolved(null);
         const err = res.error ?? toAppError("解析失败");
         setFailure(err);
@@ -1270,6 +1274,11 @@ export function usePlayer(deps: PlayerDeps) {
       setResolved(res.data);
       // 成功播放即清除上一次失败记录（避免用户看到过时的诊断入口）
       setLastFailure(null);
+      // 若是「重试」触发的这次播放，给一句正反馈
+      if (retryingRef.current) {
+        retryingRef.current = false;
+        d.notify("ok", `已重新解析并播放《${info.name}》`);
+      }
       setFailedKeys((prev) => {
         if (!prev.has(key)) return prev;
         const next = new Set(prev);
@@ -1311,6 +1320,8 @@ export function usePlayer(deps: PlayerDeps) {
       if (key.startsWith(`${raw.platformId}:${raw.id}:`)) RESOLVE_CACHE.delete(key);
     }
     setFailure(null);
+    // 标记这是「重试」：成功后要给出正反馈，否则用户不知道刚才那次有没有生效
+    retryingRef.current = true;
     void play(raw, { addToQueue: false });
   }, [play]);
 

@@ -765,6 +765,12 @@ export default function MusicHoloApp() {
             onAddQueue={addToQueue}
             onAddPlaylist={setPlaylistTarget}
             onMore={setTrackMenuTarget}
+            onShowFailure={(t) => {
+              // 列表内的失败标记：直接打开该曲的失败诊断，
+              // 用户不必先点播放再看底栏提示
+              setTrackMenuTarget(null);
+              setDiagnosticsOpen(true);
+            }}
           />
 
           {/* 最近播放分页：总条数来自服务端，不再被固定条数截断 */}

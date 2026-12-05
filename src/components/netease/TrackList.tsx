@@ -25,6 +25,12 @@ interface TrackListProps {
   onAddQueue: (track: RawPlatformTrack) => void;
   onAddPlaylist?: (track: RawPlatformTrack) => void;
   onArtistClick?: (name: string) => void;
+  /**
+   * 点击失败标记时查看诊断。
+   * 列表几十行里，用户需要一眼看出哪首坏了，并能就地查明原因，
+   * 而不是逐首点播放去试。
+   */
+  onShowFailure?: (track: RawPlatformTrack) => void;
   /** 每行「更多」：打开统一歌曲操作面板（收藏/分享/音质音源），对标网易云与 QQ 列表行的 ⋮ 入口 */
   onMore?: (track: RawPlatformTrack) => void;
 }
@@ -48,7 +54,7 @@ function LoadingSkeleton() {
   );
 }
 
-export default function TrackList({ tracks, currentKey, isPlaying, favKeys, failedKeys, isLoading, emptyText="暂无曲目", showRank=false, showPlayCount=false, onPlay, onToggleFav, onAddQueue, onAddPlaylist, onArtistClick, onMore }: TrackListProps) {
+export default function TrackList({ tracks, currentKey, isPlaying, favKeys, failedKeys, isLoading, emptyText="暂无曲目", showRank=false, showPlayCount=false, onPlay, onToggleFav, onAddQueue, onAddPlaylist, onArtistClick, onShowFailure, onMore }: TrackListProps) {
   if (isLoading) return <LoadingSkeleton />;
   if (!tracks.length) return <div className="holo-card flex min-h-[210px] flex-col items-center justify-center rounded-2xl px-6 text-center"><Disc3 className="mb-3 h-7 w-7 text-[#a5a8b8]"/><p className="text-sm font-semibold text-[#565a6d]">{emptyText}</p><p className="mt-1 text-xs text-[#a0a3b2]">目录与解析相互独立；系统只播放已校验的平台原生 ID。</p></div>;
 
@@ -110,7 +116,7 @@ export default function TrackList({ tracks, currentKey, isPlaying, favKeys, fail
         <div className={`group flex min-h-[58px] cursor-pointer items-center gap-3 px-3 py-2.5 ${active ? "bg-[#fff5f6]" : "bg-white"}`}>
         <span className="w-6 shrink-0 text-center font-mono text-[11px] text-[#b0b3c2]">{active&&isPlaying?<EqBars/>:<b className={showRank&&i<3?"text-[var(--holo-red)]":"font-normal"}>{String(i+1).padStart(2,"0")}</b>}</span>
         <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-md"><TrackCover src={t.picUrl||t.album?.picUrl} alt={t.name} className="h-full w-full"/><span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100"><Play className="h-4 w-4 fill-white text-white"/></span></span>
-        <span className="min-w-0 flex-1"><span className={`flex items-center gap-1 truncate text-[14px] leading-tight ${active?"font-semibold text-[var(--holo-red)]":"font-normal text-[#333546]"}`}><b className="shrink-0 rounded-[3px] px-1 py-px font-mono text-[8px] not-italic leading-none text-white" style={{background:p?.color}}>{p?.short}</b><span className="truncate">{t.name}</span>{countBadge(t)}{failed&&<AlertTriangle className="h-3 w-3 shrink-0 text-rose-500"/>}</span><span className="mt-1 block truncate text-[11px] leading-tight text-[#9a9dab]">{artists} · {t.album?.name||"未知专辑"}</span></span>
+        <span className="min-w-0 flex-1"><span className={`flex items-center gap-1 truncate text-[14px] leading-tight ${active?"font-semibold text-[var(--holo-red)]":"font-normal text-[#333546]"}`}><b className="shrink-0 rounded-[3px] px-1 py-px font-mono text-[8px] not-italic leading-none text-white" style={{background:p?.color}}>{p?.short}</b><span className="truncate">{t.name}</span>{countBadge(t)}{failed&&<button onClick={e=>{e.stopPropagation();onShowFailure?.(t)}} aria-label={`查看失败原因：${t.name}`} title="解析失败，点击查看原因" className="shrink-0 rounded-full p-0.5 text-rose-500 transition hover:bg-rose-50"><AlertTriangle className="h-3 w-3"/></button>}</span><span className="mt-1 block truncate text-[11px] leading-tight text-[#9a9dab]">{artists} · {t.album?.name||"未知专辑"}</span></span>
         <em className="shrink-0 self-end pb-0.5 font-mono text-[10px] not-italic text-[#c3c6d4]">{formatTime(t.duration||0)}</em>
           <span className="flex shrink-0 items-center gap-0.5"><button onClick={e=>{e.stopPropagation();onToggleFav(t)}} aria-label={fav?"取消收藏":"收藏"} className={`rounded-full p-1.5 ${fav?"text-[var(--holo-red)]":"text-[#b6b9c6]"}`}><Heart className={`h-[18px] w-[18px] ${fav?"fill-current":""}`}/></button>{onMore&&<button onClick={e=>{e.stopPropagation();onMore(t)}} aria-label={`更多操作：${t.name}`} className="rounded-full p-1.5 text-[#b6b9c6]"><MoreHorizontal className="h-[18px] w-[18px]"/></button>}</span>
         </div>
@@ -119,7 +125,7 @@ export default function TrackList({ tracks, currentKey, isPlaying, favKeys, fail
     return (
       <li key={`${key}-${i}`} onClick={()=>onPlay(t,i)} tabIndex={0} className={`group grid min-h-[62px] cursor-pointer grid-cols-[34px_minmax(210px,2.4fr)_minmax(100px,1fr)_52px_82px] items-center gap-3 border-b border-[#f0f1f5] px-3 last:border-0 xl:grid-cols-[34px_minmax(220px,2.3fr)_minmax(110px,.9fr)_minmax(110px,1fr)_52px_82px] ${active?"bg-[#fff5f6]":"bg-white hover:bg-[#f8f9fc]"}`}>
         <span className="text-center font-mono text-[11px] text-[#a5a8b5]">{active&&isPlaying?<EqBars/>:<b className={showRank&&i<3?"text-[var(--holo-red)]":"font-normal"}>{String(i+1).padStart(2,"0")}</b>}</span>
-        <span className="flex min-w-0 items-center gap-3"><span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg"><TrackCover src={t.picUrl||t.album?.picUrl} alt={t.name} className="h-full w-full"/></span><span className="min-w-0"><span className={`flex items-center gap-1 truncate text-[13px] font-semibold ${active?"text-[var(--holo-red)]":"text-[#34364a]"}`}><span className="truncate">{t.name}</span>{countBadge(t)}{failed&&<AlertTriangle className="h-3 w-3 shrink-0 text-rose-500"/>}</span><span className="mt-1 flex gap-1.5"><b className="rounded px-1 py-0.5 text-[9px] text-white" style={{background:p?.color}}>{p?.short}</b><em className="truncate font-mono text-[9px] not-italic text-[#b0b3c0]">ID {t.id}</em></span></span></span>
+        <span className="flex min-w-0 items-center gap-3"><span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg"><TrackCover src={t.picUrl||t.album?.picUrl} alt={t.name} className="h-full w-full"/></span><span className="min-w-0"><span className={`flex items-center gap-1 truncate text-[13px] font-semibold ${active?"text-[var(--holo-red)]":"text-[#34364a]"}`}><span className="truncate">{t.name}</span>{countBadge(t)}{failed&&<button onClick={e=>{e.stopPropagation();onShowFailure?.(t)}} aria-label={`查看失败原因：${t.name}`} title="解析失败，点击查看原因" className="shrink-0 rounded-full p-0.5 text-rose-500 transition hover:bg-rose-50"><AlertTriangle className="h-3 w-3"/></button>}</span><span className="mt-1 flex gap-1.5"><b className="rounded px-1 py-0.5 text-[9px] text-white" style={{background:p?.color}}>{p?.short}</b><em className="truncate font-mono text-[9px] not-italic text-[#b0b3c0]">ID {t.id}</em></span></span></span>
         <span className="truncate text-[12px] text-[#707487]">{onArtistClick?<button onClick={e=>{e.stopPropagation();onArtistClick(t.artists[0]?.name||"")}} className="truncate hover:text-[var(--holo-red)] hover:underline">{artists}</button>:artists}</span>
         <span className="hidden truncate text-[11px] text-[#9699a8] xl:block">{t.album?.name||"—"}</span>
         <span className="text-right font-mono text-[11px] text-[#898d9e]">{formatTime(t.duration||0)}</span>

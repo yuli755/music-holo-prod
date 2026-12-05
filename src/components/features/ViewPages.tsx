@@ -1639,6 +1639,21 @@ export function SettingsPage({
                       清空
                     </button>
                   </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={async () => {
+                        const { clearCatalogCache } = await import("@/lib/catalogCache");
+                        const { clearResolveCache } = await import("@/lib/resolveCache");
+                        clearCatalogCache();
+                        clearResolveCache();
+                        setDiagMsg({ type: "ok", text: "目录与解析缓存已清除，下次进入将重新拉取" });
+                      }}
+                      className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#e2e4ee] bg-white px-3 text-[11px] font-bold text-[#4a4d61] transition hover:border-[#cdd1e0]"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      清除目录缓存
+                    </button>
+                  </div>
                   <p className="text-[10px] leading-relaxed text-[#a0a3b1]">
                     播放失败或搜索空白时，先导出这份记录，能直接定位是平台接口还是直链通道出了问题。
                   </p>

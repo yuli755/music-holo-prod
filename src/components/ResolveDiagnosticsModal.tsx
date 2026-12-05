@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { AlertTriangle, Braces, ChevronDown, Radio, RefreshCcw, ServerCrash, X } from "lucide-react";
+import { AlertTriangle, Braces, Check, ChevronDown, Copy, Radio, RefreshCcw, ServerCrash, X } from "lucide-react";
 import type { MusicInfo, ResolveAttempt } from "@/types/music";
 import { ERROR_META, type ErrorCode } from "@/lib/errors";
 
@@ -12,6 +12,11 @@ interface ResolveFailure {
   attempts?: ResolveAttempt[];
   lxMusicInfo?: Record<string, unknown> | null;
   suggestions?: string[];
+  /**
+   * 跨平台匹配结论：匹配到哪首、或为什么没匹配。
+   * 「为什么这首 QQ 的歌放不了」多数答案在这里。
+   */
+  matchNote?: string;
 }
 
 interface Props {
@@ -35,8 +40,41 @@ export default function ResolveDiagnosticsModal({
   onRetry128,
   onOpenSourceManager,
 }: Props) {
+  const [copied, setCopied] = React.useState(false);
   if (!isOpen || !failure) return null;
   const attempts = failure.attempts ?? [];
+
+  /**
+   * 一键复制诊断摘要。
+   * 目的：用户遇到「放不了」时，粘贴一段文本就能让问题可定位，
+   * 不必口头描述现象、也不必去找导出文件。
+   */
+  const copySummary = async () => {
+    const lines = [
+      "Music Holo 播放诊断",
+      `时间：${new Date().toLocaleString()}`,
+      track ? `曲目：${track.name} - ${track.artist}（${track.platform} ${track.id}）` : "曲目：未知",
+      `错误码：${failure.code ?? "UNKNOWN"}（${codeLabel(failure.code)}）`,
+      `错误详情：${failure.error || "无"}`,
+      failure.matchNote ? `跨平台匹配：${failure.matchNote}` : "",
+      attempts.length ? `尝试轨迹（${attempts.length}）：` : "",
+      ...attempts.map(
+        (a, i) => `  ${i + 1}. ${a.sourceName}｜音质 ${a.quality || "-"}｜${a.success ? "成功" : "失败"}${a.error ? `｜${a.error}` : ""}`
+      ),
+      failure.suggestions?.length ? "建议：" : "",
+      ...(failure.suggestions ?? []).map((s) => `  - ${s}`),
+    ].filter(Boolean);
+    const text = lines.join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      globalThis.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // 剪贴板不可用（旧 WebView / 无权限）：退化为选中文本让用户手动复制
+      globalThis.prompt?.("复制以下诊断信息：", text);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-[75] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
       <div className="animate-fade-in w-full max-w-[760px] overflow-hidden rounded-2xl bg-white text-[#333] shadow-2xl">
@@ -66,6 +104,16 @@ export default function ResolveDiagnosticsModal({
               </div>
               <p className="break-words text-xs leading-relaxed text-[#7a2525]">{failure.error || "未知解析错误"}</p>
             </div>
+
+            {/* 跨平台匹配结论：回答「为什么这首非网易云的歌放不了」 */}
+            {failure.matchNote && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5">
+                <div className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-[#8a5a00]">
+                  <RefreshCcw className="h-4 w-4" /> 跨平台匹配
+                </div>
+                <p className="break-words text-xs leading-relaxed text-[#6b5410]">{failure.matchNote}</p>
+              </div>
+            )}
 
             {attempts.length > 0 && (
               <details className="group rounded-xl border border-[#eee] bg-white" open>
@@ -121,6 +169,15 @@ export default function ResolveDiagnosticsModal({
             打开音源管理并测试脚本
           </button>
           <div className="flex gap-2">
+            {/* 一键复制：把「你说不清的现象」变成「一粘贴就能定位的文本」 */}
+            <button
+              onClick={() => void copySummary()}
+              data-testid="diagnostics-copy"
+              className="flex items-center gap-2 rounded-lg border border-[#ddd] px-4 py-2 text-sm text-[#555] transition hover:bg-white"
+            >
+              {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+              {copied ? "已复制" : "复制诊断"}
+            </button>
             <button onClick={onClose} className="rounded-lg border border-[#ddd] px-4 py-2 text-sm text-[#666] hover:bg-white">
               关闭
             </button>

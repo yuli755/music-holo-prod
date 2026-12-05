@@ -172,6 +172,14 @@ export function usePlayer(deps: PlayerDeps) {
   /** 歌词实际来源（跨平台回退时 UI 标注用；null 表示未知/未加载） */
   const [lyricSource, setLyricSource] = useState<LyricSourceId | null>(null);
   const [failure, setFailure] = useState<(AppError & { raw?: unknown }) | null>(null);
+  /**
+   * 最近一次失败（不会被自动跳歌清掉）。
+   *
+   * 为什么需要：单曲失败会自动跳下一首，而跳歌会 `setFailure(null)`，
+   * 于是「详情」入口在几百毫秒内就消失，用户根本来不及点，诊断信息等于白收集。
+   * 这份记录保留到下一次成功播放，保证失败原因随时可查。
+   */
+  const [lastFailure, setLastFailure] = useState<(AppError & { trackLabel?: string }) | null>(null);
   /** 无感换源阶段，供播放器轻量反馈与真机验收观测。 */
   const [recoveryState, setRecoveryState] = useState<"idle" | "recovering" | "failed">("idle");
   const [failedKeys, setFailedKeys] = useState<Set<string>>(new Set());
@@ -1237,7 +1245,10 @@ export function usePlayer(deps: PlayerDeps) {
       const key = trackKey(raw.platformId, raw.id);
       if (!res.ok || !res.data) {
         setResolved(null);
-        setFailure(res.error ?? toAppError("解析失败"));
+        const err = res.error ?? toAppError("解析失败");
+        setFailure(err);
+        // 同时留一份不会被跳歌清掉的记录，供「一键诊断」随时打开
+        setLastFailure({ ...err, trackLabel: `${info.name} - ${info.artist}` });
         setIsPlaying(false);
         const reason = res.error?.title ?? "解析失败";
         const offline = typeof navigator !== "undefined" && navigator.onLine === false;
@@ -1257,6 +1268,8 @@ export function usePlayer(deps: PlayerDeps) {
       }
 
       setResolved(res.data);
+      // 成功播放即清除上一次失败记录（避免用户看到过时的诊断入口）
+      setLastFailure(null);
       setFailedKeys((prev) => {
         if (!prev.has(key)) return prev;
         const next = new Set(prev);
@@ -1783,6 +1796,8 @@ export function usePlayer(deps: PlayerDeps) {
     /** 歌词来源（"qq" / "kugou" / "netease-lookup" 表示跨平台取词） */
     lyricSource,
     failure,
+    /** 最近一次失败（跳歌后仍保留，供「一键诊断」随时查看） */
+    lastFailure,
     recoveryState,
     failedKeys,
     audioRef,

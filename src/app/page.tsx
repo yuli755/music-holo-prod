@@ -1983,7 +1983,7 @@ export default function MusicHoloApp() {
         isPlaying={player.isPlaying}
         isResolving={player.isResolving}
         recoveryState={player.recoveryState}
-        error={player.failure?.title ?? null}
+        error={player.failure?.title ?? player.lastFailure?.title ?? null}
         sourceName={player.resolved?.sourceName || sourceName}
         currentTime={player.currentTime}
         currentLyric={miniPlayerLyric}
@@ -2180,11 +2180,21 @@ export default function MusicHoloApp() {
       <ResolveDiagnosticsModal
         isOpen={diagnosticsOpen}
         failure={
-          player.failure
+          (player.failure ?? player.lastFailure)
             ? {
-                code: player.failure.code,
-                error: player.failure.detail,
-                suggestions: player.failure.suggestions,
+                code: (player.failure ?? player.lastFailure)!.code,
+                error: (player.failure ?? player.lastFailure)!.detail,
+                suggestions: (player.failure ?? player.lastFailure)!.suggestions,
+                // 结构化尝试轨迹与匹配结论：一键诊断面板逐条展示
+                attempts: ((player.failure ?? player.lastFailure)!.attempts ?? []).map((a) => ({
+                  sourceId: null,
+                  sourceName: a.sourceName,
+                  quality: a.quality ?? null,
+                  success: a.success,
+                  error: a.error,
+                  ms: a.ms,
+                })),
+                matchNote: (player.failure ?? player.lastFailure)!.matchNote,
               }
             : null
         }

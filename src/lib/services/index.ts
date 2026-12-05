@@ -768,6 +768,14 @@ export const resolveService = {
       // App 内独立运行：优先走用户授权的端侧 LX 音源脚本，
       // 失败再退回宿主内置的公开直链通道（星海 / GD / 网易官方）。
       const traces: string[] = [];
+      /**
+       * 结构化尝试记录（供「一键诊断」直接展示）。
+       * traces 是给人读的一句话摘要，attempts 是给 UI 逐条渲染的表格。
+       */
+      const tried: NonNullable<AppError["attempts"]> = [];
+      let matchNote: string | undefined;
+      const noteTried = (sourceName: string, okFlag: boolean, quality: string | null, error?: string, ms?: number) =>
+        tried.push({ sourceName, quality, success: okFlag, error, ms });
       const lxCode = pickAppActiveSourceCode(payload.musicInfo.platform);
       if (lxCode) {
         try {
@@ -797,9 +805,11 @@ export const resolveService = {
           return ok(resolved);
         } catch (e: any) {
           traces.push(`端侧音源失败：${e?.message || String(e)}`);
+          noteTried("端侧 LX 音源", false, payload.quality, e?.message || String(e));
         }
       } else {
         traces.push("App 内无已授权的端侧音源脚本");
+        noteTried("端侧 LX 音源", false, payload.quality, "无已启用的端侧音源脚本");
       }
 
       try {
@@ -811,8 +821,13 @@ export const resolveService = {
           return ok(directResolved);
         }
         traces.push(detail);
+        // 逐通道记录：用户能看到「星海超时 / GD 无直链」这类具体原因
+        for (const item of direct.trace) {
+          noteTried(`公开直链 · ${item.channel}`, item.ok, payload.quality, item.detail);
+        }
       } catch (e) {
         traces.push(e instanceof Error ? e.message : String(e));
+        noteTried("公开直链通道", false, payload.quality, e instanceof Error ? e.message : String(e));
       }
 
       /**
@@ -853,16 +868,22 @@ export const resolveService = {
               return ok(crossResolved);
             }
             traces.push(`跨平台换源：匹配到网易云「${outcome.match.musicInfo.name}」，但网易云通道解析失败`);
+            matchNote = `匹配到「${outcome.match.musicInfo.name} - ${outcome.match.musicInfo.artist}」（得分 ${outcome.match.score}），但网易云通道也未取到直链`;
           } else if (outcome.nearest) {
-            traces.push(
-              `跨平台换源：网易云最接近「${outcome.nearest.name} - ${outcome.nearest.artist}」（得分 ${outcome.nearest.score} < 60），不用翻唱冒充原唱`
-            );
+            const note = `网易云最接近「${outcome.nearest.name} - ${outcome.nearest.artist}」（得分 ${outcome.nearest.score} < 60），不用翻唱冒充原唱`;
+            traces.push(`跨平台换源：${note}`);
+            matchNote = note;
           } else {
             traces.push("跨平台换源：网易云目录未找到同一首歌");
+            matchNote = "网易云目录未找到同一首歌";
           }
         } catch (e) {
-          traces.push(`跨平台换源失败：${e instanceof Error ? e.message : String(e)}`);
+          const msg = e instanceof Error ? e.message : String(e);
+          traces.push(`跨平台换源失败：${msg}`);
+          matchNote = `跨平台匹配出错：${msg}`;
         }
+      } else {
+        matchNote = "该曲目本身就是网易云，无需跨平台匹配";
       }
 
       /**
@@ -878,7 +899,20 @@ export const resolveService = {
         ok: false,
         error: traces.join(" | "),
       });
-      return fail(null, traces.join(" | "));
+      /**
+       * 失败结果携带结构化诊断信息。
+       * 一键诊断面板据此逐条渲染「试过什么、各自怎么失败」，
+       * 用户不必描述现象，截图即可定位。
+       */
+      return {
+        ok: false,
+        data: null,
+        error: {
+          ...toAppError({ error: traces.join(" | ") || "所有音源均未返回可播放直链" }),
+          attempts: tried,
+          matchNote,
+        },
+      };
     }
     try {
       const json = await post<{
@@ -893,9 +927,35 @@ export const resolveService = {
       }>(API.resolve, payload, LIMIT.resolveTimeout);
 
       if (json.success && json.data?.url) return ok(json.data);
-      // 保留服务端的完整诊断信息
+      /**
+       * 保留服务端的完整诊断信息。
+       *
+       * 此前这里只做了 toAppError(json)，把服务端返回的 attempts 丢掉了 ——
+       * Web 端因此永远看不到「试过哪些音源、各自怎么失败」。
+       * 现在把 attempts 与建议一起透传到结构化错误里。
+       */
       const appErr = toAppError(json);
-      return { ok: false, data: null, error: { ...appErr, detail: json.error ?? appErr.detail } };
+      const serverAttempts = Array.isArray(json.attempts)
+        ? (json.attempts as Array<Record<string, unknown>>)
+            .filter((item) => item && typeof item === "object")
+            .map((item) => ({
+              sourceName: String(item.sourceName ?? "未知来源"),
+              quality: item.quality == null ? null : String(item.quality),
+              success: item.success === true,
+              error: item.error == null ? undefined : String(item.error),
+              ms: Number.isFinite(Number(item.ms)) ? Number(item.ms) : undefined,
+            }))
+        : [];
+      return {
+        ok: false,
+        data: null,
+        error: {
+          ...appErr,
+          detail: json.error ?? appErr.detail,
+          attempts: serverAttempts.length ? serverAttempts : undefined,
+          suggestions: json.suggestions?.length ? json.suggestions.map(String) : appErr.suggestions,
+        },
+      };
     } catch (e) {
       return fail(null, e);
     }

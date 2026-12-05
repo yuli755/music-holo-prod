@@ -1,8 +1,11 @@
 # Music Holo 歌曲信息采集与解析韧性 · 下一步方案
 
 日期：2026-12-05
-状态：**方案待确认，尚未修改任何业务代码**
+状态：**阶段 0–3 已实施（T32 真机验收待设备接入）**
 关联文档：[播放稳定性路线图](2026-11-26-playback-stability-roadmap.md)、[App 内部化设计](2026-10-31-app-internal-online-design.md)
+
+> 执行记录与证据见文末附录 B；决策确认（2026-12-05）：跨平台换源默认开启、
+> 内置多源脚本默认启用、缓存策略 6h/7d/200 条、本轮只做纯安卓端侧。
 
 ---
 
@@ -215,3 +218,96 @@ A 是用户直接描述的表象，B 是 APK 与 Web 的能力差，C 是失败�
 - 目录状态与错误展示：[src/hooks/useCatalog.ts](../../../src/hooks/useCatalog.ts)、[src/app/page.tsx](../../../src/app/page.tsx)
 - 播放失败放大：[src/hooks/usePlayer.ts](../../../src/hooks/usePlayer.ts)（`autoSkipOnFailure`）
 - 上一轮路线图：[2026-11-26-playback-stability-roadmap.md](2026-11-26-playback-stability-roadmap.md)
+
+---
+
+## 附录 B · 执行记录（2026-12-05）
+
+### B.1 任务状态
+
+| ID | 任务 | 状态 | 提交 / 证据 |
+|---|---|---|---|
+| T00 | 真机目录矩阵探针 | 桌面侧完成，**真机待设备** | `quality-verification/verify/probe-catalog-matrix.mjs`（node/device 双模式） |
+| T01 | 端侧诊断账本 + 导出 | 完成 | `src/lib/diagnosticLedger.ts`；设置 → 关于 → 运行诊断 |
+| T02 | 基线记录 | 完成 | 见 B.3 |
+| T10 | 多端点健康度 | 完成 | `src/lib/adapters/endpointHealth.ts`、`adapters/index.ts` |
+| T11 | 网易云请求指纹 | 完成 | `NE_HEADERS`（Referer/Origin/os=pc） |
+| T12 | 目录持久缓存 | 完成 | `src/lib/catalogCache.ts`（6h 新鲜 / 7d 陈旧 / 200 条 / 1.5MB） |
+| T13 | 元数据审计与补全 | 完成 | `src/lib/trackNormalize.ts`，`usePlayer.play` 接入 |
+| T14 | 失败可视化与重试 | 完成 | 搜索页「含缓存」提示 + 重试按钮；设置页清除缓存 |
+| T15 | 跨平台去重合并 | **本轮主动暂缓**（可选任务，避免隐藏真实候选，留待下一步评估） | — |
+| T20 | APK 跨平台换源 | 完成 | `services.resolve` App 分支 |
+| T21 | 直链通道健康度 | 完成 | `publicChannels.ts` 接入端点健康度 |
+| T22 | 解析结果缓存 | 完成 | `src/lib/resolveCache.ts`（8 分钟 / 60 条） |
+| T23 | 失败分级 | 完成 | `src/lib/failureClass.ts`，`usePlayer` 自动跳过条件化 |
+| T24 | 原生 ID 直构入参 | 覆盖于 T13（`toLxMusicInfo` 已有兜底 + 补全后重算） | — |
+| T30 | 纯函数单测 | 完成 | 新增 8 个套件，见 B.3 |
+| T31 | 解析矩阵探针 | 完成 | `quality-verification/verify/probe-resolve-matrix.mjs` |
+| T32 | 真机验收 | **阻塞：当前无设备连接**（`adb devices` 为空） | 验收清单见 B.4 |
+| T33 | 构建与产物 | 完成 | 见 B.3 |
+
+### B.2 本轮发现并修复的隐藏缺陷
+
+1. **Live 版可冒充录音室版**：版本标签不一致原为扣 25 分，实测仍达 70 分（阈值 60），
+   录音室原唱可能被替换成 Live 版。已改为**一票否决**（`matchScore.ts`）。
+2. **跨平台匹配召回不足**：只搜歌名时原唱常被翻唱淹没（「晴天」前 10 条全是翻唱）。
+   已改为「歌名」与「歌名 歌手」双查询并行、按 ID 去重后统一打分。
+3. **Gradle wrapper 相对路径失效**：`NoDefaultCurrentDirectoryInExePath` 生效的 Windows
+   上 `cmd /c gradlew.bat` 报「不是内部或外部命令」，打包实际不可用。已改绝对路径并在缺失时显式报错。
+4. **内置音源是空占位**：旧版本存储的内置源 `code` 为空，升级后不会自动刷新。
+   已改为升级时强制使用当前版本内置脚本（`appSources.ts`）。
+
+### B.3 验证证据
+
+- 单元测试：`npm test` 全部通过；本轮新增
+  `diagnosticLedger` 52、`endpointHealth` 24、`catalogCache` 24、`trackNormalize` 33、
+  `failureClass` 15、`resolveCache` 17、`appSources` 26、`matchScore` 27。
+- 类型检查：`npx tsc --noEmit` 通过。
+- 静态导出构建：`NEXT_OUTPUT_EXPORT=1 next build` 通过。
+- APK 构建：`node tools-windows/scripts/android/build-apk.mjs` 成功，
+  产物 `MusicHolo-08857c96-e4bcd2339d11-debug.apk`，
+  SHA-256 `e4bcd2339d1122d8e56739181874c232af882a59a84799daaf1f166f8f190e1d`。
+  （前一版 `MusicHolo-2fc59aeb-0b1c3e3bfa64-debug.apk` 为构建脚本修正前的产物，
+  两者前端内容一致，仅构建脚本不同。）
+- 目录矩阵探针（桌面，2 轮）：网易云搜索/榜单/详情 100%，QQ `shc` 100%、
+  `c.y.qq.com` 50%（500），酷狗/酷我 100%；星海 50%、GD br=320 50%、br=740 0%
+  —— 与通道健康度设计一致。
+- 解析矩阵探针（桌面）：网易云样本 **3/3 可播**；QQ 样本跨平台匹配
+  以「李荣浩」为样本 **2/2 命中**。
+
+### B.4 真机验收清单（设备接入后执行）
+
+```bash
+# 1. 安装本轮产物
+D:/SDK/APK/platform-tools/adb.exe install -r artifacts/android/MusicHolo-08857c96-e4bcd2339d11-debug.apk
+
+# 2. 目录矩阵（真机 WebView 网络路径，CapacitorHttp）
+D:/SDK/APK/platform-tools/adb.exe forward tcp:9222 localabstract:webview_devtools_remote_$(pid)
+node quality-verification/verify/probe-catalog-matrix.mjs device 9222 3
+
+# 3. 解析矩阵
+node quality-verification/verify/probe-resolve-matrix.mjs 1 李荣浩
+```
+
+真机观察项：
+
+1. 飞行模式冷启动 → 发现页/上次搜索应展示缓存内容并标注「缓存」。
+2. 弱网（限速 3G）搜索 → 单平台失败应保留其他平台结果，并出现「重试」。
+3. 干净安装（无用户音源）→ 内置源默认启用，网易云曲目可播。
+4. QQ/酷狗/酷我 曲目 → 命中跨平台换源时提示「已切换音源」。
+5. 断网播放队列 → 不应连续自动跳歌；应停在当前曲目并提示重试。
+6. 设置 → 关于 → 运行诊断 → 导出：确认 JSON 不含完整直链与账号信息。
+
+### B.5 已知边界与遗留
+
+1. **网易云匿名目录缺周杰伦曲目**：`cloudsearch` 对匿名请求不返回其原唱
+   （「晴天」「稻香」「七里香」均为翻唱占位），因此跨平台换源对这类曲目
+   无法命中。属平台侧授权/检索限制，非代码缺陷；其他歌手正常（已验证）。
+   后续如需覆盖，只能引入其他目录源（例如用 QQ/酷狗目录反向查网易云 ID），
+   涉及新增外部依赖，需单独立项确认。
+2. **仓库 lint 基线非零**：`npx eslint .` 存在 5 个**本轮之前就存在**的错误
+   （`page.tsx:380`、`LocalPlayerApp.tsx:55`、`useTapLayer.ts:26/27` 的
+   React Compiler 规则，以及 `native-bridge.js` 的规则定义缺失）。
+   本轮改动文件单独 lint 通过；修复这些需要独立重构，未混入本次变更。
+3. **T15 跨平台去重** 主动暂缓：合并同名跨平台结果会隐藏真实候选，
+   需要单独的交互设计（如分组展示）再实施。

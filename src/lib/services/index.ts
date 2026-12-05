@@ -153,6 +153,22 @@ export interface ServiceResult<T> {
   cached?: boolean;
 }
 
+/**
+ * 歌词实际来源。
+ *
+ * 跨平台回退后，「歌词是哪来的」对用户有意义：网易云没有的曲目，
+ * 歌词可能来自 QQ 或酷狗。UI 需要据此标注，避免用户误以为
+ * 平台写错了。
+ */
+export type LyricSourceId = "own" | "qq" | "kugou" | "netease-lookup";
+
+export const LYRIC_SOURCE_LABEL: Record<LyricSourceId, string> = {
+  own: "本平台",
+  qq: "QQ音乐",
+  kugou: "酷狗音乐",
+  "netease-lookup": "网易云匹配",
+};
+
 const ok = <T>(data: T): ServiceResult<T> => ({ ok: true, data });
 const okCached = <T>(data: T): ServiceResult<T> => ({ ok: true, data, cached: true });
 const fail = <T>(data: T, e: unknown, code?: AppError["code"]): ServiceResult<T> => ({
@@ -560,8 +576,8 @@ export const catalogService = {
   async lyric(
     musicInfo: MusicInfo,
     sourceId?: number | null
-  ): Promise<ServiceResult<{ lyric: string; tlyric: string; yrc: string }>> {
-    const empty = { lyric: "", tlyric: "", yrc: "" };
+  ): Promise<ServiceResult<{ lyric: string; tlyric: string; yrc: string; source?: LyricSourceId }>> {
+    const empty = { lyric: "", tlyric: "", yrc: "", source: undefined as LyricSourceId | undefined };
     try {
       if (APP_INTERNAL) {
         /**
@@ -600,7 +616,7 @@ export const catalogService = {
             const own = await ownAdapter.getLyric(nativeId);
             if (own?.lyric) {
               noteLyric("own", true, own.lyric.length);
-              return ok({ lyric: own.lyric, tlyric: own.tlyric ?? "", yrc: own.yrc ?? "" });
+              return ok({ lyric: own.lyric, tlyric: own.tlyric ?? "", yrc: own.yrc ?? "", source: "own" as LyricSourceId });
             }
             noteLyric("own", false, 0);
           } catch {
@@ -629,7 +645,7 @@ export const catalogService = {
             const got = await fetchLyricFromProvider(item.provider, item.id);
             if (got?.lyric) {
               noteLyric(item.provider, true, got.lyric.length);
-              return ok({ lyric: got.lyric, tlyric: got.tlyric ?? "", yrc: got.yrc ?? "" });
+              return ok({ lyric: got.lyric, tlyric: got.tlyric ?? "", yrc: got.yrc ?? "", source: item.provider as LyricSourceId });
             }
             noteLyric(item.provider, false, 0);
           } catch {
@@ -651,7 +667,7 @@ export const catalogService = {
             const ne = await PLATFORM_ADAPTERS.netease.getLyric?.(hit.id);
             if (ne?.lyric) {
               noteLyric("netease-lookup", true, ne.lyric.length);
-              return ok({ lyric: ne.lyric, tlyric: ne.tlyric ?? "", yrc: ne.yrc ?? "" });
+              return ok({ lyric: ne.lyric, tlyric: ne.tlyric ?? "", yrc: ne.yrc ?? "", source: "netease-lookup" as LyricSourceId });
             }
           }
           noteLyric("netease-lookup", false, 0);
@@ -666,10 +682,19 @@ export const catalogService = {
         lyric?: string;
         tlyric?: string;
         yrc?: string;
+        source?: string;
         error?: string;
       }>(API.lyric, { musicInfo, sourceId: sourceId ?? null }, 15_000);
+      const webSource = (json as { source?: string }).source;
       return json.success
-        ? ok({ lyric: json.lyric ?? "", tlyric: json.tlyric ?? "", yrc: json.yrc ?? "" })
+        ? ok({
+            lyric: json.lyric ?? "",
+            tlyric: json.tlyric ?? "",
+            yrc: json.yrc ?? "",
+            source: (webSource && webSource in LYRIC_SOURCE_LABEL ? webSource : undefined) as
+              | LyricSourceId
+              | undefined,
+          })
         : fail(empty, json.error);
     } catch (e) {
       return fail(empty, e);

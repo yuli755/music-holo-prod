@@ -9,7 +9,7 @@ import { toMusicInfo, trackKey, type PlayMode, type QualityKey } from "@/lib/pla
 import { auditTrack, ensurePlayableTrack } from "@/lib/trackNormalize";
 import { classifyFailure, shouldAutoSkip, globalFailureMessage } from "@/lib/failureClass";
 import { dedupeQueue as dedupeQueueTracks, pickFreshTracks } from "@/lib/queueUtils";
-import { catalogService, libraryService, resolveService } from "@/lib/services";
+import { catalogService, libraryService, resolveService, type LyricSourceId } from "@/lib/services";
 import { attachCharTimings, mergeLyrics } from "@/lib/lrcParser";
 import { API, MESSAGE } from "@/lib/constants";
 import { PLATFORM_MAP } from "@/lib/platforms";
@@ -169,6 +169,8 @@ export function usePlayer(deps: PlayerDeps) {
   const [quality, setQuality] = useState<QualityKey>("320k");
   const [queue, setQueueState] = useState<RawPlatformTrack[]>([]);
   const [lyrics, setLyrics] = useState<LyricLine[]>([]);
+  /** 歌词实际来源（跨平台回退时 UI 标注用；null 表示未知/未加载） */
+  const [lyricSource, setLyricSource] = useState<LyricSourceId | null>(null);
   const [failure, setFailure] = useState<(AppError & { raw?: unknown }) | null>(null);
   /** 无感换源阶段，供播放器轻量反馈与真机验收观测。 */
   const [recoveryState, setRecoveryState] = useState<"idle" | "recovering" | "failed">("idle");
@@ -1058,6 +1060,8 @@ export function usePlayer(deps: PlayerDeps) {
     const res = await catalogService.lyric(info, sourceId);
     if (infoRef.current?.id !== info.id) return; // 已切歌，丢弃过期响应
     setLyrics(res.ok ? attachCharTimings(mergeLyrics(res.data.lyric, res.data.tlyric), res.data.yrc) : []);
+    // 跨平台歌词来源：标注「歌词来自 QQ/酷狗」，让用户理解为什么这个平台有词
+    setLyricSource(res.ok ? (res.data.source ?? null) : null);
   }, []);
 
   /* ---------------- 预解析下一批（移动端后台连播） ---------------- */
@@ -1776,6 +1780,8 @@ export function usePlayer(deps: PlayerDeps) {
     quality,
     queue,
     lyrics,
+    /** 歌词来源（"qq" / "kugou" / "netease-lookup" 表示跨平台取词） */
+    lyricSource,
     failure,
     recoveryState,
     failedKeys,

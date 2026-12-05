@@ -2141,6 +2141,7 @@ export default function MusicHoloApp() {
         sourceName={player.resolved?.sourceName || sourceName}
         actualQuality={player.resolved?.quality ?? null}
         engine={player.resolved?.engine ?? null}
+        lyricSource={player.lyricSource}
         isFav={isCurrentFav}
         onTogglePlay={player.toggle}
         onPrev={() => player.step(-1)}

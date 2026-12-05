@@ -91,6 +91,11 @@ interface LyricStageProps {
   actualQuality?: string | null;
   /** 解析引擎 */
   engine?: string | null;
+  /**
+   * 歌词来源。跨平台回退时可能是 "qq" / "kugou" / "netease-lookup"，
+   * 需要在 UI 上标注 —— 否则用户会疑惑「网易云的歌怎么是酷狗的歌词」。
+   */
+  lyricSource?: "own" | "qq" | "kugou" | "netease-lookup" | null;
   isFav: boolean;
   onTogglePlay: () => void;
   onPrev: () => void;
@@ -159,8 +164,8 @@ export default function LyricStage(props: LyricStageProps) {
     isPlaying,
     isResolving,
     sourceName,
-    isFav,
-    onTogglePlay,
+    lyricSource,
+    isFav,    onTogglePlay,
     onPrev,
     onNext,
     onSeek,
@@ -1033,7 +1038,15 @@ export default function LyricStage(props: LyricStageProps) {
               aria-label="打开歌词详情"
             >
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[11px] font-semibold text-white/90">正在播放</span>
+                <span className="flex items-center gap-1.5">
+                  <span className="block truncate text-[11px] font-semibold text-white/90">正在播放</span>
+                  {/* 跨平台歌词标注：本平台歌词不标注，避免噪音 */}
+                  {lyricSource === "qq" || lyricSource === "kugou" || lyricSource === "netease-lookup" ? (
+                    <span className="shrink-0 rounded-full border border-white/25 bg-white/10 px-1.5 py-[1px] text-[9px] font-medium text-white/80">
+                      歌词来自 {lyricSource === "qq" ? "QQ音乐" : lyricSource === "kugou" ? "酷狗" : "网易云匹配"}
+                    </span>
+                  ) : null}
+                </span>
                 <span className="block truncate text-sm font-bold text-white">{activeIndex >= 0 ? lyrics[activeIndex]?.text : "等待歌词…"}</span>
               </span>
             </button>

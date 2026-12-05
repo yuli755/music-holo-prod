@@ -1067,7 +1067,17 @@ export default function LyricStage(props: LyricStageProps) {
                 </HoloErrorBoundary>
               </div>
             ) : (
-              <div
+              <>
+                {/* 歌词详情层的来源标注：用户在详情层停留时间最长，
+                    更需要知道词是不是来自别的平台 */}
+                {lyricSource === "qq" || lyricSource === "kugou" || lyricSource === "netease-lookup" ? (
+                  <div className="relative z-10 mb-1 flex justify-end px-1">
+                    <span className="rounded-full border border-white/20 bg-black/25 px-2 py-0.5 text-[9px] font-medium text-white/75 backdrop-blur-sm">
+                      歌词来自 {lyricSource === "qq" ? "QQ音乐" : lyricSource === "kugou" ? "酷狗" : "网易云匹配"}
+                    </span>
+                  </div>
+                ) : null}
+                <div
                 ref={scrollRef}
                 onClick={(e) => {
                   if (e.target === e.currentTarget) onTogglePlay();
@@ -1162,6 +1172,7 @@ export default function LyricStage(props: LyricStageProps) {
                   })
                 )}
               </div>
+                </>
             )}
           </div>
         )}

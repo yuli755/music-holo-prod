@@ -279,7 +279,7 @@ A 是用户直接描述的表象，B 是 APK 与 Web 的能力差，C 是失败�
 
 ```bash
 # 1. 安装本轮产物
-D:/SDK/APK/platform-tools/adb.exe install -r artifacts/android/MusicHolo-08857c96-e4bcd2339d11-debug.apk
+D:/SDK/APK/platform-tools/adb.exe install -r artifacts/android/MusicHolo-03ee29ef-3f794338bc1f-debug.apk
 
 # 2. 目录矩阵（真机 WebView 网络路径，CapacitorHttp）
 D:/SDK/APK/platform-tools/adb.exe forward tcp:9222 localabstract:webview_devtools_remote_$(pid)
@@ -330,5 +330,6 @@ node quality-verification/verify/probe-resolve-matrix.mjs 1 李荣浩
 `npx eslint .` **0 error**；`tsc --noEmit` 通过；
 Web API 冒烟（搜索 4 平台各 3 条、榜单、歌词、身份校验拒绝错 ID）正常。
 
-APK 产物：`MusicHolo-e5029eb9-6fe9ebccbfbf-debug.apk`，
-SHA-256 `6fe9ebccbfbf9b66d0bda39f2f0baaf0f0e92415ada770d4fc79a501dfc996cd`。
+APK 产物：`MusicHolo-03ee29ef-3f794338bc1f-debug.apk`，
+SHA-256 `3f794338bc1fe7792bcb339406c7bc3e7a8182cb9ed7177974be5eec7ad92c52`（含解析失败诊断记录）。
+此前两轮产物依次为 `MusicHolo-e5029eb9-…`、`MusicHolo-08857c96-…`，前端内容逐轮收敛。

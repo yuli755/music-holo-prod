@@ -13,7 +13,7 @@ import { cacheKey, readCached, writeCached, clearCatalogCache } from "@/lib/cata
 import { resolveCacheKey, loadResolveCached, saveResolveCached } from "@/lib/resolveCache";
 import { builtinAppSource, normalizeAppSources, pickActiveSourceCode } from "@/lib/appSources";
 import { fetchLyricFromProvider } from "@/lib/adapters/lyricProviders";
-import { fetchKugouArtist } from "@/lib/adapters/kugouArtist";
+import { fetchKugouArtist, fetchKugouAlbumTracks } from "@/lib/adapters/kugouArtist";
 import { normalizeTitle } from "@/lib/matchScore";
 import { sharedInflight } from "@/lib/inflight";
 import { recordDiagnostic } from "@/lib/diagnosticLedger";
@@ -356,6 +356,14 @@ export const catalogService = {
                 duration: song.duration,
                 nativeParams: { hash: song.hash, songmid: song.hash, albumId: song.albumId },
               })),
+              // 酷狗专辑列表：此前酷狗回退的歌手页没有「专辑」页签内容
+              albums: kg.albums.map((album) => ({
+                id: album.id,
+                name: album.name,
+                cover: album.cover,
+                size: album.size,
+                publishTime: album.publishTime,
+              })),
               source: "kugou",
             });
           }
@@ -475,11 +483,31 @@ export const catalogService = {
     const empty: RawPlatformTrack[] = [];
     try {
       if (APP_INTERNAL) {
+        /**
+         * 专辑曲目双来源：网易云 → 酷狗。
+         *
+         * 歌手页回退到酷狗时，专辑 id 也是酷狗的；若只查网易云，
+         * 点开专辑必然为空。这里按「先网易云、无结果再酷狗」的顺序，
+         * 两个来源的 id 不会冲突（数字 id vs 数字 id，但请求的是不同上游）。
+         */
         const { data, cached } = await cachedCatalog(
           cacheKey("netease", "albumTracks", albumId),
           "netease",
           "albumTracks",
-          async () => (await PLATFORM_ADAPTERS.netease.getAlbumTracks?.(albumId)) ?? empty,
+          async () => {
+            const ne = (await PLATFORM_ADAPTERS.netease.getAlbumTracks?.(albumId)) ?? [];
+            if (ne.length) return ne;
+            const kg = await fetchKugouAlbumTracks(albumId);
+            return kg.map((song) => ({
+              id: song.id,
+              platformId: "kugou" as const,
+              name: song.name,
+              artists: song.singer ? [{ name: song.singer }] : [],
+              album: { id: song.albumId, name: "" },
+              duration: song.duration,
+              nativeParams: { hash: song.id, songmid: song.id, albumId: song.albumId },
+            }));
+          },
           (list) => Array.isArray(list) && list.length > 0
         );
         return cached ? okCached(data) : ok(data);

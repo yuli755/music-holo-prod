@@ -27,6 +27,7 @@ export interface KugouArtistProfile {
   musicSize: number;
   albumSize: number;
   hotSongs: Array<{ hash: string; name: string; duration: number; albumId: string }>;
+  albums: Array<{ id: string; name: string; cover: string; size: number; publishTime: number }>;
 }
 
 const UA =
@@ -74,6 +75,7 @@ export function normalizeArtistInfo(data: any, fallbackName = ""): KugouArtistPr
     musicSize: Number(data.songcount) || 0,
     albumSize: Number(data.albumcount) || 0,
     hotSongs: [],
+    albums: [],
   };
 }
 
@@ -88,6 +90,25 @@ export function normalizeHotSongs(list: unknown): KugouArtistProfile["hotSongs"]
       albumId: String(item?.album_id ?? "").trim(),
     }))
     .filter((song) => song.hash && song.name);
+}
+
+/** 规范化歌手专辑列表（酷狗 /singer/album） */
+export function normalizeAlbums(list: unknown): KugouArtistProfile["albums"] {
+  const items = Array.isArray(list) ? list : [];
+  return items
+    .map((item: any) => {
+      // publishtime 形如 "2024-10-18 00:00:00"
+      const published = String(item?.publishtime || "");
+      const ts = published ? Date.parse(published.replace(" ", "T")) : 0;
+      return {
+        id: String(item?.albumid ?? "").trim(),
+        name: String(item?.albumname ?? "").trim(),
+        cover: kugouImage(item?.imgurl),
+        size: Number(item?.songcount) || 0,
+        publishTime: Number.isFinite(ts) ? ts : 0,
+      };
+    })
+    .filter((album) => album.id && album.name);
 }
 
 /* ============================ 网络（失败即 null） ============================ */
@@ -122,17 +143,48 @@ export async function fetchKugouArtist(name: string): Promise<KugouArtistProfile
   const singer = pickSinger(search?.data, keyword);
   if (!singer) return null;
 
-  const [info, songs] = await Promise.all([
+  const [info, songs, albums] = await Promise.all([
     getJsonSafe(`http://mobilecdn.kugou.com/api/v3/singer/info?singerid=${encodeURIComponent(singer.id)}`),
     getJsonSafe(
       `http://mobilecdn.kugou.com/api/v3/singer/song?singerid=${encodeURIComponent(
         singer.id
       )}&page=1&pagesize=20&sort=1`
     ),
+    getJsonSafe(
+      `http://mobilecdn.kugou.com/api/v3/singer/album?singerid=${encodeURIComponent(singer.id)}&page=1&pagesize=12`
+    ),
   ]);
 
   const profile = normalizeArtistInfo(info?.data, singer.name);
   if (!profile) return null;
   profile.hotSongs = normalizeHotSongs(songs?.data?.info);
+  profile.albums = normalizeAlbums(albums?.data?.info);
   return profile;
+}
+
+/** 酷狗专辑曲目（歌手页「专辑」页签使用） */
+export async function fetchKugouAlbumTracks(
+  albumId: string
+): Promise<Array<{ id: string; name: string; duration: number; albumId: string; singer: string }>> {
+  const id = String(albumId || "").trim();
+  if (!id) return [];
+  const data = await getJsonSafe(
+    `http://mobilecdn.kugou.com/api/v3/album/song?albumid=${encodeURIComponent(id)}&page=1&pagesize=50&version=0`
+  );
+  const items = data?.data?.info;
+  return normalizeAlbumTracks(items);
+}
+
+/** 规范化专辑曲目；字段名与搜索结果一致（hash/songname/duration/album_id） */
+export function normalizeAlbumTracks(list: unknown) {
+  const items = Array.isArray(list) ? list : [];
+  return items
+    .map((item: any) => ({
+      id: String(item?.hash ?? "").trim(),
+      name: String(item?.songname || item?.filename || "").trim(),
+      duration: Number(item?.duration) || 0,
+      albumId: String(item?.album_id ?? "").trim(),
+      singer: String(item?.singername || "").trim(),
+    }))
+    .filter((song) => song.id && song.name);
 }

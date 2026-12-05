@@ -22,16 +22,41 @@
 <div class="wrap">
   <h1>Music Holo · 移动端高保真原型</h1>
   <p class="lead">
-    覆盖产品全部页面：4 个主视图、2 个内容页、1 个播放舞台、7 个弹层。<br>
-    配色与现有设计令牌一致（红韵 #c20c0c / 紫 #9872ff / 青 #42d9ff）。
+    17 个文件 · 78 屏，按「产品已实现的入口」逐项对齐：8 个视图、发现页 9 个模块、播放舞台、16 个弹层、6 类运行态。<br>
+    配色与现有设计令牌一致（红韵 #c20c0c / 紫 #9872ff / 青 #42d9ff）。覆盖核对见
+    <code>project-documentation/docs/plans/2026-12-06-prototype-coverage-matrix.md</code>。
   </p>
 
   <div class="idx">
-    <a href="stage-ink.html" style="border-left-color:#8b7355">
-      <div class="n" style="color:#8b7355">STAGE</div>
-      <div class="t">墨境 · 水墨歌词</div>
-      <div class="d">东方水墨意境：fbm 噪声绘出正在洇开的浓墨与飞白，宋体歌词分三层带真实墨晕，朱砂落款。三套纸墨配色可切</div>
-      <div class="c">WebGL · 无需额外依赖</div>
+    <a href="17-playlist-inline.html" style="border-left-color:#e84b61">
+      <div class="n" style="color:#e84b61">17 · 最新</div>
+      <div class="t">我的歌单 · 创建 / 导入 展开态</div>
+      <div class="d">真实实现是内联展开：虚线按钮原位长出输入框，回车提交、Esc 收起；导入结果就地反馈</div>
+      <div class="c">2 屏</div>
+    </a>
+    <a href="16-runtime-states.html" style="border-left-color:#f59e0b">
+      <div class="n" style="color:#f59e0b">16 · 最新</div>
+      <div class="t">运行态：断网 / 更新 / 待重试</div>
+      <div class="d">断网顶条（播放不断）、新版本就绪浮条、联网后待重试队列 —— 全局失败与单曲失败分开呈现</div>
+      <div class="c">3 屏</div>
+    </a>
+    <a href="15-discover-complete.html" style="border-left-color:#c20c0c">
+      <div class="n" style="color:#c20c0c">15 · 最新</div>
+      <div class="t">发现页补全</div>
+      <div class="d">轮播横幅（多张 + 指示点）、六格快捷入口、猜你喜欢（含冷启动）、每日博客、风格猜你喜欢</div>
+      <div class="c">3 屏</div>
+    </a>
+    <a href="14-product-vs-netease.html" style="border-left-color:#10b981">
+      <div class="n" style="color:#10b981">14 · 最新</div>
+      <div class="t">复刻取舍三页</div>
+      <div class="d">和网易云有什么不同（对比页）、音质四档全免费面板、关于·承诺清单 —— 只复刻好体验，明确剔除广告/会员墙/试听限制</div>
+      <div class="c">3 屏 · 深色 + 浅色</div>
+    </a>
+    <a href="13-netease-faithful.html" style="border-left-color:#e8343f">
+      <div class="n" style="color:#e8343f">13 · 最新</div>
+      <div class="t">网易云结构复刻（去商业化版）</div>
+      <div class="d">首页 / 黑胶唱片 / 全屏封面 / 歌词舞台。结构照搬，VIP 横幅、Soul 广告、"免费听"角标、"免/续时长"限制标签全部删除</div>
+      <div class="c">4 屏 · 390×844</div>
     </a>
     <a href="12-stage-v2.html" style="border-left-color:#a06bff">
       <div class="n" style="color:#a06bff">STAGE v2</div>
@@ -44,12 +69,6 @@
       <div class="t">交互细节</div>
       <div class="d">拖拽排序、Toast 三种语义、下拉刷新、相似歌曲、歌手专区详情、试听台展开态</div>
       <div class="c">6 屏</div>
-    </a>
-    <a href="stage-3d-immersive.html" style="border-left-color:#3fa9ff">
-      <div class="n" style="color:#3fa9ff">STAGE</div>
-      <div class="t">沉浸式 3D 歌词空间</div>
-      <div class="d">真实 WebGL 场景：歌词环绕听众排布，相机随音乐环绕推拉，纵深光带 + 星尘 + 辉光后期，可切换三套配色</div>
-      <div class="c">需先运行 setup-vendor.mjs</div>
     </a>
     <a href="5-discover-all.html" style="border-left-color:#c20c0c">
       <div class="n">05</div>

@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Holo · 运行态原型（断网 / 更新 / 离线可用 / 待重试）</title>
+<link rel="stylesheet" href="proto.css">
+<style>
+/* ==========================================================
+   运行态补全：对应 src/components/PwaPrompts.tsx 与
+   播放器的失败恢复链路。这些状态在真实 App 里都会出现，
+   但原型集一屏都没有画过。
+   ========================================================== */
+
+/* ---------- 离线顶条 ---------- */
+.offbar{
+  flex-shrink:0;height:28px;display:flex;align-items:center;justify-content:center;gap:6px;
+  background:#f59e0b;color:#fff;font-size:10.5px;font-weight:600;
+}
+.offbar svg{width:13px;height:13px;flex-shrink:0}
+
+/* ---------- 缓存提示条 ---------- */
+.cache-note{
+  margin:10px 12px 0;padding:8px 11px;border-radius:11px;
+  background:#fff8ec;border:1px solid #fbe3bb;
+  font-size:10.5px;line-height:1.5;color:#8a5a00;display:flex;gap:7px;align-items:flex-start;
+}
+.cache-note svg{width:13px;height:13px;flex-shrink:0;margin-top:1px}
+.cache-note b{font-weight:700}
+.cache-note .t{font-size:9.5px;opacity:.75;display:block;margin-top:2px}
+
+/* ---------- 底部浮条（更新 / 安装） ---------- */
+.floatbar{
+  position:absolute;left:12px;right:12px;z-index:45;
+  display:flex;align-items:center;gap:9px;padding:10px 11px;border-radius:15px;
+  background:rgba(27,29,43,.96);backdrop-filter:blur(20px);color:#fff;
+  box-shadow:0 10px 30px rgba(11,13,26,.34),0 0 0 1px rgba(255,255,255,.08) inset;
+}
+.floatbar.update{bottom:132px}
+.floatbar.install{bottom:132px}
+.floatbar .fic{
+  width:30px;height:30px;border-radius:10px;display:grid;place-items:center;flex-shrink:0;
+  background:rgba(66,217,255,.16);color:#6ee7ff;
+}
+.floatbar.install .fic{background:linear-gradient(135deg,#ff1e42,#e6005c 55%,#6710db);color:#fff}
+.floatbar .fic svg{width:15px;height:15px}
+.floatbar .ftx{flex:1;min-width:0}
+.floatbar .ftx b{display:block;font-size:12px;font-weight:700;line-height:1.3}
+.floatbar .ftx span{display:block;font-size:10px;color:rgba(255,255,255,.56);margin-top:2px;line-height:1.4}
+.floatbar .go{
+  flex-shrink:0;border:0;border-radius:10px;cursor:pointer;font-family:inherit;
+  background:#fff;color:#1b1d2b;font-size:11px;font-weight:800;padding:6px 11px;
+}
+.floatbar .x{flex-shrink:0;color:rgba(255,255,255,.42);display:grid;place-items:center;cursor:pointer}
+.floatbar .x svg{width:13px;height:13px}
+
+/* ---------- 队列里的待重试 ---------- */
+.q-retry{
+  display:inline-flex;align-items:center;gap:3px;flex-shrink:0;
+  background:#fff8ec;color:#b45309;border:1px solid #fbe3bb;
+  border-radius:9px;padding:1px 6px 1px 4px;font-size:9px;font-weight:700;
+}
+.q-retry svg{width:10px;height:10px}
+.q-retry.wait{background:#f2f4f9;color:#707487;border-color:#e4e6ef}
+.track .t1 .name{max-width:118px}
+
+/* ---------- 恢复条 ---------- */
+.back-online{
+  margin:10px 12px 0;padding:9px 11px;border-radius:11px;
+  background:#eefaf4;border:1px solid #cdeee4;
+  font-size:10.5px;line-height:1.5;color:#1f7a66;display:flex;gap:7px;align-items:center;
+}
+.back-online svg{width:14px;height:14px;flex-shrink:0}
+.back-online .act{
+  margin-left:auto;flex-shrink:0;border:0;border-radius:9px;cursor:pointer;font-family:inherit;
+  background:#10b981;color:#fff;font-size:10px;font-weight:800;padding:5px 10px;
+}
+
+/* ---------- 说明 ---------- */
+.why{width:330px;flex-shrink:0;padding-top:6px}
+.why h2{font-size:14px;margin:0 0 12px}
+.why .it{background:#fff;border-radius:12px;padding:11px 13px;margin-bottom:9px;box-shadow:var(--shadow);border-left:3px solid #f59e0b}
+.why .it.ok{border-left-color:#10b981}
+.why .it b{display:block;font-size:11.5px;font-weight:800;margin-bottom:4px}
+.why .it span{display:block;font-size:10.5px;line-height:1.62;color:var(--ink-3)}
+.why .it .src{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:9.5px;color:#7b5bd6;background:#f6f3ff;border-radius:5px;padding:1px 5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>运行态原型 · 断网 / 更新 / 待重试</h1>
+  <p class="lead">
+    产品在真机上最常见的三个「非正常态」，原型集之前全部缺失：断网顶部黄条、新版本就绪浮条、队列里等待重试的曲目。<br>
+    三者都已在代码里实现（<code>PwaPrompts.tsx</code> + <code>usePlayer</code> 的失败分类），这里只补可视化。
+  </p>
+
+  <div class="section-title">① 断网：正在播放的继续，切歌需联网</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>✕ 无网络 ▮▮▮ 62%</span></div>
+        <div class="offbar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 2l20 20"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M5 12.5a9.5 9.5 0 0 1 3-1.9"/><path d="M2 9a15 15 0 0 1 4.2-2.4"/><path d="M13.2 6.2A15 15 0 0 1 22 9"/></svg>
+          网络已断开 · 正在播放的歌曲会继续，切歌需联网
+        </div>
+        <div class="body">
+          <div class="topbar">
+            <div class="searchrow">
+              <div class="logo">H</div>
+              <div class="searchbox">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input placeholder="搜索歌曲、歌手" readonly>
+              </div>
+              <button class="iconbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
+            </div>
+            <div class="tabs under">
+              <button class="tab on">推荐</button>
+              <button class="tab">排行榜</button>
+              <button class="tab">歌单广场</button>
+              <button class="tab">歌手</button>
+              <button class="tab">风格</button>
+            </div>
+          </div>
+
+          <div class="cache-note">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            <span>
+              <b>显示的是本机缓存</b> · 4 小时前更新
+              <span class="t">联网后自动刷新；当前可浏览已缓存的歌曲与歌单</span>
+            </span>
+          </div>
+
+          <div class="card" style="margin-top:10px">
+            <div class="card-hd"><h3>本机已缓存</h3><button class="more">管理 ›</button></div>
+            <div class="track"><span class="idx">01</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat wy">网易云</b><span class="name">晴天</span></span><span class="t2"><span class="txt">周杰伦 · 已下载</span></span></span></div>
+            <div class="track"><span class="idx">02</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat qq">QQ</b><span class="name">十年</span></span><span class="t2"><span class="txt">陈奕迅 · 已下载</span></span></span></div>
+            <div class="track"><span class="idx">03</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat kg">酷狗</b><span class="name">年少有为</span></span><span class="t2"><span class="txt">李荣浩 · 目录缓存</span></span></span></div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><h3>本地音乐</h3><button class="more">38 首 ›</button></div>
+            <div style="padding:0 14px 14px;font-size:10.5px;color:var(--ink-4);line-height:1.6">
+              断网时自动接管播放来源，不需要手动切换。
+            </div>
+          </div>
+        </div>
+        <div class="player">
+          <div class="pbar">
+            <span class="cov"></span>
+            <span class="pm"><div class="pt">晴天</div><div class="ps">网易云 · 无损 FLAC · 本机</div></span>
+            <span class="pctrl"><button class="pp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button></span>
+          </div>
+          <div class="progress"><span>1:23</span><div class="bar"><i style="width:31%"></i></div><span>4:29</span></div>
+        </div>
+        <div class="nav">
+          <button class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m15 9-2 5-5 2 2-5z"/></svg>发现</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V9m5 10V5m5 14v-7m5 7V8"/></svg>音乐库</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/></svg>我的</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>设置</button>
+        </div>
+      </div></div>
+      <div class="ph-label">断网态 · 缓存可见 + 播放不断</div>
+      <div class="ph-note">顶条不遮挡底部控制，切歌时才提示需要联网</div>
+    </div>
+
+    <!-- 更新 + 安装浮条 -->
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▲ 5G ▮▮▮ 82%</span></div>
+        <div class="body">
+          <div class="topbar">
+            <div class="searchrow">
+              <div class="logo">H</div>
+              <div class="searchbox">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input placeholder="搜索歌曲、歌手" readonly>
+              </div>
+              <button class="iconbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
+            </div>
+            <div class="tabs under">
+              <button class="tab on">推荐</button>
+              <button class="tab">排行榜</button>
+              <button class="tab">歌单广场</button>
+              <button class="tab">歌手</button>
+              <button class="tab">风格</button>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:12px">
+            <div class="card-hd"><h3>推荐歌单</h3><button class="more">更多 ›</button></div>
+            <div class="mgrid">
+              <div class="mcard"><div class="mimg"></div><div class="mname">华语流行精选</div><div class="msub">128 万播放</div></div>
+              <div class="mcard"><div class="mimg"></div><div class="mname">深夜独处时刻</div><div class="msub">96 万播放</div></div>
+              <div class="mcard"><div class="mimg"></div><div class="mname">通勤路上</div><div class="msub">73 万播放</div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><h3>热门歌手</h3><button class="more">更多 ›</button></div>
+            <div style="display:flex;gap:14px;padding:0 14px 16px;overflow:hidden">
+              <div style="text-align:center;flex-shrink:0"><div style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#dfe3f0,#eef0f8)"></div><div style="font-size:10px;font-weight:600;margin-top:6px;color:#3d4053">周杰伦</div></div>
+              <div style="text-align:center;flex-shrink:0"><div style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#dfe3f0,#eef0f8)"></div><div style="font-size:10px;font-weight:600;margin-top:6px;color:#3d4053">李荣浩</div></div>
+              <div style="text-align:center;flex-shrink:0"><div style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#dfe3f0,#eef0f8)"></div><div style="font-size:10px;font-weight:600;margin-top:6px;color:#3d4053">陈奕迅</div></div>
+              <div style="text-align:center;flex-shrink:0"><div style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#dfe3f0,#eef0f8)"></div><div style="font-size:10px;font-weight:600;margin-top:6px;color:#3d4053">邓紫棋</div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 更新浮条 -->
+        <div class="floatbar update">
+          <span class="fic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></span>
+          <div class="ftx">
+            <b>新版本已就绪</b>
+            <span>刷新后生效 · 不会打断正在播放的歌</span>
+          </div>
+          <button class="go">刷新</button>
+          <span class="x"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg></span>
+        </div>
+
+        <div class="player">
+          <div class="pbar">
+            <span class="cov"></span>
+            <span class="pm"><div class="pt">晴天</div><div class="ps">网易云 · 无损 FLAC</div></span>
+            <span class="pctrl"><button class="pp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button></span>
+          </div>
+          <div class="progress"><span>1:23</span><div class="bar"><i style="width:31%"></i></div><span>4:29</span></div>
+        </div>
+        <div class="nav">
+          <button class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m15 9-2 5-5 2 2-5z"/></svg>发现</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V9m5 10V5m5 14v-7m5 7V8"/></svg>音乐库</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/></svg>我的</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>设置</button>
+        </div>
+      </div></div>
+      <div class="ph-label">更新提示浮条</div>
+      <div class="ph-note">只在用户点「刷新」时才重载，绝不打断播放</div>
+    </div>
+
+    <!-- 待重试队列 -->
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▲ 5G ▮▮▮ 82%</span></div>
+        <div class="body">
+          <div class="back-online">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12.5a9.5 9.5 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/></svg>
+            网络已恢复 · 3 首待重试
+            <button class="act">全部重试</button>
+          </div>
+
+          <div class="card" style="margin-top:10px">
+            <div class="card-hd"><h3>播放队列</h3><button class="more">清空待重试</button></div>
+            <div class="track"><span class="idx">01</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat wy">网易云</b><span class="name">晴天</span><span class="q-retry wait"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>当前</span></span><span class="t2"><span class="txt">周杰伦 · 播放中</span></span></span></div>
+            <div class="track"><span class="idx">02</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat qq">QQ</b><span class="name">十年</span><span class="q-retry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>待重试</span></span><span class="t2"><span class="txt">陈奕迅 · 断网时跳过</span></span></span></div>
+            <div class="track"><span class="idx">03</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat kg">酷狗</b><span class="name">年少有为</span><span class="q-retry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>待重试</span></span><span class="t2"><span class="txt">李荣浩 · 断网时跳过</span></span></span></div>
+            <div class="track"><span class="idx">04</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat kw">酷我</b><span class="name">富士山下</span><span class="q-retry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>待重试</span></span><span class="t2"><span class="txt">陈奕迅 · 断网时跳过</span></span></span></div>
+            <div class="track"><span class="idx">05</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat wy">网易云</b><span class="name">夜曲</span></span><span class="t2"><span class="txt">周杰伦</span></span></span></div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><h3>说明</h3></div>
+            <div style="padding:0 14px 14px;font-size:10.5px;color:var(--ink-4);line-height:1.65">
+              断网属于<b style="color:#b45309">全局失败</b>，队列不会自动跳过整首歌；联网后这些行保留原位置，点「全部重试」即可续播。<br>
+              只有单曲本身无法解析时才会自动跳过 —— 两者不会混在一起。
+            </div>
+          </div>
+        </div>
+        <div class="player">
+          <div class="pbar">
+            <span class="cov"></span>
+            <span class="pm"><div class="pt">晴天</div><div class="ps">网易云 · 无损 FLAC</div></span>
+            <span class="pctrl"><button class="pp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button></span>
+          </div>
+          <div class="progress"><span>1:23</span><div class="bar"><i style="width:31%"></i></div><span>4:29</span></div>
+        </div>
+        <div class="nav">
+          <button class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m15 9-2 5-5 2 2-5z"/></svg>发现</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V9m5 10V5m5 14v-7m5 7V8"/></svg>音乐库</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/></svg>我的</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>设置</button>
+        </div>
+      </div></div>
+      <div class="ph-label">联网恢复 · 待重试队列</div>
+      <div class="ph-note">全局失败不跳过整首，只在行内标记等待</div>
+    </div>
+
+    <!-- 说明 -->
+    <div class="why">
+      <h2>补的是哪三个状态</h2>
+      <div class="it">
+        <b>① 断网顶条（28px 黄条）</b>
+        <span>真实实现是 <span class="src">fixed top-0 h-7 bg-amber-500</span>，文案固定为「网络已断开 · 正在播放的歌曲会继续，切歌需联网」。原型之前把离线画成了一个空状态页，实际是常驻细条。</span>
+      </div>
+      <div class="it">
+        <b>② 更新浮条</b>
+        <span>Service Worker 就绪后出现，必须用户点击才 <span class="src">location.reload()</span>。位置固定在播放条上方 128px，避免压住播放控制。原型之前完全没有这个状态。</span>
+      </div>
+      <div class="it ok">
+        <b>③ 待重试队列</b>
+        <span>这是失败分类的可视化结果：断网 = 全局失败，不自动跳过，联网后行内变「待重试」；单曲解析失败才会自动跳过。两者分开呈现，用户能分清「是我的网」还是「平台没这首歌」。</span>
+      </div>
+      <div class="it ok">
+        <b>为什么这三个值得单独出图</b>
+        <span>它们决定了产品在「不顺利」时是否还像样。网易云的断网体验是弹窗 + 灰屏；这里选择常驻细条 + 保留内容 + 就地重试，属于「去弊端」的一部分。</span>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

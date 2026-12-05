@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Holo · 内容页</title>
+<link rel="stylesheet" href="proto.css">
+</head>
+<body>
+<div class="wrap">
+  <h1>Music Holo · 内容页</h1>
+  <p class="lead">搜索结果、歌手主页、歌词舞台（播放详情）。</p>
+
+  <div class="section-title">05 · 搜索结果</div>
+  <p class="section-note">隐式视图，由搜索或点击入口进入。含失败标记与失败态播放器。</p>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▲ 5G ▮▮▮ 82%</span></div>
+        <div class="body">
+          <div class="topbar">
+            <div class="searchrow">
+              <div class="logo">H</div>
+              <div class="searchbox">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input value="晴天">
+                <svg style="width:15px;height:15px;color:#c8cbd8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+              </div>
+              <button class="iconbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
+            </div>
+            <div class="tabs under">
+              <button class="tab on">全平台 <span class="n">60</span></button>
+              <button class="tab">网易云音乐 <span class="n">15</span></button>
+              <button class="tab">QQ音乐 <span class="n">15</span></button>
+              <button class="tab">酷狗音乐 <span class="n">15</span></button>
+              <button class="tab">酷我音乐 <span class="n">15</span></button>
+            </div>
+          </div>
+
+          <div class="banner info">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>
+            <span><b>部分结果来自本机缓存</b>：QQ、酷狗（已命中缓存，正在后台刷新）</span>
+            <button class="act">重试</button>
+          </div>
+
+          <div class="card" style="margin-top:10px">
+            <div class="card-hd"><h3>全平台搜索「晴天」</h3><button class="more">播放全部</button></div>
+            <div class="track"><span class="idx">01</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat wy">网易云</b><span class="name">晴天</span></span><span class="t2"><span class="txt">周杰伦 · 叶惠美</span></span></span><span class="dur">4:29</span></div>
+            <div class="track"><span class="idx">02</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat qq">QQ</b><span class="name">晴天</span></span><span class="t2"><span class="txt">周杰伦 · 叶惠美</span></span></span><span class="dur">4:29</span></div>
+            <div class="track"><span class="idx">03</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat kg">酷狗</b><span class="name">晴天</span><button class="fail-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>失败</button></span><span class="t2"><span class="txt">周杰伦 · 叶惠美</span></span></span><span class="dur">4:29</span></div>
+            <div class="track"><span class="idx">04</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat kw">酷我</b><span class="name">晴天</span></span><span class="t2"><span class="txt">周杰伦 · 叶惠美</span></span></span><span class="dur">4:29</span></div>
+            <div class="track"><span class="idx">05</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat wy">网易云</b><span class="name">晴天 (Live)</span></span><span class="t2"><span class="txt">周杰伦 · 演唱会现场</span></span></span><span class="dur">5:12</span></div>
+          </div>
+        </div>
+        <div class="player failed">
+          <div class="pbar">
+            <span class="cov"></span>
+            <span class="pm"><div class="pt">晴天</div><div class="ps">周杰伦 · 解析失败</div></span>
+            <span class="pctrl">
+              <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM18 5v14l-9-7z"/></svg></button>
+              <button class="pp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+              <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM6 5v14l9-7z"/></svg></button>
+            </span>
+          </div>
+          <div class="failbar">
+            <span class="msg">所有通道均未取到直链</span>
+            <button class="btn-retry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>重试</button>
+            <button class="btn-ghost">详情</button>
+          </div>
+        </div>
+        <div class="nav">
+          <button class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m15 9-2 5-5 2 2-5z"/></svg>发现</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V9m5 10V5m5 14v-7m5 7V8"/></svg>音乐库</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/></svg>我的</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>设置</button>
+        </div>
+      </div></div>
+      <div class="ph-label">搜索结果 · 失败态</div>
+    </div>
+
+    <!-- 歌手页 -->
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▲ 5G ▮▮▮ 82%</span></div>
+        <div class="body">
+          <div style="background:linear-gradient(135deg,#eef1f9,#f3f0fa);padding:0">
+            <div style="padding:12px 16px 0;display:flex;align-items:center;gap:8px">
+              <button class="iconbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg></button>
+              <div style="font-size:12px;font-weight:700;color:#707487">歌手</div>
+            </div>
+            <div style="padding:14px 18px 22px;display:flex;gap:15px;align-items:flex-start">
+              <div style="width:78px;height:78px;border-radius:50%;background:linear-gradient(135deg,#c20c0c,#9872ff);flex-shrink:0;box-shadow:0 6px 20px rgba(152,114,255,.28)"></div>
+              <div style="flex:1;min-width:0">
+                <div style="font-size:19px;font-weight:900;letter-spacing:-.02em">周杰伦</div>
+                <div style="font-size:10.5px;color:#707487;margin-top:5px">单曲 312 · 专辑 36 · 热门 50</div>
+                <div style="font-size:11px;color:#9a9dab;line-height:1.6;margin-top:8px;max-height:52px;overflow:hidden">
+                  华语流行男歌手、音乐人、演员。2000 年发行首张专辑《Jay》，以融合 R&amp;B、嘻哈与古典的曲风，开创了华语流行的新阶段。
+                </div>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;padding:0 18px 18px">
+              <button class="btn-primary" style="flex:1;height:36px;font-size:12px">▶ 播放热门 50 首</button>
+              <button class="btn-outline" style="width:44px;height:36px;padding:0">♥</button>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:8px;padding:12px 14px 4px">
+            <button class="chip on">热门歌曲</button>
+            <button class="chip">专辑 24</button>
+          </div>
+
+          <div class="card">
+            <div class="track"><span class="idx">01</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat wy">网易云</b><span class="name">晴天</span></span><span class="t2"><span class="txt">叶惠美 · 4:29</span></span></span><span class="dur">4:29</span></div>
+            <div class="track"><span class="idx">02</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat wy">网易云</b><span class="name">稻香</span></span><span class="t2"><span class="txt">魔杰座 · 3:43</span></span></span><span class="dur">3:43</span></div>
+            <div class="track"><span class="idx">03</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat wy">网易云</b><span class="name">七里香</span></span><span class="t2"><span class="txt">七里香 · 4:59</span></span></span><span class="dur">4:59</span></div>
+            <div class="track"><span class="idx">04</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat wy">网易云</b><span class="name">夜曲</span></span><span class="t2"><span class="txt">十一月的萧邦 · 3:47</span></span></span><span class="dur">3:47</span></div>
+            <div class="track"><span class="idx">05</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat wy">网易云</b><span class="name">告白气球</span></span><span class="t2"><span class="txt">周杰伦的床边故事 · 3:35</span></span></span><span class="dur">3:35</span></div>
+          </div>
+        </div>
+        <div class="player">
+          <div class="pbar">
+            <span class="cov"></span>
+            <span class="pm"><div class="pt">晴天</div><div class="ps">网易云 · 320k</div></span>
+            <span class="pctrl">
+              <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM18 5v14l-9-7z"/></svg></button>
+              <button class="pp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+              <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM6 5v14l9-7z"/></svg></button>
+            </span>
+          </div>
+          <div class="progress"><span>1:23</span><div class="bar"><i style="width:31%"></i></div><span>4:29</span></div>
+        </div>
+      </div></div>
+      <div class="ph-label">歌手主页 · 热门歌曲</div>
+    </div>
+
+    <!-- 专辑页签 -->
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▲ 5G ▮▮▮ 82%</span></div>
+        <div class="body">
+          <div style="background:linear-gradient(135deg,#eef1f9,#f3f0fa);padding:0">
+            <div style="padding:12px 16px 0;display:flex;align-items:center;gap:8px">
+              <button class="iconbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg></button>
+              <div style="font-size:12px;font-weight:700;color:#707487">歌手</div>
+            </div>
+            <div style="padding:14px 18px 18px;display:flex;gap:15px;align-items:flex-start">
+              <div style="width:66px;height:66px;border-radius:50%;background:linear-gradient(135deg,#c20c0c,#9872ff);flex-shrink:0"></div>
+              <div style="flex:1;min-width:0">
+                <div style="font-size:18px;font-weight:900">周杰伦</div>
+                <div style="font-size:10.5px;color:#707487;margin-top:4px">单曲 312 · 专辑 36 · 热门 50</div>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;padding:12px 14px 4px">
+            <button class="chip">热门歌曲</button>
+            <button class="chip on">专辑 24</button>
+          </div>
+          <div class="card">
+            <div class="card-hd"><h3>专辑 · 24 张</h3><button class="more">点击查看曲目</button></div>
+            <div class="mgrid">
+              <div class="mcard"><div class="mimg"></div><div class="mname">叶惠美</div><div class="msub">2024 · 11 首</div></div>
+              <div class="mcard"><div class="mimg"></div><div class="mname">魔杰座</div><div class="msub">2022 · 10 首</div></div>
+              <div class="mcard"><div class="mimg"></div><div class="mname">七里香</div><div class="msub">2022 · 10 首</div></div>
+              <div class="mcard"><div class="mimg"></div><div class="mname">十一月的萧邦</div><div class="msub">2021 · 12 首</div></div>
+              <div class="mcard"><div class="mimg"></div><div class="mname">依然范特西</div><div class="msub">2021 · 10 首</div></div>
+              <div class="mcard"><div class="mimg"></div><div class="mname">很忙</div><div class="msub">2020 · 11 首</div></div>
+              <div class="mcard"><div class="mimg"></div><div class="mname">跨时代</div><div class="msub">2020 · 10 首</div></div>
+              <div class="mcard"><div class="mimg"></div><div class="mname">惊叹号</div><div class="msub">2019 · 10 首</div></div>
+              <div class="mcard"><div class="mimg"></div><div class="mname">十二新作</div><div class="msub">2019 · 12 首</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="player">
+          <div class="pbar">
+            <span class="cov"></span>
+            <span class="pm"><div class="pt">晴天</div><div class="ps">网易云 · 320k</div></span>
+            <span class="pctrl">
+              <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM18 5v14l-9-7z"/></svg></button>
+              <button class="pp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+              <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM6 5v14l9-7z"/></svg></button>
+            </span>
+          </div>
+          <div class="progress"><span>1:23</span><div class="bar"><i style="width:31%"></i></div><span>4:29</span></div>
+        </div>
+      </div></div>
+      <div class="ph-label">歌手主页 · 专辑</div>
+    </div>
+  </div>
+
+  <!-- ===================== 歌词舞台 ===================== -->
+  <div class="section-title">06 · 歌词舞台</div>
+  <p class="section-note">播放详情页（深色沉浸）。三层递进：播放器层 → 歌词详情层。含跨平台歌词来源标注。</p>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen dark">
+        <div class="status dark"><span>9:41</span><span>▲ 5G ▮▮▮ 82%</span></div>
+        <div class="stage-wrap">
+          <div class="stage-top">
+            <div class="st">晴天</div>
+            <div class="sa">周杰伦 · 叶惠美</div>
+          </div>
+
+          <div class="disc" style="margin-top:36px"></div>
+
+          <div class="lyric-line">故事的小黄花</div>
+          <div class="lyric-next">从出生那年就飘着</div>
+        </div>
+        <div class="stage-ctrl">
+          <div class="progress"><span>1:23</span><div class="bar"><i style="width:31%"></i></div><span>4:29</span></div>
+          <div class="stage-btns">
+            <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/></svg></button>
+            <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 20 9 12l10-8zM6 5h2v14H6z"/></svg></button>
+            <button class="big"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+            <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4v16l10-8zM16 5h2v14h-2z"/></svg></button>
+            <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+          </div>
+        </div>
+      </div></div>
+      <div class="ph-label">歌词舞台 · 播放器层</div>
+    </div>
+
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen dark">
+        <div class="status dark"><span>9:41</span><span>▲ 5G ▮▮▮ 82%</span></div>
+        <div style="flex:1;display:flex;flex-direction:column;position:relative;overflow:hidden">
+          <!-- 来源标注（优化点：右上角统一位置） -->
+          <div class="lyric-src">歌词来自 QQ音乐</div>
+
+          <div style="position:absolute;top:44px;left:0;right:0;text-align:center">
+            <div style="font-size:13px;font-weight:700;color:#fff">晴天</div>
+            <div style="font-size:10px;color:rgba(255,255,255,.45);margin-top:3px">周杰伦 · 叶惠美</div>
+          </div>
+
+          <div style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 30px;gap:17px;margin-top:40px">
+            <div style="text-align:center;font-size:12.5px;color:rgba(255,255,255,.22);line-height:1.7">从前从前 有个人爱你很久</div>
+            <div style="text-align:center;font-size:12.5px;color:rgba(255,255,255,.32);line-height:1.7">但偏偏 风渐渐 把距离吹得好远</div>
+            <div style="text-align:center;font-size:16px;font-weight:800;color:#fff;line-height:1.7;text-shadow:0 0 24px rgba(152,114,255,.7)">故事的小黄花</div>
+            <div style="text-align:center;font-size:13.5px;color:rgba(255,255,255,.62);line-height:1.7">从出生那年就飘着</div>
+            <div style="text-align:center;font-size:12.5px;color:rgba(255,255,255,.28);line-height:1.7">童年的荡秋千</div>
+            <div style="text-align:center;font-size:12.5px;color:rgba(255,255,255,.2);line-height:1.7">随记忆一直晃到现在</div>
+          </div>
+        </div>
+        <div class="stage-ctrl">
+          <div class="progress"><span>1:23</span><div class="bar"><i style="width:31%"></i></div><span>4:29</span></div>
+          <div class="stage-btns">
+            <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/></svg></button>
+            <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 20 9 12l10-8zM6 5h2v14H6z"/></svg></button>
+            <button class="big"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+            <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4v16l10-8zM16 5h2v14h-2z"/></svg></button>
+            <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+          </div>
+        </div>
+      </div></div>
+      <div class="ph-label">歌词舞台 · 歌词详情层</div>
+    </div>
+  </div>
+
+  <div class="annot" style="max-width:700px;margin:26px auto 0">
+    <h2>这一组的关键点</h2>
+    <div class="annot-item">
+      <div class="k">① 失败标记可点胶囊</div>
+      <div class="v">搜索结果与榜单里，坏掉的行有「⚠ 失败」胶囊，点击直接看诊断，不用先播放再试。</div>
+    </div>
+    <div class="annot-item">
+      <div class="k">② 失败态播放器以重试为主按钮</div>
+      <div class="v">底栏整块淡红底 + 虚线分隔，动作条左侧写原因、右侧「重试」为主、「详情」为次。</div>
+    </div>
+    <div class="annot-item">
+      <div class="k">③ 歌词来源固定在右上角</div>
+      <div class="v">跨平台取词时显示「歌词来自 QQ音乐」。固定在顶部同一位置，不与滚动歌词抢空间。</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

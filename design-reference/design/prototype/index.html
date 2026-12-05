@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Holo · 原型总览</title>
+<link rel="stylesheet" href="proto.css">
+<style>
+.idx{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-top:18px}
+.idx a{
+  display:block;background:#fff;border-radius:14px;padding:16px 18px;text-decoration:none;
+  color:inherit;box-shadow:var(--shadow);border-left:3px solid var(--red);transition:.16s;
+}
+.idx a:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(27,29,43,.12)}
+.idx .n{font-size:11px;font-weight:800;color:var(--red);letter-spacing:.06em}
+.idx .t{font-size:15px;font-weight:800;margin:5px 0 4px;letter-spacing:-.01em}
+.idx .d{font-size:11.5px;color:var(--ink-3);line-height:1.6}
+.idx .c{font-size:10.5px;color:var(--ink-4);margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Music Holo · 移动端高保真原型</h1>
+  <p class="lead">
+    覆盖产品全部页面：4 个主视图、2 个内容页、1 个播放舞台、7 个弹层。<br>
+    配色与现有设计令牌一致（红韵 #c20c0c / 紫 #9872ff / 青 #42d9ff）。
+  </p>
+
+  <div class="idx">
+    <a href="1-main-nav.html">
+      <div class="n">01–04</div>
+      <div class="t">主导航四页</div>
+      <div class="d">发现音乐（推荐 / 排行榜 / 歌单广场）、音乐库、个人中心（最近播放 / 歌单）、设置中心</div>
+      <div class="c">6 屏</div>
+    </a>
+    <a href="2-content-pages.html">
+      <div class="n">05–06</div>
+      <div class="t">内容页与播放舞台</div>
+      <div class="d">搜索结果（含失败态）、歌手主页（热门 / 专辑）、歌词舞台（播放器层 / 歌词层）</div>
+      <div class="c">5 屏</div>
+    </a>
+    <a href="3-overlays.html">
+      <div class="n">07–08</div>
+      <div class="t">弹层与抽屉</div>
+      <div class="d">登录、音源中枢、歌曲操作、播放队列、添加到歌单、试听台、播放诊断</div>
+      <div class="c">7 屏</div>
+    </a>
+  </div>
+
+  <div class="section-title">本次优化的核心改动</div>
+  <div class="grid" style="justify-content:flex-start">
+    <div class="annot" style="width:100%;max-width:1180px;padding-top:0">
+      <div class="annot-item">
+        <div class="k">① 失败状态可见、可点、可自助恢复</div>
+        <div class="v">列表行用「⚠ 失败」胶囊替代裸图标并可点击查看诊断；播放器失败态整块淡红底，动作条以「重试」为主按钮。</div>
+      </div>
+      <div class="annot-item">
+        <div class="k">② 诊断面板结论先行</div>
+        <div class="v">顶部直接回答「什么问题 + 怎么办」；尝试轨迹压缩为单行；技术 JSON 默认折叠；改为底部抽屉，单手可达。</div>
+      </div>
+      <div class="annot-item">
+        <div class="k">③ 跨平台信息透明</div>
+        <div class="v">歌词来自其他平台时，在舞台右上角固定标注「歌词来自 QQ音乐」，不与滚动歌词抢空间。</div>
+      </div>
+      <div class="annot-item">
+        <div class="k">④ 缓存状态带操作</div>
+        <div class="v">「已命中缓存，正在后台刷新」与「重试」放在同一条提示里，用户不必再判断网络到底通不通。</div>
+      </div>
+    </div>
+  </div>
+
+  <p class="lead" style="text-align:center;margin-top:34px">
+    纯 HTML/CSS 静态原型，无外部依赖；可直接在浏览器打开逐页查看。
+  </p>
+</div>
+</body>
+</html>

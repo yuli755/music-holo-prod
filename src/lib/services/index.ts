@@ -331,15 +331,39 @@ export const catalogService = {
          */
         const clean = name.trim();
         if (!clean) return ok(null);
+
+        /**
+         * 网易云优先；不足时用酷狗补齐。
+         *
+         * 实测（2026-12-05）网易云几乎覆盖所有歌手（热门歌曲普遍 50 首），
+         * 但 **briefDesc 大多为空** —— 李荣浩、周杰伦都是「简介 无」。
+         * 所以回退的真实价值不是「找不到歌手」，而是「歌手页缺简介」。
+         *
+         * 策略：
+         *   1. 网易云返回了热门歌曲/简介 → 用它（数据最全）；
+         *   2. 网易云有歌手但缺简介 → 调酷狗补简介，其余字段仍用网易云；
+         *   3. 网易云完全拿不到 → 整页用酷狗。
+         */
+        let ne: Awaited<ReturnType<NonNullable<typeof PLATFORM_ADAPTERS.netease.getArtist>>> | null = null;
         try {
-          const ne = await PLATFORM_ADAPTERS.netease.getArtist?.(clean);
-          if (ne && ((ne.hotSongs?.length ?? 0) > 0 || ne.briefDesc)) return ok(ne);
+          ne = (await PLATFORM_ADAPTERS.netease.getArtist?.(clean)) ?? null;
         } catch {
-          /* 网易云失败，尝试酷狗 */
+          ne = null;
         }
+
+        const neHasData = !!ne && ((ne.hotSongs?.length ?? 0) > 0 || Boolean(String(ne.briefDesc || "").trim()));
+        const neNeedsBrief = !!ne && !String(ne.briefDesc || "").trim();
+
+        if (neHasData && !neNeedsBrief) return ok(ne);
+
+        // 简介缺失或网易云无数据：取酷狗资料用于补齐
         try {
           const kg = await fetchKugouArtist(clean);
           if (kg) {
+            if (ne && neHasData) {
+              // 只补简介，保留网易云的热门歌曲与专辑（数据更贴合产品既有交互）
+              return ok({ ...ne, briefDesc: kg.briefDesc || ne.briefDesc, briefSource: "kugou" });
+            }
             return ok({
               id: kg.id,
               name: kg.name,

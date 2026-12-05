@@ -2,6 +2,7 @@ import type { MusicInfo, RawPlatformTrack } from "@/types/music";
 import { PLATFORM_ADAPTERS } from "@/lib/adapters";
 import { toMusicInfo } from "@/lib/platforms";
 import { scoreCandidate, MATCH_THRESHOLD } from "./matchScore.ts";
+import { lookupNeteaseByArtist } from "./adapters/neteaseArtistLookup.ts";
 
 /**
  * 跨平台同曲换源（宿主能力）
@@ -76,6 +77,42 @@ export async function findNeteaseEquivalentDetailed(
         best = { track: cand, musicInfo: toMusicInfo(cand), score, reason };
       }
     }
+
+    /**
+     * 搜索兜底：歌手曲库回查。
+     *
+     * 网易云匿名搜索对部分歌手（周杰伦等）不返回原唱，前 10 条全是翻唱，
+     * 打分自然全部落选。此时按「歌手 → 全部歌曲 → 标题精确匹配」再查一次，
+     * 命中即可作为合格匹配（该接口能拿到 晴天 186016、稻香 185709 等）。
+     */
+    if (!best || best.score < MATCH_THRESHOLD) {
+      try {
+        const found = await lookupNeteaseByArtist(title, artist);
+        if (found) {
+          const track: RawPlatformTrack = {
+            id: found.id,
+            platformId: "netease",
+            name: found.name,
+            artists: found.artist.split(/\s*\/\s*/).map((name) => ({ name })),
+            album: { id: "", name: "" },
+            duration: found.duration,
+            nativeParams: { songmid: found.id },
+          };
+          const scored = scoreCandidate(src, track);
+          // 曲库回查命中即视为高可信：标题精确 + 歌手精确，给满分下限
+          const finalScore = Math.max(scored.score, MATCH_THRESHOLD);
+          const finalReason = found
+            ? `歌手曲库匹配（${scored.reason || "标题与歌手精确一致"}）`
+            : scored.reason;
+          if (!best || finalScore > best.score) {
+            best = { track, musicInfo: toMusicInfo(track), score: finalScore, reason: finalReason };
+          }
+        }
+      } catch {
+        /* 回查失败不影响已有结果 */
+      }
+    }
+
     const nearest = best
       ? { name: best.musicInfo.name, artist: best.musicInfo.artist, score: best.score, reason: best.reason }
       : null;

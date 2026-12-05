@@ -1,6 +1,7 @@
 import type { MusicInfo, RawPlatformTrack } from "@/types/music";
 import { PLATFORM_ADAPTERS } from "@/lib/adapters";
 import { toMusicInfo } from "@/lib/platforms";
+import { scoreCandidate, MATCH_THRESHOLD } from "./matchScore.ts";
 
 /**
  * 跨平台同曲换源（宿主能力）
@@ -14,100 +15,6 @@ export interface CrossMatch {
   musicInfo: MusicInfo;
   score: number;
   reason: string;
-}
-
-/** 归一化标题：去括号内容（Live/伴奏/Remix 等）、标点、空白，小写 */
-function normalizeTitle(s: string): string {
-  return (s || "")
-    .toLowerCase()
-    .replace(/[（(【\[].*?[）)】\]]/g, " ")
-    .replace(/[\s\-_–—·,，.。!！?？'"“”‘’:：;；/\\|]+/g, "")
-    .trim();
-}
-
-/** 括号内的版本标签（live / 伴奏 / dj / remix / 翻唱 / 合唱 等） */
-function versionTags(s: string): Set<string> {
-  const tags = new Set<string>();
-  const m = (s || "").toLowerCase().match(/[（(【\[]([^）)】\]]*)[）)】\]]/g) || [];
-  for (const seg of m) {
-    const inner = seg.replace(/[（(【\[）)】\]]/g, "");
-    for (const kw of ["live", "伴奏", "dj", "remix", "翻唱", "合唱", "粤语", "国语", "高音", "ai", "demo", "acoustic"]) {
-      if (inner.includes(kw)) tags.add(kw);
-    }
-  }
-  return tags;
-}
-
-function artistSet(s: string): Set<string> {
-  return new Set(
-    (s || "")
-      .toLowerCase()
-      .split(/[\/、,，&＆\s]+/)
-      .map((x) => x.trim())
-      .filter(Boolean)
-  );
-}
-
-function scoreCandidate(src: MusicInfo, cand: RawPlatformTrack): { score: number; reason: string } {
-  const candInfo = toMusicInfo(cand);
-  let score = 0;
-  const reasons: string[] = [];
-
-  // 标题
-  const a = normalizeTitle(src.name);
-  const b = normalizeTitle(candInfo.name);
-  if (a && a === b) {
-    score += 50;
-    reasons.push("标题一致");
-  } else if (a && b && (a.includes(b) || b.includes(a))) {
-    score += 30;
-    reasons.push("标题包含");
-  } else {
-    return { score: 0, reason: "标题不匹配" };
-  }
-
-  // 版本标签（Live / 伴奏 等）必须一致，避免把录音室版换成伴奏
-  const ta = versionTags(src.name);
-  const tb = versionTags(candInfo.name);
-  const tagMismatch = [...ta].some((t) => !tb.has(t)) || [...tb].some((t) => !ta.has(t));
-  if (tagMismatch) {
-    score -= 25;
-    reasons.push("版本标签不一致");
-  } else if (ta.size > 0) {
-    score += 10;
-    reasons.push("版本标签一致");
-  }
-
-  // 歌手
-  const sa = artistSet(src.artist);
-  const sb = artistSet(candInfo.artist);
-  const overlap = [...sa].filter((x) => sb.has(x)).length;
-  if (sa.size > 0 && overlap === sa.size) {
-    score += 30;
-    reasons.push("歌手一致");
-  } else if (overlap > 0) {
-    score += 15;
-    reasons.push("歌手部分一致");
-  } else {
-    // 歌手完全不一致：一票否决，绝不用他人翻唱冒充原唱
-    return { score: Math.min(score - 20, 45), reason: [...reasons, "歌手不一致（一票否决）"].join("，") };
-  }
-
-  // 时长（±6 秒内加分）
-  if (src.duration > 0 && candInfo.duration > 0) {
-    const diff = Math.abs(src.duration - candInfo.duration);
-    if (diff <= 6) {
-      score += 15;
-      reasons.push(`时长吻合(±${diff}s)`);
-    } else if (diff <= 20) {
-      score += 5;
-    } else {
-      score -= 10;
-      reasons.push(`时长差${diff}s`);
-    }
-  }
-
-  return { score, reason: reasons.join("，") };
 }
 
 export interface CrossSearchOutcome {
@@ -134,26 +41,36 @@ export async function findNeteaseEquivalentDetailed(
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    let results = await Promise.race([
-      PLATFORM_ADAPTERS.netease.search(title, 1, 15),
+  const searchOnce = (keyword: string) =>
+    Promise.race([
+      PLATFORM_ADAPTERS.netease.search(keyword, 1, 20),
       new Promise<RawPlatformTrack[]>((_, reject) =>
         controller.signal.addEventListener("abort", () => reject(new Error("跨平台匹配搜索超时")))
       ),
     ]);
-    // 纯歌名零结果时，再试「歌名 歌手」组合
-    if (results.length === 0 && artist) {
-      results = await Promise.race([
-        PLATFORM_ADAPTERS.netease.search(`${title} ${artist}`, 1, 15),
-        new Promise<RawPlatformTrack[]>((_, reject) =>
-          controller.signal.addEventListener("abort", () => reject(new Error("跨平台匹配搜索超时")))
-        ),
-      ]);
+  try {
+    /**
+     * 双查询合并召回。
+     *
+     * 踩过的坑：只搜「歌名」时，热门曲目会被大量翻唱/改编版本淹没，
+     * 原唱根本进不了前 15 条（例如「晴天」前 10 条全是翻唱）。
+     * 因此同时发「歌名」与「歌名 歌手」两路查询，按 id 去重后统一打分；
+     * 歌手一票否决保证合并召回不会降低准确率。
+     */
+    const queries = artist ? [title, `${title} ${artist}`] : [title];
+    const settled = await Promise.allSettled(queries.map((keyword) => searchOnce(keyword)));
+    const merged = new Map<string, RawPlatformTrack>();
+    for (const outcome of settled) {
+      if (outcome.status !== "fulfilled") continue;
+      for (const track of outcome.value) {
+        if (track.platformId !== "netease") continue;
+        if (!merged.has(track.id)) merged.set(track.id, track);
+      }
     }
+    const results = [...merged.values()];
 
     let best: CrossMatch | null = null;
     for (const cand of results) {
-      if (cand.platformId !== "netease") continue;
       const { score, reason } = scoreCandidate(src, cand);
       if (!best || score > best.score) {
         best = { track: cand, musicInfo: toMusicInfo(cand), score, reason };
@@ -162,7 +79,7 @@ export async function findNeteaseEquivalentDetailed(
     const nearest = best
       ? { name: best.musicInfo.name, artist: best.musicInfo.artist, score: best.score, reason: best.reason }
       : null;
-    return { match: best && best.score >= 60 ? best : null, nearest, searched: results.length };
+    return { match: best && best.score >= MATCH_THRESHOLD ? best : null, nearest, searched: results.length };
   } catch {
     return { match: null, nearest: null, searched: 0 };
   } finally {

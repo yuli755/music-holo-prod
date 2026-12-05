@@ -295,11 +295,11 @@ const dMat = new THREE.ShaderMaterial({
     void main(){
       vC = color;
       vec3 p = position;
-      p.x += sin(uTime * 0.16 + position.z * 0.13) * 1.1;
-      p.y += cos(uTime * 0.13 + position.x * 0.1) * 0.8;
+      p.x += sin(uTime * 0.34 + position.z * 0.13) * 1.6;
+      p.y += cos(uTime * 0.27 + position.x * 0.1) * 1.2;
       vec4 mv = modelViewMatrix * vec4(p, 1.0);
       float d = -mv.z;
-      vA = smoothstep(64.0, 6.0, d) * 0.30;
+      vA = smoothstep(64.0, 6.0, d) * 0.38;
       gl_PointSize = size * (280.0 / max(d, 1.0));
       gl_Position = projectionMatrix * mv;
     }
@@ -337,23 +337,24 @@ function animate() {
   const t = clock.getElapsedTime();
 
   // 相机：极轻微视差（VR 感的廉价实现）
-  camera.position.x += (tiltX * 0.55 - camera.position.x) * 0.04;
-  camera.position.y += (-tiltY * 0.35 - camera.position.y) * 0.04;
-  camera.position.z = Math.sin(t * 0.18) * 0.12;
-  camera.lookAt(tiltX * 0.18, -tiltY * 0.12, -10);
+  camera.position.x += (tiltX * 0.85 - camera.position.x) * 0.05;
+  camera.position.y += (-tiltY * 0.55 - camera.position.y) * 0.05;
+  camera.position.z = Math.sin(t * 0.32) * 0.30;
+  camera.lookAt(tiltX * 0.30, -tiltY * 0.20, -10);
 
   // 网格：近乎静止地缓慢前移，提供"行进"暗示
-  const drift = (t * 0.9) % 2.5;
+  const drift = (t * 2.2) % 2.5;
   floorGrid.position.z = -20 + drift;
   ceilGrid.position.z = -20 + drift;
   backGrid.position.z = -52;
 
   // 面板漂移
   panels.forEach((p, i) => {
-    p.position.y = p.userData.baseY + Math.sin(t * p.userData.sp + p.userData.ph) * 0.45;
-    const k = Math.abs(Math.sin(t * 0.22 + i));
-    p.userData.faceMat.opacity = 0.018 + k * 0.030;
-    p.userData.lineMat.opacity = 0.11 + k * 0.11;
+    p.position.y = p.userData.baseY + Math.sin(t * p.userData.sp * 2.2 + p.userData.ph) * 0.9;
+    p.rotation.z += 0.0006 * (i % 2 ? 1 : -1);
+    const k = Math.abs(Math.sin(t * 0.35 + i));
+    p.userData.faceMat.opacity = 0.016 + k * 0.055;
+    p.userData.lineMat.opacity = 0.09 + k * 0.22;
   });
 
   // 光尘

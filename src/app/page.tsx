@@ -37,6 +37,7 @@ import { useViewScrollMemory } from "@/hooks/useViewScrollMemory";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import PullRefreshIndicator from "@/components/ui/PullRefreshIndicator";
 import { useCatalog } from "@/hooks/useCatalog";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useLibrary } from "@/hooks/useLibrary";
 import { usePlayer } from "@/hooks/usePlayer";
 import { useNativeBackground, useNativeMediaCommands, useNativeOverlayLyric, requestNativeOverlayPermission, useServerUrlSelfHeal } from "@/hooks/useNativeBackground";
@@ -232,6 +233,8 @@ export default function MusicHoloApp() {
   // 登录弹窗开关（供下方收藏 401 引导与设置中心/头部入口共用）
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const catalog = useCatalog(notify);
+  /** 在线状态：断网时给出全局提示，避免用户把「没网」误判成「产品坏了」 */
+  const isOnline = useOnlineStatus();
 
   /** 下拉刷新：榜单域刷当前平台榜单，搜索域按当前关键词重跑 */
   const refreshFromPull = useCallback(async () => {
@@ -1383,6 +1386,25 @@ export default function MusicHoloApp() {
                   </Surface>
                 </div>
               </aside>
+            </div>
+          )}
+
+          {!isOnline && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-rose-200/70 bg-rose-50/70 px-3 py-1.5 text-[11px] text-[#7a3b47]">
+              <span>
+                <b className="font-semibold">当前离线</b>
+                ：正在展示本机缓存的内容；联网后榜单与搜索会自动恢复刷新
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (catalog.view === "search") void catalog.search(catalog.submittedKeyword, catalog.searchScope);
+                  else void catalog.loadCharts(catalog.platform);
+                }}
+                className="shrink-0 rounded-full border border-rose-300/70 px-2 py-0.5 text-[10px] font-bold text-rose-800 transition hover:bg-rose-100"
+              >
+                重试
+              </button>
             </div>
           )}
 

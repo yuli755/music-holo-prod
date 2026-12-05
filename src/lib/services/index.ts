@@ -12,6 +12,7 @@ import { appLocalStore } from "@/lib/appLocalStore";
 import { cacheKey, readCached, writeCached, clearCatalogCache } from "@/lib/catalogCache";
 import { resolveCacheKey, loadResolveCached, saveResolveCached } from "@/lib/resolveCache";
 import { builtinAppSource, normalizeAppSources, pickActiveSourceCode } from "@/lib/appSources";
+import { sharedInflight } from "@/lib/inflight";
 import { resolvePublicDirectLink, probeAudioUrl } from "@/lib/publicChannels";
 import { sizeMatchesDuration } from "@/lib/identity";
 import { resolveWithClientLx, disposeAllClientLxScripts } from "@/lib/clientLxHost";
@@ -157,6 +158,15 @@ const fail = <T>(data: T, e: unknown, code?: AppError["code"]): ServiceResult<T>
 });
 
 /**
+ * 进行中的目录请求（按缓存键合并），实现见 inflight.ts。
+ *
+ * 为什么需要：搜索连点「重试」、切平台后立刻切回、发现页与搜索页
+ * 同时请求同一榜单时，会出现同一上游被并发打多次 —— 既浪费配额，
+ * 也更容易触发限流，反而让「取不到资料」更频繁。
+ */
+const withInflight = sharedInflight.run;
+
+/**
  * App 端目录读取的统一入口：缓存优先 + 网络降级。
  *
  *  - 命中新鲜缓存：立即返回（页面秒开），同时后台静默刷新，供下次使用；
@@ -173,7 +183,8 @@ async function cachedCatalog<T>(
 ): Promise<{ data: T; cached: boolean }> {
   const hit = readCached<T>(key);
   if (hit?.fresh && shouldCache(hit.data)) {
-    void load()
+    // 后台刷新同样走 in-flight 合并：多个组件同时命中同一缓存时只刷新一次
+    void withInflight(key, load)
       .then((fresh) => {
         if (shouldCache(fresh)) writeCached({ platform, op, key, data: fresh });
       })
@@ -183,7 +194,7 @@ async function cachedCatalog<T>(
     return { data: hit.data, cached: true };
   }
   try {
-    const data = await load();
+    const data = await withInflight(key, load);
     if (shouldCache(data)) writeCached({ platform, op, key, data });
     return { data, cached: false };
   } catch (e) {

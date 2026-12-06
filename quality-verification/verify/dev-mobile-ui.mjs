@@ -62,6 +62,17 @@ if (n > 0) {
   const faceBtns = await face.locator("button").count();
   ok("行本体只有 ♥ 和 ⋮ 两个按钮", faceBtns === 2, `btn=${faceBtns}`);
   ok("左滑动作条已就位", (await r0.locator('div[aria-hidden] button').count()) >= 2);
+  // P1-a：行内操作按钮触屏最小 44×44（Android 48dp / iOS 44pt 的下限）
+  const btnBoxes = await face.locator("button").evaluateAll((els) =>
+    els.map((el) => { const r = el.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })
+  );
+  const actions = btnBoxes.filter((b) => b.w >= 40);
+  ok("行内操作热区 ≥44px", actions.length >= 2 && actions.every((b) => b.w >= 44 && b.h >= 44), JSON.stringify(btnBoxes));
+  // P1-b：原生 ID 只在 title 里，不再作为可见文本
+  ok("原生 ID 不占可见位", !(await face.innerText()).includes("ID "), (await face.innerText()).slice(0, 40));
+  // title 挂在桌面行上（移动行只显示「歌手 · 专辑」，本就没有 ID），
+  // 桌面行在窄视口下是 display:none，但仍在 DOM 中，可直接按属性查。
+  ok("原生 ID 保留在 title", (await page.locator('[title^="平台原生 ID"]').count()) >= 1);
   const faceText = await face.innerText();
   ok("有序号", /[0-9]{2}/.test(faceText.slice(0, 8)), JSON.stringify(faceText.slice(0, 8)));
   ok("歌名+副行两行文案", faceText.split("\n").filter(Boolean).length >= 2);

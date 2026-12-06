@@ -76,6 +76,7 @@ import FloatingLyric from "@/components/netease/FloatingLyric";
 import MobileBottomNav from "@/components/netease/MobileBottomNav";
 import AuthModal from "@/components/netease/AuthModal";
 import StageProbe from "@/components/dev/StageProbe";
+import ColorSchemeSync from "@/components/ColorSchemeSync";
 
 /**
  * 视图切换方向（供过渡动画选前进 / 返回两种滑向）。
@@ -189,6 +190,8 @@ export default function MusicHoloApp() {
    * 首帧直接读 localStorage 会与 SSR 文本不一致，触发 React #418）。
    * refs 只给 player 的回调读「最新值」，用下方的同步 effect 跟随。 */
   const visualTheme = appSettings.visualTheme || "crimson";
+  /** 明暗外观：system / light / dark，由 ColorSchemeSync 落到 <html> 上 */
+  const colorScheme = appSettings.colorScheme || "system";
   const strategy = appSettings.strategy || "auto";
   const publicFallback = appSettings.publicFallback ?? true;
   const strategyRef = useRef<"single" | "auto">(strategy);
@@ -280,14 +283,6 @@ export default function MusicHoloApp() {
   // 开发校验辅助：挂载后应用 ?view= 直达（不改任何生产逻辑）
   useEffect(() => {
     if (bootView && catalog.view !== bootView) catalog.changeView(bootView, () => {});
-    // 深色模式预览：?scheme=dark 只用于验收令牌层，不写入用户设置。
-    // 组件的字面色值还没全部换成语义令牌，所以绝不能默认开启。
-    if (typeof window !== "undefined") {
-      const scheme = new URLSearchParams(window.location.search).get("scheme");
-      if (scheme === "dark" || scheme === "light") {
-        document.documentElement.setAttribute("data-holo-scheme", scheme);
-      }
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -542,6 +537,12 @@ export default function MusicHoloApp() {
     saveSettings({ visualTheme: next });
     if (typeof document !== "undefined") document.documentElement.dataset.holoTheme = next;
     notify("ok", MESSAGE.themeChanged(HOLO_THEMES.find((t) => t.id === next)?.name ?? next));
+  };
+
+  /* 明暗外观：写入存储后由 ColorSchemeSync 立刻落到 <html>，
+     不在这里直接改 DOM —— 免得两处逻辑分叉。 */
+  const changeColorScheme = (next: "system" | "light" | "dark") => {
+    saveSettings({ colorScheme: next });
   };
 
   const changeStrategy = (s: "single" | "auto") => {
@@ -1861,6 +1862,8 @@ export default function MusicHoloApp() {
               }}
               visualTheme={visualTheme}
               onThemeChange={changeTheme}
+              colorScheme={colorScheme}
+              onColorSchemeChange={changeColorScheme}
               activeTheme={activeTheme}
               floatingLyric={floatingLyric}
               onToggleFloatingLyric={() => {
@@ -1990,6 +1993,10 @@ export default function MusicHoloApp() {
 
       {/* 返回顶部浮动按钮（滚动超过 600px 出现，位于播放器上方） */}
       <BackToTop />
+
+      {/* 明暗外观：设置变化 + 系统主题变化都从这里落到 <html>。
+          首帧由 layout.tsx 里的内联脚本抢先写好，不会闪白。 */}
+      <ColorSchemeSync scheme={colorScheme} />
 
       {/* ======================= 播放器与弹层 ======================= */}
       <PlayerBar

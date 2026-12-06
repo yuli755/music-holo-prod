@@ -20,6 +20,7 @@ import {
   History,
   Info,
   ListMusic,
+  MonitorSmartphone,
   Moon,
   Palette,
   Radio,
@@ -27,6 +28,7 @@ import {
   Repeat1,
   Shuffle,
   Sparkles,
+  Sun,
   Subtitles,
   UserRound,
   Volume2,
@@ -55,7 +57,7 @@ import { Alert, SectionHeader, SegmentedControl, Surface } from "@/components/ui
 import HoloThemeSwitch from "@/components/netease/HoloThemeSwitch";
 import { FloatingLyricConfig, LyricStageConfig } from "@/components/netease/FloatingLyricSettings";
 import { SCENE_LIBRARY_GROUPS } from "@/components/netease/LyricScene";
-import { useSettings, sanitizeServerUrl, resetSettings, type HoloThemeId, type StageLyricColorKey } from "@/lib/settings";
+import { useSettings, sanitizeServerUrl, resetSettings, type HoloThemeId, type HoloScheme, type StageLyricColorKey } from "@/lib/settings";
 import { DEFAULT_CONFIG, serializeDefaultConfig } from "@/lib/defaultConfig";
 import type { FloatingLyricSettings } from "@/lib/floatingLyric";
 import type { HoloThemeOption } from "@/components/netease/HoloThemeSwitch";
@@ -422,6 +424,8 @@ export function SettingsPage({
   onNicknameChange,
   visualTheme,
   onThemeChange,
+  colorScheme,
+  onColorSchemeChange,
   activeTheme,
   floatingLyric,
   onToggleFloatingLyric,
@@ -453,6 +457,8 @@ export function SettingsPage({
   onNicknameChange: (v: string) => void;
   visualTheme: HoloThemeId;
   onThemeChange: (t: HoloThemeId) => void;
+  colorScheme: HoloScheme;
+  onColorSchemeChange: (s: HoloScheme) => void;
   activeTheme: HoloThemeOption;
   floatingLyric: boolean;
   onToggleFloatingLyric: () => void;
@@ -816,6 +822,48 @@ export function SettingsPage({
         {section === "appearance" && (
           <div className="space-y-4 animate-fade-in">
             <HoloThemeSwitch value={visualTheme} onChange={onThemeChange} />
+
+            {/* 明暗外观：三态固定宽度分段控件。
+                独立于「主题配色」——配色决定色相，明暗决定底色深浅，
+                两者可以自由组合（例如深空棱镜 + 深色）。 */}
+            <div className="overflow-hidden rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)]/85 p-4">
+              <div className="mb-2 flex items-center justify-between">
+                <h4 className="text-sm font-bold text-[var(--holo-text-strong)]">明暗外观</h4>
+                <span className="rounded-full bg-[var(--holo-surface-hover)] px-2 py-0.5 text-[9px] font-mono text-[var(--holo-text-subtle)]">
+                  {colorScheme === "system" ? "AUTO" : colorScheme.toUpperCase()}
+                </span>
+              </div>
+              <div className="flex gap-1 rounded-xl bg-[var(--holo-surface-hover)] p-1">
+                {([
+                  { id: "system", label: "跟随系统", Icon: MonitorSmartphone },
+                  { id: "light", label: "浅色", Icon: Sun },
+                  { id: "dark", label: "深色", Icon: Moon },
+                ] as const).map(({ id, label, Icon }) => {
+                  const active = colorScheme === id;
+                  return (
+                    <button
+                      key={id}
+                      onClick={() => onColorSchemeChange(id)}
+                      aria-pressed={active}
+                      className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg text-[11.5px] font-semibold transition ${
+                        active
+                          ? "bg-[var(--holo-surface)] text-[var(--holo-red)] shadow-sm"
+                          : "text-[var(--holo-text-muted)] hover:text-[var(--holo-text-strong)]"
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-2 text-[10px] leading-relaxed text-[var(--holo-text-subtle)]">
+                {colorScheme === "system"
+                  ? "系统切换深色时自动跟随；App 内不用手动改。"
+                  : `已锁定${colorScheme === "dark" ? "深色" : "浅色"}，系统怎么切都不影响。`}
+              </p>
+            </div>
+
             <Alert tone="info" title="当前主题">
               正在使用 <b>{activeTheme.name}</b>（{activeTheme.description}）。主题仅影响界面配色，不改变任何音频数据。
             </Alert>

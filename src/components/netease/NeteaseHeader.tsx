@@ -309,6 +309,9 @@ export default function NeteaseHeader({
       className="sticky top-0 z-40 border-b border-white/15 text-white shadow-[0_8px_28px_rgba(42,35,78,0.2)]"
       style={{ background: `linear-gradient(105deg, ${themeSecondary}, ${themePrimary} 52%, ${themeSecondary})` }}
     >
+      {/* 深色下压暗顶栏：品牌渐变在夜间是整屏最亮的一块，
+          会压过正文。只压背景，不碰文字（文字层在它之后渲染）。 */}
+      <div className="pointer-events-none absolute inset-0 hidden bg-black/35 dark:block" aria-hidden="true" />
       <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-60">
         <div className="absolute -left-10 -top-24 h-48 w-72 rounded-full bg-white/10 blur-3xl" />
         <div className="absolute right-[24%] top-0 h-full w-px bg-gradient-to-b from-transparent via-white/15 to-transparent" />

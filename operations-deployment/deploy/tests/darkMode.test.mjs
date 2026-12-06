@@ -40,8 +40,9 @@ const contrast = (a, b) => {
 
 /* ---------- 遍历组件树，统计字面色值 ---------- */
 const LITERAL = /(?:bg|text|border)-\[#[0-9a-fA-F]{3,6}\]/g;
-/** 纯白底（不含 /xx 透明度的叠加层）：深色下同样是「一半黑一半白」的来源 */
-const WHITE_BG = /\bbg-white\b(?!\/)/g;
+/** 纯白底（不含 /xx 透明度的叠加层）：深色下同样是「一半黑一半白」的来源。
+ *  `dark:bg-white` 不算 —— 它恰恰是「深色下刻意保持白色」的正确写法。 */
+const WHITE_BG = /(?<!dark:)\bbg-white\b(?!\/)/g;
 
 /**
  * 白名单：坐在品牌渐变或白色药丸上的颜色，刻意不跟随主题。
@@ -179,19 +180,39 @@ console.log("深色模式 · 令牌对比度");
   );
 }
 
-console.log("深色模式 · 默认不启用");
+console.log("深色模式 · 开关接线");
 {
   const page = read("src/app/page.tsx");
+  const layout = read("src/app/layout.tsx");
+  const sync = read("src/components/ColorSchemeSync.tsx");
+  const settings = read("src/lib/settings.ts");
+  const defaults = read("src/lib/defaultConfig.ts");
+
+  ok("默认跟随系统", /colorScheme:\s*"system"/.test(defaults), "出厂值");
+  ok("设置里有三态字段", settings.includes("HoloScheme") && settings.includes("colorScheme"), "system / light / dark");
+  ok("首屏预置脚本挂在 <head>", layout.includes("COLOR_SCHEME_BOOTSTRAP"), "避免深色用户看到白闪");
+  ok("运行时跟随设置与系统", sync.includes("prefers-color-scheme: dark") && page.includes("<ColorSchemeSync"), "");
+  // ?scheme= 必须压过用户设置，否则「验收深色」会被浅色偏好覆盖，截图永远拍不出另一档
   ok(
-    "只在 ?scheme= 显式指定时设置属性",
-    page.includes('get("scheme")') && page.includes("data-holo-scheme"),
-    "深色不能由系统偏好自动开启"
+    "?scheme= 在运行时优先于用户设置",
+    sync.includes('get("scheme")') && /forced === "dark" \|\| forced === "light"/.test(sync),
+    "验收入口"
+  );
+  ok(
+    "?scheme= 在首屏脚本里也生效",
+    sync.includes('q==="dark"||q==="light"'),
+    "否则带参打开会先闪一下浅色"
+  );
+  ok(
+    "页面不再重复处理 ?scheme",
+    !page.includes('get("scheme")'),
+    "只留 ColorSchemeSync 一处，避免两套逻辑分叉"
   );
   const css = read("src/app/globals.css");
   ok(
-    "没有 prefers-color-scheme 自动切换",
+    "样式层不直接跟 prefers-color-scheme",
     !css.includes("prefers-color-scheme: dark"),
-    "转换未完成前不允许自动切换"
+    "明暗只由 data-holo-scheme 决定，来源在 JS 里统一裁决"
   );
 }
 

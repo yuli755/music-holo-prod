@@ -42,8 +42,20 @@ const STAGE_COLORS: ReadonlySet<string> = new Set([
 
 export type HoloThemeId = "crimson" | "prism" | "aurora";
 
+/**
+ * 明暗外观
+ * - system：跟随系统（Android / iOS / 桌面的 prefers-color-scheme）
+ * - light / dark：用户显式锁定
+ *
+ * 之所以有显式项而不只跟随系统：夜间开车/床头使用时用户会想要固定深色，
+ * 而白天分享屏幕演示时需要固定浅色。
+ */
+export type HoloScheme = "system" | "light" | "dark";
+
 export interface PersistedSettings {
   visualTheme: HoloThemeId;
+  /** 明暗外观：system / light / dark */
+  colorScheme: HoloScheme;
   strategy: ResolveStrategy;
   quality: QualityKey;
   /**
@@ -399,6 +411,11 @@ function normalize(raw: Partial<PersistedSettings>): PersistedSettings {
         ? (raw.stageLyricColorKey as StageLyricColorKey)
         : "scene",
     floating: normalizeFloating(raw.floating),
+    // 明暗外观：白名单外的脏值一律回落「跟随系统」
+    colorScheme:
+      raw.colorScheme === "light" || raw.colorScheme === "dark" || raw.colorScheme === "system"
+        ? raw.colorScheme
+        : "system",
     // 服务器地址：白名单外的脏值一律清空，避免手改 localStorage 后 App 打不开
     serverUrl: sanitizeServerUrl(raw.serverUrl) ?? "",
   };

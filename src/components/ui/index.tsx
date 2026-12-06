@@ -22,7 +22,7 @@ const SURFACE_TONE: Record<SurfaceTone, string> = {
   solid: "border border-[var(--holo-border)] bg-[var(--holo-surface)] shadow-[0_2px_10px_rgba(28,35,66,.04)]",
   sunken: "border border-[var(--holo-border)] bg-[var(--holo-surface-sunken)]",
   accent:
-    "border border-[color-mix(in_srgb,var(--holo-red)_18%,transparent)] bg-[color-mix(in_srgb,var(--holo-red)_5%,white)]",
+    "border border-[color-mix(in_srgb,var(--holo-red)_18%,transparent)] bg-[var(--holo-tint-5)]",
 };
 
 export function Surface({
@@ -268,7 +268,7 @@ export function EmptyState({
         className
       )}
     >
-      <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#f1f2f8] to-white text-[var(--holo-text-subtle)] shadow-inner">
+      <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#f1f2f8] to-[var(--holo-surface)] text-[var(--holo-text-subtle)] shadow-inner">
         <Icon className="h-6 w-6" />
       </span>
       <p className="max-w-[440px] text-sm font-semibold text-[var(--holo-text-muted)]">{title}</p>
@@ -478,7 +478,7 @@ export function SegmentedControl<T extends string>({
             className={cx(
               "flex items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] transition-all duration-200",
               active
-                ? "border-[var(--holo-red)] bg-[color-mix(in_srgb,var(--holo-red)_7%,white)] font-semibold text-[var(--holo-red)]"
+                ? "border-[var(--holo-red)] bg-[var(--holo-tint-7)] font-semibold text-[var(--holo-red)]"
                 : "border-[var(--holo-border)] text-[var(--holo-text-muted)] hover:border-[var(--holo-border)]"
             )}
           >

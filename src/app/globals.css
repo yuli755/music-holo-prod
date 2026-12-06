@@ -42,6 +42,15 @@
   --holo-surface-blur: rgba(250, 251, 255, 0.95); /* 顶栏 / 播放条 / 导航的半透明底 */
   --holo-tooltip: #191b2a;                        /* 拖动预览等「反相」浮层底 */
 
+  /* 品牌浅底色阶：把「红色混白」的参数收敛到令牌里。
+     深色下「红混白」会变成一块浅紫药丸，必须改为「红混透明」。 */
+  --holo-tint-5: color-mix(in srgb, var(--holo-red) 5%, white);
+  --holo-tint-7: color-mix(in srgb, var(--holo-red) 7%, white);
+  --holo-tint-8: color-mix(in srgb, var(--holo-red) 8%, white);
+  --holo-tint-9: color-mix(in srgb, var(--holo-red) 9%, white);
+  --holo-tint-10: color-mix(in srgb, var(--holo-red) 10%, white);
+  --holo-tint-12: color-mix(in srgb, var(--holo-red) 12%, white);
+
   /* 移动端底部导航总高（含安全区）。定义在 :root，
      播放条用 bottom: var(--holo-mobile-nav-h) 对齐，两者永不重叠。 */
   --holo-mobile-nav-h: calc(3.5rem + env(safe-area-inset-bottom, 0px));
@@ -110,6 +119,14 @@
   --holo-surface-blur: rgba(22, 26, 42, 0.95);
   --holo-tooltip: #2f3550; /* 浮层始终深底白字；深色下用「抬升一级」的深蓝而非反相成浅色 */
 
+  /* 品牌浅底：深色下改为「红混透明」，保持同一色相但不提亮底色 */
+  --holo-tint-5: color-mix(in srgb, var(--holo-red) 12%, transparent);
+  --holo-tint-7: color-mix(in srgb, var(--holo-red) 16%, transparent);
+  --holo-tint-8: color-mix(in srgb, var(--holo-red) 18%, transparent);
+  --holo-tint-9: color-mix(in srgb, var(--holo-red) 20%, transparent);
+  --holo-tint-10: color-mix(in srgb, var(--holo-red) 22%, transparent);
+  --holo-tint-12: color-mix(in srgb, var(--holo-red) 26%, transparent);
+
   --holo-glass: rgba(22, 26, 42, 0.82);
   --holo-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
   --holo-shadow-hover: 0 22px 54px rgba(0, 0, 0, 0.55);
@@ -132,6 +149,50 @@
 :root[data-holo-scheme="dark"] body {
   background: #0c0e1a;
   color: var(--holo-text-strong);
+}
+
+/* --------------------------------------------------------------------------
+   状态色（rose / amber / emerald / sky）的深色映射
+   --------------------------------------------------------------------------
+   这些是「成功 / 警告 / 错误 / 信息」四类语义色，全仓库约 80 处
+   （bg-xx-50 浅底 + text-xx-700 深字 + border-xx-200）。
+   浅底深字在深色主题下会变成四块刺眼的白斑，因此在这里集中覆盖，
+   而不是逐文件加 dark: 变体 —— 一处维护、行为一致。
+
+   只在 [data-holo-scheme="dark"] 下生效，亮色不受影响。
+   -------------------------------------------------------------------------- */
+:root[data-holo-scheme="dark"] {
+  /* 红 · 错误 / 失败 */
+  & .bg-rose-50 { background-color: color-mix(in srgb, #f43f5e 13%, transparent); }
+  & .bg-rose-100 { background-color: color-mix(in srgb, #f43f5e 20%, transparent); }
+  & .border-rose-200 { border-color: color-mix(in srgb, #f43f5e 32%, transparent); }
+  & .text-rose-700 { color: #fda4af; }
+  & .text-rose-800 { color: #fecdd3; }
+
+  /* 琥珀 · 警告 / 降级 */
+  & .bg-amber-50 { background-color: color-mix(in srgb, #f59e0b 13%, transparent); }
+  & .bg-amber-100 { background-color: color-mix(in srgb, #f59e0b 20%, transparent); }
+  & .border-amber-200 { border-color: color-mix(in srgb, #f59e0b 32%, transparent); }
+  & .text-amber-700 { color: #fcd34d; }
+  & .text-amber-800 { color: #fde68a; }
+  & .text-amber-900 { color: #fef3c7; }
+
+  /* 翠绿 · 成功 / 可用 */
+  & .bg-emerald-50 { background-color: color-mix(in srgb, #10b981 13%, transparent); }
+  & .border-emerald-200 { border-color: color-mix(in srgb, #10b981 32%, transparent); }
+  & .text-emerald-700 { color: #6ee7b7; }
+  & .text-emerald-800 { color: #a7f3d0; }
+
+  /* 天蓝 · 信息 */
+  & .bg-sky-50 { background-color: color-mix(in srgb, #0ea5e9 13%, transparent); }
+  & .border-sky-200 { border-color: color-mix(in srgb, #0ea5e9 32%, transparent); }
+  & .text-sky-700 { color: #7dd3fc; }
+  & .text-sky-800 { color: #bae6fd; }
+
+  /* 紫 · 音源 / 脚本相关 */
+  & .bg-violet-50 { background-color: color-mix(in srgb, #8b5cf6 14%, transparent); }
+  & .text-violet-700 { color: #c4b5fd; }
+  & .bg-indigo-50 { background-color: color-mix(in srgb, #6366f1 14%, transparent); }
 }
 
 * { box-sizing: border-box; }

@@ -84,7 +84,7 @@ export default function ArtistHeader({ artist, onPlayAll, onClose, activeAlbumId
   return (
     <div className="space-y-4">
       <div className="holo-card relative overflow-hidden rounded-2xl">
-        <div className="absolute inset-0 bg-gradient-to-br from-white/92 via-white/78 to-[#f3f2fb]" />
+        <div className="absolute inset-0 bg-gradient-to-br from-[var(--holo-surface)]/92 via-white/78 to-[#f3f2fb]" />
         <div
           className="absolute inset-0 scale-110 bg-cover bg-center opacity-20 blur-2xl"
           style={artist.avatar ? { backgroundImage: `url(${secureImageUrl(artist.avatar)})` } : undefined}

@@ -908,7 +908,7 @@ export default function FloatingLyric({
           style={bgGenerator(settings.opacity, lyricGlow)}
         >
           {/* 全息扫描微光纹理 */}
-          <div className="pointer-events-none absolute inset-0 rounded-3xl bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-white/5 via-transparent to-transparent" />
+          <div className="pointer-events-none absolute inset-0 rounded-3xl bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[var(--holo-surface)]/5 via-transparent to-transparent" />
 
           {/* 歌词场景层（lite：半透明基调 + 少量粒子，保持卡片毛玻璃质感）——跟随舞台场景总纲 */}
           {settings.sceneFx && (

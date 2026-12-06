@@ -255,7 +255,7 @@ export function PlaylistDetail({ playlistId, onBack, onPlay, onAddToQueue }: Pla
     <div className="space-y-4">
       {/* 歌单头部（与歌手主页统一的设计语言） */}
       <div className="holo-card relative overflow-hidden rounded-2xl">
-        <div className="absolute inset-0 bg-gradient-to-br from-white/92 via-white/78 to-[#f3f2fb]" />
+        <div className="absolute inset-0 bg-gradient-to-br from-[var(--holo-surface)]/92 via-white/78 to-[#f3f2fb]" />
         <div
           className="absolute inset-0 scale-110 bg-cover bg-center opacity-20 blur-2xl"
           style={cover ? { backgroundImage: `url(${secureImageUrl(cover)})` } : undefined}

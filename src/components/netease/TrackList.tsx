@@ -63,7 +63,7 @@ export default function TrackList({ tracks, currentKey, isPlaying, favKeys, fail
     const n = showPlayCount ? Number(t.playCount) || 0 : 0;
     if (n < 2) return null;
     return (
-      <em className="flex shrink-0 items-center gap-0.5 rounded-full bg-[color-mix(in_srgb,var(--holo-red)_10%,white)] px-1.5 py-0.5 font-mono text-[9px] not-italic font-bold text-[var(--holo-red)]" title={HISTORY_TEXT.playTimes(n)}>
+      <em className="flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--holo-tint-10)] px-1.5 py-0.5 font-mono text-[9px] not-italic font-bold text-[var(--holo-red)]" title={HISTORY_TEXT.playTimes(n)}>
         <Repeat className="h-2.5 w-2.5" />
         {n}
       </em>

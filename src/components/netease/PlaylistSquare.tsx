@@ -383,7 +383,7 @@ export function PublicPlaylistDetail({
 
       {/* 歌单概览头图 */}
       <div className="holo-card relative overflow-hidden rounded-2xl p-4 sm:p-6">
-        <div className="absolute inset-0 bg-gradient-to-br from-white via-white/80 to-[#f6f3fc]" />
+        <div className="absolute inset-0 bg-gradient-to-br from-[var(--holo-surface)] via-white/80 to-[#f6f3fc]" />
         {cover && (
           <div
             className="absolute inset-0 scale-110 bg-cover bg-center opacity-15 blur-2xl"

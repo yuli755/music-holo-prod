@@ -124,13 +124,13 @@ export default function QualitySourceSheet(props: QualitySourceSheetProps) {
         role="dialog"
         aria-modal="true"
         aria-label="音质与音源切换"
-        className="relative flex max-h-[86vh] w-full max-w-[440px] flex-col overflow-hidden rounded-t-3xl bg-white shadow-[0_-8px_40px_rgba(20,24,48,0.22)] sm:rounded-3xl"
+        className="relative flex max-h-[86vh] w-full max-w-[440px] flex-col overflow-hidden rounded-t-3xl bg-[var(--holo-surface)] shadow-[0_-8px_40px_rgba(20,24,48,0.22)] sm:rounded-3xl"
       >
         {/* 头部：曲目身份 + 当前播放源 */}
-        <header className="flex shrink-0 items-start gap-3 border-b border-[#f0f1f6] px-5 pb-3.5 pt-4">
+        <header className="flex shrink-0 items-start gap-3 border-b border-[var(--holo-border)] px-5 pb-3.5 pt-4">
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-[15px] font-bold text-[#2a2c3e]">{track.name}</h2>
-            <p className="truncate text-xs text-[#8b8fa3]">
+            <h2 className="truncate text-[15px] font-bold text-[var(--holo-text-strong)]">{track.name}</h2>
+            <p className="truncate text-xs text-[var(--holo-text-subtle)]">
               {track.artist} · {track.album || "单曲"}
             </p>
           </div>
@@ -149,7 +149,7 @@ export default function QualitySourceSheet(props: QualitySourceSheetProps) {
             onClick={onClose}
             aria-label="关闭面板"
              data-testid="quality-source-close"
-            className="-mr-1 mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full p-1 text-[#a3a6b6] active:scale-95 transition hover:bg-[#f2f3f7] hover:text-[#55586d]"
+            className="-mr-1 mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full p-1 text-[var(--holo-text-subtle)] active:scale-95 transition hover:bg-[var(--holo-surface-hover)] hover:text-[var(--holo-text-muted)]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -159,9 +159,9 @@ export default function QualitySourceSheet(props: QualitySourceSheetProps) {
           {/* ===== 音质阶梯（对标 QQ：规格 + 一句话说明） ===== */}
           <section className="pt-4">
             <div className="mb-2 flex items-center gap-1.5">
-              <Signal className="h-3.5 w-3.5 text-[#c20c0c]" />
-              <h3 className="text-xs font-bold text-[#2a2c3e]">播放音质</h3>
-              <span className="text-[10px] text-[#a3a6b6]">
+              <Signal className="h-3.5 w-3.5 text-[var(--holo-red)]" />
+              <h3 className="text-xs font-bold text-[var(--holo-text-strong)]">播放音质</h3>
+              <span className="text-[10px] text-[var(--holo-text-subtle)]">
                 当前实际 {liveQuality.toUpperCase()}
                 {actualQuality && actualQuality !== quality ? "（已按音源可用度调整）" : ""}
               </span>
@@ -182,8 +182,8 @@ export default function QualitySourceSheet(props: QualitySourceSheetProps) {
                     className={cx(
                       "flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition",
                       active
-                        ? "border-[color-mix(in_srgb,#c20c0c_35%,transparent)] bg-[#fdf3f3]"
-                        : "border-[#eceef5] bg-white hover:border-[#dfe2ee] hover:bg-[#fafbfe]"
+                        ? "border-[var(--holo-red)]/35 bg-[var(--holo-surface-active)]"
+                        : "border-[var(--holo-border)] bg-[var(--holo-surface)] hover:border-[var(--holo-border)] hover:bg-[var(--holo-surface-sunken)]"
                     )}
                     aria-pressed={active}
                   >
@@ -192,22 +192,22 @@ export default function QualitySourceSheet(props: QualitySourceSheetProps) {
                         <span
                           className={cx(
                             "text-[13px] font-bold",
-                            active ? "text-[#c20c0c]" : "text-[#2a2c3e]"
+                            active ? "text-[var(--holo-red)]" : "text-[var(--holo-text-strong)]"
                           )}
                         >
                           {o.label}
                         </span>
                         {liveQuality === o.value && (
-                          <span className="rounded bg-[#eef7ee] px-1 py-px text-[9px] font-bold text-[#2e7d32]">
+                          <span className="rounded bg-emerald-50 px-1 py-px text-[9px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
                             正在播放
                           </span>
                         )}
                       </div>
-                      <p className="truncate text-[10px] text-[#8b8fa3]">
+                      <p className="truncate text-[10px] text-[var(--holo-text-subtle)]">
                         {spec ? `${spec.spec} · ${spec.note}` : "按音源实际可解析规格取流"}
                       </p>
                     </div>
-                    {active && <Check className="h-4 w-4 shrink-0 text-[#c20c0c]" />}
+                    {active && <Check className="h-4 w-4 shrink-0 text-[var(--holo-red)]" />}
                   </button>
                 );
               })}
@@ -217,8 +217,8 @@ export default function QualitySourceSheet(props: QualitySourceSheetProps) {
           {/* ===== 跨平台音源（聚合器独有：网易云/QQ 都没有的界面） ===== */}
           <section className="mt-6">
             <div className="mb-2 flex items-center gap-1.5">
-              <Server className="h-3.5 w-3.5 text-[#c20c0c]" />
-              <h3 className="text-xs font-bold text-[#2a2c3e]">切换音源平台</h3>
+              <Server className="h-3.5 w-3.5 text-[var(--holo-red)]" />
+              <h3 className="text-xs font-bold text-[var(--holo-text-strong)]">切换音源平台</h3>
               <button
                 type="button"
                 onClick={() => {
@@ -236,14 +236,14 @@ export default function QualitySourceSheet(props: QualitySourceSheetProps) {
                     }
                   })();
                 }}
-                className="ml-auto flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] text-[#8b8fa3] transition hover:bg-[#f2f3f7] hover:text-[#c20c0c]"
+                className="ml-auto flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] text-[var(--holo-text-subtle)] transition hover:bg-[var(--holo-surface-hover)] hover:text-[var(--holo-red)]"
                 title="重新搜索各平台同曲"
               >
                 <RefreshCw className={cx("h-3 w-3", loading && "animate-spin")} />
                 重新搜索
               </button>
             </div>
-            <p className="mb-2.5 text-[10px] leading-relaxed text-[#a3a6b6]">
+            <p className="mb-2.5 text-[10px] leading-relaxed text-[var(--holo-text-subtle)]">
               同一首歌在多个平台曲库收录时，可显式选择从哪个平台播放；切换后保留当前队列与播放进度。
               匹配口径：标题一致 · 歌手一致 · 时长吻合（翻唱 / Live / 伴奏会标注，不混为一谈）。
             </p>
@@ -252,7 +252,7 @@ export default function QualitySourceSheet(props: QualitySourceSheetProps) {
             <button
               type="button"
               disabled
-              className="mb-1.5 flex w-full items-center gap-2.5 rounded-xl border border-[color-mix(in_srgb,#c20c0c_35%,transparent)] bg-[#fdf3f3] px-3 py-2.5 text-left"
+              className="mb-1.5 flex w-full items-center gap-2.5 rounded-xl border border-[var(--holo-red)]/35 bg-[var(--holo-surface-active)] px-3 py-2.5 text-left"
             >
               <span
                 className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold text-white"
@@ -262,14 +262,14 @@ export default function QualitySourceSheet(props: QualitySourceSheetProps) {
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[13px] font-bold text-[#c20c0c]">
+                  <span className="text-[13px] font-bold text-[var(--holo-red)]">
                     {currentPlatform?.name ?? track.platform}
                   </span>
-                  <span className="rounded bg-[#c20c0c] px-1.5 py-px text-[9px] font-bold text-white">
+                  <span className="rounded bg-[var(--holo-red)] px-1.5 py-px text-[9px] font-bold text-white">
                     当前播放中
                   </span>
                 </div>
-                <p className="truncate text-[10px] text-[#8b8fa3]">
+                <p className="truncate text-[10px] text-[var(--holo-text-subtle)]">
                   {track.name} - {track.artist}
                 </p>
               </div>
@@ -280,12 +280,12 @@ export default function QualitySourceSheet(props: QualitySourceSheetProps) {
                 {[0, 1, 2].map((i) => (
                   <div
                     key={i}
-                    className="flex h-[52px] items-center gap-2.5 rounded-xl border border-[#f0f1f6] px-3"
+                    className="flex h-[52px] items-center gap-2.5 rounded-xl border border-[var(--holo-border)] px-3"
                   >
-                    <div className="h-7 w-7 shrink-0 animate-pulse rounded-lg bg-[#f0f1f6]" />
+                    <div className="h-7 w-7 shrink-0 animate-pulse rounded-lg bg-[var(--holo-surface-hover)]" />
                     <div className="flex-1 space-y-1.5">
-                      <div className="h-3 w-1/3 animate-pulse rounded bg-[#f0f1f6]" />
-                      <div className="h-2.5 w-1/2 animate-pulse rounded bg-[#f4f5f9]" />
+                      <div className="h-3 w-1/3 animate-pulse rounded bg-[var(--holo-surface-hover)]" />
+                      <div className="h-2.5 w-1/2 animate-pulse rounded bg-[var(--holo-surface-hover)]" />
                     </div>
                   </div>
                 ))}
@@ -293,14 +293,14 @@ export default function QualitySourceSheet(props: QualitySourceSheetProps) {
             )}
 
             {!loading && groups.length === 0 && (
-              <div className="rounded-xl border border-dashed border-[#e2e4ee] px-3 py-4 text-center">
-                <p className="text-xs font-semibold text-[#55586d]">其他平台未找到同一首歌</p>
-                <div className="mt-1 text-[10px] leading-relaxed text-[#a3a6b6]">
+              <div className="rounded-xl border border-dashed border-[var(--holo-border)] px-3 py-4 text-center">
+                <p className="text-xs font-semibold text-[var(--holo-text-muted)]">其他平台未找到同一首歌</p>
+                <div className="mt-1 text-[10px] leading-relaxed text-[var(--holo-text-subtle)]">
                   {searched > 0
                     ? `已搜索各平台公开目录 ${searched} 条候选，均不满足「同曲」判定（可能是独家 / 未收录）`
                     : "各平台公开目录暂无结果，可在「设置中心 → 音源」检查音源授权"}
                   {Object.keys(errors).filter((k) => k !== "all").length > 0 && (
-                    <p className="mt-1 text-[10px] text-[#c08090]">
+                    <p className="mt-1 text-[10px] text-[var(--holo-text-subtle)]">
                       {Object.entries(errors)
                         .filter(([k]) => k !== "all")
                         .map(([k, v]) => `${PLATFORM_MAP[k as keyof typeof PLATFORM_MAP]?.short ?? k}：${v}`)
@@ -320,7 +320,7 @@ export default function QualitySourceSheet(props: QualitySourceSheetProps) {
                     key={g.platform}
                     type="button"
                     onClick={() => onPlayTrack(best.track)}
-                    className="group mb-1.5 flex w-full items-center gap-2.5 rounded-xl border border-[#eceef5] bg-white px-3 py-2.5 text-left transition hover:border-[color-mix(in_srgb,#c20c0c_30%,transparent)] hover:bg-[#fafbfe] active:scale-[0.99]"
+                    className="group mb-1.5 flex w-full items-center gap-2.5 rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)] px-3 py-2.5 text-left transition hover:border-[color-mix(in_srgb,#c20c0c_30%,transparent)] hover:bg-[var(--holo-surface-sunken)] active:scale-[0.99]"
                     title={`${best.reason}（匹配度 ${best.score}）`}
                   >
                     <span
@@ -331,28 +331,28 @@ export default function QualitySourceSheet(props: QualitySourceSheetProps) {
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[13px] font-bold text-[#2a2c3e]">
+                        <span className="text-[13px] font-bold text-[var(--holo-text-strong)]">
                           {meta?.name ?? g.platform}
                         </span>
-                        <span className="rounded bg-[#eef4ff] px-1 py-px text-[9px] font-bold text-[#2f5fd0]">
+                        <span className="rounded bg-sky-50 px-1 py-px text-[9px] font-bold text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
                           匹配 {best.score}
                         </span>
                       </div>
-                      <p className="truncate text-[10px] text-[#8b8fa3]">
+                      <p className="truncate text-[10px] text-[var(--holo-text-subtle)]">
                         {best.track.name} - {best.track.artists.map((a) => a.name).join(" / ")} ·{" "}
                         {best.reason}
                       </p>
                     </div>
-                    <Radio className="h-4 w-4 shrink-0 text-[#c2c5d4] transition group-hover:text-[#c20c0c]" />
+                    <Radio className="h-4 w-4 shrink-0 text-[var(--holo-text-subtle)] transition group-hover:text-[var(--holo-red)]" />
                   </button>
                 );
               })}
 
-            <p className="mt-2 flex items-center gap-1 text-[10px] text-[#b8bbca]">
+            <p className="mt-2 flex items-center gap-1 text-[10px] text-[var(--holo-text-subtle)]">
               <SlidersHorizontal className="h-3 w-3" />
               换源会重新向对应平台解析直链（约 1-3 秒），音质档位保持当前选择
             </p>
-            <p className="mt-1 text-[10px] text-[#b8bbca]">
+            <p className="mt-1 text-[10px] text-[var(--holo-text-subtle)]">
               匹配阈值 {EQUIVALENT_THRESHOLD} 分（标题 + 歌手 + 时长 + 版本标签加权），未达标不展示。
             </p>
           </section>

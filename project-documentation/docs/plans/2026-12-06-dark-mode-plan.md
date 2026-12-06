@@ -49,11 +49,26 @@
 |---|---|---|---|
 | 0 | `TrackList.tsx` | 9 → 0 | ✅ 已完成（范例） |
 | 1 | 主壳层：`page.tsx`、`NeteaseHeader.tsx`、`PlayerBar.tsx`、`MobileBottomNav.tsx` | 112 → 0 | ✅ 已完成 |
-| 2 | 列表与卡片：`ui/index.tsx`、`PlaylistSquare.tsx`、`ArtistSquare.tsx`、`StyleSquare.tsx`、`ChartTabs.tsx`、`ChannelQuickNav.tsx`、`PersonalizedRecs.tsx` | 约 110 | 待做 |
-| 3 | 设置与弹层：`ViewPages.tsx`、`SourceHubDrawer.tsx`、`QualitySourceSheet.tsx`、`FloatingLyricSettings.tsx` | 约 233 | 待做 |
-| 4 | 其余文件 | 约 500 | 待做 |
+| 2 | 列表与卡片：`ui/index.tsx`、`PlaylistSquare.tsx`、`ArtistSquare.tsx`、`StyleSquare.tsx`、`ChartTabs.tsx`、`ChannelQuickNav.tsx`、`PersonalizedRecs.tsx`、`DiscoverExtras.tsx` | 约 190 → 0 | ✅ 已完成 |
+| 3 | 设置与弹层：`ViewPages.tsx`、`SourceHubDrawer.tsx`、`QualitySourceSheet.tsx`、`FloatingLyricSettings.tsx`、`HoloThemeSwitch.tsx` | 349 → 0 | ✅ 已完成 |
+| 4 | 其余 29 个文件 | 310 | 待做 |
 
-当前总量：**842 处 / 41 个文件**（`darkMode.test.mjs` 会打印实时数字）。
+当前总量：**310 处 / 29 个文件**、`bg-white` 38 处（`darkMode.test.mjs` 会打印实时数字）。
+
+### 批次 2-3 新增的三条经验
+
+3. **`bg-white` 和 `from-white/to-white` 是隐蔽的第二类漏转**。
+   它们不匹配 `bg-[#...]` 正则，但效果一样：深色下列表黑了、卡片还白着。
+   测试已加第二条棘轮专门数 `bg-white`。
+
+4. **品牌浅底 `color-mix(..., white)` 在深色下会变成浅紫药丸**。
+   已收敛到 `--holo-tint-5/7/8/9/10/12` 六个令牌：亮色仍是「红混白」，
+   深色改为「红混透明」，色相不变但不提亮底色。
+
+5. **状态色（rose/amber/emerald/sky）集中覆盖，不逐文件加 `dark:`**。
+   这四类语义色约 80 处，在 `globals.css` 里用
+   `:root[data-holo-scheme="dark"] .bg-rose-50 { ... }` 统一改写，
+   一处维护、行为一致；逐文件加变体既冗长又容易漏。
 
 ### 批次 1 的两条经验（后续批次照做）
 

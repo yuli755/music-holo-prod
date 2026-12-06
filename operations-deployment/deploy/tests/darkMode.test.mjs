@@ -94,8 +94,8 @@ console.log("深色模式 · 字面色值棘轮");
   // 基线随每批转换下调：只能往下走。
   // 1000 → 849（批 1：page.tsx / NeteaseHeader / PlayerBar / MobileBottomNav 令牌化）
   // → 842（批 1 补：状态提示条的 dark: 变体）
-  // → 666（批 2：列表与卡片组件 + slate 灰阶工具类）
-  const BASELINE = 666;
+  // → 666（批 2）→ 320（批 3：设置页与弹层）
+  const BASELINE = 310;
   ok(`字面色值总数不超过基线 ${BASELINE}`, total <= BASELINE, `实际 ${total}`);
   ok("TrackList 已完全令牌化", !perFile.some((x) => x.f.endsWith("TrackList.tsx")));
   ok("主壳层已无字面色值", !perFile.some((x) => /(?:^|[\\/])(page\.tsx|NeteaseHeader\.tsx|PlayerBar\.tsx|MobileBottomNav\.tsx)$/.test(x.f) && x.n > 0));
@@ -103,7 +103,7 @@ console.log("深色模式 · 字面色值棘轮");
   ok("已转换文件数 ≥ 5", converted.length >= 5, `${converted.length} 个文件已无字面色值`);
 
   // 第二条棘轮：纯白底。和字面色值一样只能往下走。
-  const WHITE_BASELINE = 70;  // 2026-12-06 实测值；与字面色值同步分批下调
+  const WHITE_BASELINE = 38;  // 2026-12-06 实测值；与字面色值同步分批下调
   ok(`bg-white 不超过基线 ${WHITE_BASELINE}`, whiteTotal <= WHITE_BASELINE, `实际 ${whiteTotal}`);
 }
 

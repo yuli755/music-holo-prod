@@ -77,7 +77,7 @@ export default function MobileBottomNav({
               {/* 图标优先：手机屏幕寸土寸金，用底色胶囊表达选中态，不再堆文字 */}
               <span
                 className={`relative flex h-8 w-12 items-center justify-center rounded-full transition-all duration-200 ${
-                  active ? "bg-[color-mix(in_srgb,var(--holo-red)_12%,white)] scale-105" : ""
+                  active ? "bg-[var(--holo-tint-12)] scale-105" : ""
                 }`}
               >
                 <Icon className={`h-[22px] w-[22px] ${active ? "stroke-[2.4]" : "stroke-[1.8]"}`} />

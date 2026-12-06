@@ -182,10 +182,11 @@
   <p class="lead">
     全部基于代码里的真实取值，不是主观评价：颜色取自 <code>globals.css</code> 与本页统计，尺寸取自 <code>TrackList.tsx</code> / <code>MobileBottomNav.tsx</code>。<br>
     每条都给「改哪、怎么改、影响面」，可按优先级挑着做 —— <b>不要求一次性重做视觉</b>。<br>
-    <b style="color:#0d8f68">实施状态（2026-12-06）：P0 三条 + P1 两条已落地</b> —— 新增 <code>--holo-text-muted</code> 令牌、
+    <b style="color:#0d8f68">实施状态（2026-12-06）：P0 三条 + P1 三条 + P2 一条已落地</b> —— 新增 <code>--holo-text-muted</code> 令牌、
     <code>--holo-mobile-nav-h</code> 提到 <code>:root</code>、播放条去掉二次安全区内边距；
-    行内热区 30×30 → 44×44、原生 ID 退出视觉层；深色模式已完整接入（语义令牌 + 设置三态 + 首屏预置）。
-    回归测试 <code>a11yContrast.test.mjs</code>（17 项）与 <code>darkMode.test.mjs</code>（20 项）守住这些改动。
+    行内热区 30×30 → 44×44、原生 ID 退出视觉层；深色模式已完整接入（语义令牌 + 设置三态 + 首屏预置）；
+    失败标记不再当作 26px 按钮，诊断入口并入「更多」面板第一行（44px）。
+    回归测试 <code>a11yContrast.test.mjs</code>（22 项）与 <code>darkMode.test.mjs</code>（26 项）守住这些改动。
   </p>
 
   <!-- ============ 1 曲目行可读性 ============ -->
@@ -492,9 +493,9 @@
         <div class="meta"><span>SwipeRow.tsx</span><span>复用</span></div>
       </div>
       <div class="rec-item">
-        <b><span class="priority p2">P2</span>失败图标也要够大</b>
-        <p>当前 <code>p-0.5 + h-3 w-3</code> ≈ 16px。它是打开诊断面板的唯一入口，却最难点。建议并入「更多」菜单第一项，或在行尾显示 44px 的琥珀色胶囊。</p>
-        <div class="meta"><span>TrackList.tsx</span><span>错误状态</span></div>
+        <b><span class="priority p2">P2</span>失败图标也要够大 <span style="color:#0d8f68">· 已落地</span></b>
+        <p>行内标记实测 <code>p-1.5 + h-3.5 w-3.5</code> = 26px，它是打开诊断面板的唯一入口，却最难点。已按第一方案并入「更多」面板第一行（44px，红字「解析失败 · 查看原因」）；行内三角退化为纯视觉提示，保留 <code>role="img"</code> 语义。</p>
+        <div class="meta"><span>TrackList.tsx · TrackActionSheet.tsx</span><span>错误状态</span></div>
       </div>
     </div>
   </div>

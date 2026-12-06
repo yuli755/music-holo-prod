@@ -40,6 +40,8 @@ const contrast = (a, b) => {
 
 /* ---------- 遍历组件树，统计字面色值 ---------- */
 const LITERAL = /(?:bg|text|border)-\[#[0-9a-fA-F]{3,6}\]/g;
+/** 纯白底（不含 /xx 透明度的叠加层）：深色下同样是「一半黑一半白」的来源 */
+const WHITE_BG = /\bbg-white\b(?!\/)/g;
 
 /**
  * 白名单：坐在品牌渐变或白色药丸上的颜色，刻意不跟随主题。
@@ -56,6 +58,10 @@ const ALLOWED = {
     "text-[#3d5a78]",
     "text-[#765d33]",
     "text-[#6b5837]",
+  ],
+  "src/components/ui/index.tsx": [
+    "bg-[#2f3246]", // info Toast 始终是深色浮条配白字，两种主题下表现一致
+    "bg-[#10121f]", // 弹层遮罩（带 /55 透明度），两种主题都需要压暗背景
   ],
 };
 
@@ -76,10 +82,11 @@ const scanned = files.map((f) => {
   const src = read(f);
   const all = src.match(LITERAL) || [];
   const hits = all.filter((h) => !(ALLOWED[f] || []).includes(h));
-  return { f, n: hits.length, raw: all.length };
+  return { f, n: hits.length, raw: all.length, white: (src.match(WHITE_BG) || []).length };
 });
 const perFile = scanned.filter((x) => x.n > 0);
 const total = perFile.reduce((s, x) => s + x.n, 0);
+const whiteTotal = scanned.reduce((s, x) => s + x.white, 0);
 const converted = scanned.filter((x) => x.n === 0);
 
 console.log("深色模式 · 字面色值棘轮");
@@ -87,11 +94,17 @@ console.log("深色模式 · 字面色值棘轮");
   // 基线随每批转换下调：只能往下走。
   // 1000 → 849（批 1：page.tsx / NeteaseHeader / PlayerBar / MobileBottomNav 令牌化）
   // → 842（批 1 补：状态提示条的 dark: 变体）
-  const BASELINE = 842;
+  // → 666（批 2：列表与卡片组件 + slate 灰阶工具类）
+  const BASELINE = 666;
   ok(`字面色值总数不超过基线 ${BASELINE}`, total <= BASELINE, `实际 ${total}`);
   ok("TrackList 已完全令牌化", !perFile.some((x) => x.f.endsWith("TrackList.tsx")));
   ok("主壳层已无字面色值", !perFile.some((x) => /(?:^|[\\/])(page\.tsx|NeteaseHeader\.tsx|PlayerBar\.tsx|MobileBottomNav\.tsx)$/.test(x.f) && x.n > 0));
+  ok("列表与卡片已无字面色值", !perFile.some((x) => /(?:^|[\\/])(ui\/index\.tsx|PlaylistSquare\.tsx|ArtistSquare\.tsx|StyleSquare\.tsx|ChartTabs\.tsx|ChannelQuickNav\.tsx|PersonalizedRecs\.tsx)$/.test(x.f) && x.n > 0));
   ok("已转换文件数 ≥ 5", converted.length >= 5, `${converted.length} 个文件已无字面色值`);
+
+  // 第二条棘轮：纯白底。和字面色值一样只能往下走。
+  const WHITE_BASELINE = 70;  // 2026-12-06 实测值；与字面色值同步分批下调
+  ok(`bg-white 不超过基线 ${WHITE_BASELINE}`, whiteTotal <= WHITE_BASELINE, `实际 ${whiteTotal}`);
 }
 
 console.log("深色模式 · 令牌对比度");

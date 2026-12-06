@@ -87,7 +87,7 @@ export default function PersonalizedRecs({
 
   return (
     <div className="holo-card overflow-hidden rounded-2xl">
-      <div className="flex items-center justify-between border-b border-[#eef0f5] px-4 py-3 sm:px-5">
+      <div className="flex items-center justify-between border-b border-[var(--holo-border)] px-4 py-3 sm:px-5">
         <div className="flex min-w-0 items-center gap-2.5">
           <span
             className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white shadow-sm ${
@@ -99,11 +99,11 @@ export default function PersonalizedRecs({
             {isColdStart ? <TrendingUp className="h-4 w-4" /> : <User className="h-4 w-4" />}
           </span>
           <div className="min-w-0">
-            <h2 className="flex items-center gap-1.5 text-sm font-bold tracking-tight text-[#303247]">
+            <h2 className="flex items-center gap-1.5 text-sm font-bold tracking-tight text-[var(--holo-text-strong)]">
               {isColdStart ? "热门精选" : "猜你喜欢"}
-              {!isColdStart && <Sparkles className="h-3 w-3 text-[#e84b61]" />}
+              {!isColdStart && <Sparkles className="h-3 w-3 text-[var(--holo-secondary)]" />}
             </h2>
-            <p className="truncate text-[10px] text-[#a0a3b1]">
+            <p className="truncate text-[10px] text-[var(--holo-text-subtle)]">
               {isColdStart
                 ? `还没有足够的收听记录 · 先从热门开始，收藏后推荐会更准`
                 : topArtists.length > 0
@@ -114,7 +114,7 @@ export default function PersonalizedRecs({
         </div>
         <button
           onClick={() => onPlay(recs[0], 0)}
-          className="flex shrink-0 items-center gap-1.5 rounded-full bg-[#f0f1f6] px-3.5 py-1.5 text-[11px] font-semibold text-[#55596c] transition hover:bg-[#c20c0c] hover:text-white"
+          className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--holo-surface-hover)] px-3.5 py-1.5 text-[11px] font-semibold text-[var(--holo-text-muted)] transition hover:bg-[var(--holo-red)] hover:text-white"
         >
           <Play className="h-3.5 w-3.5 fill-current" />
           播放
@@ -164,7 +164,7 @@ export default function PersonalizedRecs({
                 <Heart className="absolute left-1.5 top-1.5 h-3 w-3 fill-white/90 text-white/90" />
               )}
             </div>
-            <p className="mt-1.5 truncate text-[11px] font-semibold text-[#33354a] transition group-hover:text-[var(--holo-red)]">
+            <p className="mt-1.5 truncate text-[11px] font-semibold text-[var(--holo-text-muted)] transition group-hover:text-[var(--holo-red)]">
               {t.name}
             </p>
             <button
@@ -172,7 +172,7 @@ export default function PersonalizedRecs({
                 e.stopPropagation();
                 onOpenArtist(t.artists[0]?.name ?? "");
               }}
-              className="block w-full truncate text-left text-[10px] text-[#9a9dad] transition hover:text-[var(--holo-red)] hover:underline"
+              className="block w-full truncate text-left text-[10px] text-[var(--holo-text-subtle)] transition hover:text-[var(--holo-red)] hover:underline"
             >
               {t.artists.map((a) => a.name).join(" / ")}
             </button>

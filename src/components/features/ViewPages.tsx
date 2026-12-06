@@ -829,18 +829,18 @@ export function SettingsPage({
               onToggle={() => setStageConfigOpen((v) => !v)}
               preview={
                 <div className="flex items-center gap-1.5">
-                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-600">
+                  <span className="rounded bg-[var(--holo-surface-hover)] px-1.5 py-0.5 text-[9px] font-medium text-[var(--holo-text-muted)]">
                     {SCENE_LIBRARY_GROUPS.flatMap((g) => g.items).find((s) => s.id === appSettings.stageScene)?.name ?? "自动"}场景
                   </span>
-                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-600">
+                  <span className="rounded bg-[var(--holo-surface-hover)] px-1.5 py-0.5 text-[9px] font-medium text-[var(--holo-text-muted)]">
                     {{ on: "动", lite: "微", off: "静" }[appSettings.motionTier]}档动效
                   </span>
                   {Math.abs(appSettings.stageAnimSpeed - 1) > 0.01 && (
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-600">
+                    <span className="rounded bg-[var(--holo-surface-hover)] px-1.5 py-0.5 text-[9px] font-medium text-[var(--holo-text-muted)]">
                       {appSettings.stageAnimSpeed < 1 ? "慢速" : "快速"}动效
                     </span>
                   )}
-                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-600">
+                  <span className="rounded bg-[var(--holo-surface-hover)] px-1.5 py-0.5 text-[9px] font-medium text-[var(--holo-text-muted)]">
                     {["小", "标准", "大", "特大"][appSettings.stageLyricSize] ?? "标准"}字号
                   </span>
                 </div>
@@ -1132,10 +1132,10 @@ export function SettingsPage({
                 onToggle={() => setFloatingConfigOpen((v) => !v)}
                 preview={
                   <div className="flex items-center gap-1.5">
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-600">
+                    <span className="rounded bg-[var(--holo-surface-hover)] px-1.5 py-0.5 text-[9px] font-medium text-[var(--holo-text-muted)]">
                       {floating.docPip ? "画中画" : "普通窗"}
                     </span>
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-600">
+                    <span className="rounded bg-[var(--holo-surface-hover)] px-1.5 py-0.5 text-[9px] font-medium text-[var(--holo-text-muted)]">
                       {floating.mediaLyric ? `${floating.mediaLyricLines}行锁屏词` : "关锁屏词"}
                     </span>
                   </div>

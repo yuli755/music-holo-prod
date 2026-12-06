@@ -25,7 +25,7 @@ export default function ChartTabs({ charts, activeId, onSelect, accent = "#c20c0
 
   return (
     <section className="holo-card overflow-hidden rounded-2xl">
-      <div className="flex items-center justify-between border-b border-[#eff0f5] px-4 py-2.5">
+      <div className="flex items-center justify-between border-b border-[var(--holo-border)] px-4 py-2.5">
         <div className="flex items-center gap-2">
           <span
             className="flex h-7 w-7 items-center justify-center rounded-lg"
@@ -34,13 +34,13 @@ export default function ChartTabs({ charts, activeId, onSelect, accent = "#c20c0
             <TrendingUp className="h-3.5 w-3.5" />
           </span>
           <div>
-            <h2 className="text-[13px] font-bold leading-tight tracking-tight text-[#303247]">官方排行榜</h2>
-            <p className="text-[10px] leading-tight text-[#a0a3b1]">
+            <h2 className="text-[13px] font-bold leading-tight tracking-tight text-[var(--holo-text-strong)]">官方排行榜</h2>
+            <p className="text-[10px] leading-tight text-[var(--holo-text-subtle)]">
               {charts.length} 个榜单 · 点击切换
             </p>
           </div>
         </div>
-        <span className="hidden items-center gap-1 rounded-full bg-[#f5f6fa] px-2 py-0.5 text-[10px] text-[#9295a5] sm:flex">
+        <span className="hidden items-center gap-1 rounded-full bg-[var(--holo-surface-hover)] px-2 py-0.5 text-[10px] text-[var(--holo-text-subtle)] sm:flex">
           <RadioTower className="h-2.5 w-2.5" style={{ color: accent }} />
           {active?.updateFrequency || "平台实时"}
         </span>
@@ -57,8 +57,8 @@ export default function ChartTabs({ charts, activeId, onSelect, accent = "#c20c0
               aria-pressed={selected}
               className={`group flex items-center gap-1.5 overflow-hidden rounded-lg border px-1.5 py-1.5 text-left transition-all duration-200 ${
                 selected
-                  ? "border-transparent bg-[#f7f5ff]"
-                  : "border-[#eceef4] bg-white/70 hover:border-[#dfe1eb] hover:bg-white hover:shadow-sm"
+                  ? "border-transparent bg-violet-50 dark:bg-violet-500/15"
+                  : "border-[var(--holo-border)] bg-[var(--holo-surface)]/70 hover:border-[var(--holo-border)] hover:bg-[var(--holo-surface)] hover:shadow-sm"
               }`}
               style={selected ? { boxShadow: `inset 0 0 0 1px ${accent}45` } : undefined}
             >
@@ -79,13 +79,13 @@ export default function ChartTabs({ charts, activeId, onSelect, accent = "#c20c0
               <span className="min-w-0 flex-1">
                 <span
                   className={`block truncate text-[11px] leading-tight ${
-                    selected ? "font-bold" : "font-medium text-[#565a6d]"
+                    selected ? "font-bold" : "font-medium text-[var(--holo-text-muted)]"
                   }`}
                   style={selected ? { color: accent } : undefined}
                 >
                   {c.name}
                 </span>
-                <span className="mt-0.5 block truncate text-[9px] leading-tight text-[#a3a6b5]">
+                <span className="mt-0.5 block truncate text-[9px] leading-tight text-[var(--holo-text-subtle)]">
                   {c.updateFrequency || "实时"}
                 </span>
               </span>

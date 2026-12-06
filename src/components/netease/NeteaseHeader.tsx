@@ -510,7 +510,7 @@ export default function NeteaseHeader({
                         @{user.username}
                       </p>
                       <span className={`mt-0.5 inline-block rounded px-1.5 py-0.2 text-[9px] font-medium ${
-                        user.isAdmin ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700"
+                        user.isAdmin ? "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200" : "bg-[var(--holo-surface-hover)] text-[var(--holo-text-muted)]"
                       }`}>
                         {user.isAdmin ? "系统管理员" : "已登录用户"}
                       </span>

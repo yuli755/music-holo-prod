@@ -128,5 +128,56 @@ console.log("可访问性 · 失败曲目的诊断入口");
   );
 }
 
+console.log("可访问性 · 文字选区在深色下可读");
+{
+  // 浅色的「红底深红字」叠在深色页底上只有 1.36:1：选中之后文字反而看不见。
+  const darkSel = globals.match(/:root\[data-holo-scheme="dark"\] ::selection\s*{([^}]+)}/);
+  ok("深色有独立的 ::selection 取值", !!darkSel);
+  const body = darkSel ? darkSel[1] : "";
+  ok("深色选区使用正文色", body.includes("var(--holo-text-strong)"), body.trim());
+  ok(
+    "深色选区底色来自主题色",
+    /color-mix\(in srgb, var\(--holo-red\) 35%, transparent\)/.test(body),
+    "换棱镜 / 极光主题时选区也要跟着换色相"
+  );
+
+  // 按 35% 叠在深色页底上复算三种主题，正文色必须仍然 ≥4.5:1
+  // 注意：必须取深色块里的 --holo-surface；readVar 会先命中 :root 的浅色取值。
+  const darkBlock = globals.slice(globals.indexOf('[data-holo-scheme="dark"] {'));
+  const surface = (darkBlock.match(/--holo-surface\s*:\s*(#[0-9a-fA-F]{6})/) || [])[1] || "#1b1f31";
+  const textStrong = (darkBlock.match(/--holo-text-strong\s*:\s*(#[0-9a-fA-F]{6})/) || [])[1] || "#eef0f8";
+  const strong = textStrong;
+  const mixWhite = (hex, pct) => {
+    const n = parseInt(hex.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => v * pct + 255 * (1 - pct));
+  };
+  const blend = (fg, a, bgHex) => {
+    const n = parseInt(bgHex.slice(1), 16);
+    const bg = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    return fg.map((v, i) => v * a + bg[i] * (1 - a));
+  };
+  const toHex = (rgb) => `#${rgb.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
+  const themes = [...globals.matchAll(/:root\[data-holo-theme="(\w+)"\]\s*{\s*--holo-red-base:\s*(#[0-9a-fA-F]{6})/g)];
+  ok("读到三个主题基础色", themes.length === 3, String(themes.length));
+  for (const [, id, base] of themes) {
+    const lit = mixWhite(base, 0.55); // 深色主色 = base 混 55% 白
+    const selBg = toHex(blend(lit, 0.35, surface.startsWith("#") ? surface : "#1b1f31"));
+    const ratio = contrast(strong, selBg);
+    ok(`主题「${id}」深色选区 ≥4.5:1`, ratio >= 4.5, `${strong} on ${selBg} → ${ratio.toFixed(2)}:1`);
+  }
+}
+
+console.log("可访问性 · 桌面列表行可用键盘播放");
+{
+  // li 上有 tabIndex=0，但此前没有 onKeyDown —— 能聚焦、回车没反应。
+  ok("TrackList 行绑定了 Enter/Space", /e\.key==="Enter"\|\|e\.key===" "/.test(trackList), "");
+  ok(
+    "行内按钮的回车不会误触播放",
+    trackList.includes("e.target!==e.currentTarget"),
+    "否则在收藏按钮上按 Space 会同时播放"
+  );
+  ok("行有读屏名称", /aria-label=\{`播放 \$\{t\.name\}`\}/.test(trackList), "");
+}
+
 console.log(`\n可访问性: ${pass} 通过, ${fail} 失败`);
 if (fail > 0) process.exit(1);

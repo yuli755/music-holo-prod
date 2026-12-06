@@ -19,8 +19,9 @@ const VIEWS = [
   ["settings", "/?scheme=dark&view=settings"],
 ];
 
-/** 白色/浅色底 + 深色文字，两段都做 */
-const SCAN = () => {
+/** 白色/浅色底 + 深色文字，两段都做。
+ *  传入 selector 时只扫描该容器（用于弹层：底色由遮罩与面板自己决定）。 */
+const SCAN = (rootSel) => {
   /**
    * 颜色解析：浏览器可能返回三种格式
    *   - rgb()/rgba()              —— 普通色值
@@ -89,8 +90,10 @@ const SCAN = () => {
 
   const bright = [];
   const lowContrast = [];
+  const scope = rootSel ? document.querySelector(rootSel) : document.body;
+  if (!scope) return { bright, lowContrast, missing: true };
 
-  for (const el of document.querySelectorAll("body *")) {
+  for (const el of scope.querySelectorAll(rootSel ? "*" : "body *")) {
     const rect = el.getBoundingClientRect();
     if (rect.bottom < 0 || rect.top > innerHeight) continue;
     if (rect.width < 40 || rect.height < 20) continue;
@@ -161,6 +164,46 @@ for (const [name, path] of VIEWS) {
   total += issues;
 
   console.log(`\n[${name}] 浅底 ${bright.length} · 低对比 ${lowContrast.length}`);
+  for (const b of bright.slice(0, 5)) console.log(`   白块 ${b.w}×${b.h} ${b.bg} 「${b.text}」`);
+  for (const c of lowContrast.slice(0, 5)) console.log(`   ${c.ratio}:1 ${c.color} on ${c.bg} 「${c.text}」`);
+}
+
+/* ---------- 弹层：主视图扫不到的部分 ----------
+ * 歌曲操作面板、音质面板这类浮层有自己的底色，且大量使用
+ * surface / hover / active 三种令牌叠在一起，是深色下最容易出错的地方。
+ * 这里从列表行真实点开，再只扫面板本身。 */
+const OVERLAYS = [
+  {
+    name: "track-action-sheet",
+    path: "/?scheme=dark&view=library",
+    open: async (p) => {
+      // 桌面版的 ⋮ 在 390px 下是 opacity-0（靠 hover 显形），要挑真正可见的那个
+      const more = p.locator('button[aria-label^="更多操作"]:visible').first();
+      if (await more.count()) await more.click();
+    },
+    scope: '[role="dialog"][aria-label="歌曲操作"]',
+  },
+  {
+    name: "queue-drawer",
+    path: "/?scheme=dark",
+    open: async (p) => {
+      const btn = p.locator('button[aria-label^="播放列表"]').first();
+      if (await btn.count()) await btn.click();
+    },
+    // 队列抽屉的角色与标签由组件决定，扫整个 body 也能覆盖遮罩上的浮层
+    scope: null,
+  },
+];
+
+for (const ov of OVERLAYS) {
+  await page.goto(BASE + ov.path, { waitUntil: "networkidle", timeout: 45000 });
+  await page.waitForTimeout(900);
+  await ov.open(page);
+  await page.waitForTimeout(700);
+  const { bright, lowContrast, missing } = await page.evaluate(SCAN, ov.scope);
+  const issues = bright.length + lowContrast.length;
+  total += issues;
+  console.log(`\n[overlay:${ov.name}] 浅底 ${bright.length} · 低对比 ${lowContrast.length}${missing ? " · 未找到容器" : ""}`);
   for (const b of bright.slice(0, 5)) console.log(`   白块 ${b.w}×${b.h} ${b.bg} 「${b.text}」`);
   for (const c of lowContrast.slice(0, 5)) console.log(`   ${c.ratio}:1 ${c.color} on ${c.bg} 「${c.text}」`);
 }

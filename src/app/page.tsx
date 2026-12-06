@@ -908,8 +908,15 @@ export default function MusicHoloApp() {
   // 全局快捷键：空格播放/暂停 · ←/→ 快进退 ±5s · ↑/↓ 音量 ±5% · L 歌词舞台 · F 收藏当前曲 · Esc 关闭浮层
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
+      const el = e.target as HTMLElement | null;
+      const tag = el?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      // 焦点落在控件上时，Space 与方向键属于控件自己的语义：
+      //   按钮的 Space 是「激活」，role=slider 的方向键是「微调」。
+      // 全局快捷键此前把它们一并吞掉 —— 键盘用户按 Space 激活不了任何按钮，
+      // 在进度条上按 → 还会被全局再 seek 一次（+10s 而不是 +5s）。
+      const inControl = !!el?.closest('button, a[href], [role="button"], [role="slider"], [contenteditable="true"]');
+      if (inControl && (e.code === "Space" || e.key.startsWith("Arrow"))) return;
       if (e.code === "Space") {
         e.preventDefault();
         player.toggle();

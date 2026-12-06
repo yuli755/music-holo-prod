@@ -125,7 +125,16 @@ export default function TrackList({ tracks, currentKey, isPlaying, favKeys, fail
       </SwipeRow>
     );
     return (
-      <li key={`${key}-${i}`} onClick={()=>onPlay(t,i)} tabIndex={0} className={`group grid min-h-[62px] cursor-pointer grid-cols-[34px_minmax(210px,2.4fr)_minmax(100px,1fr)_52px_82px] items-center gap-3 border-b border-[var(--holo-divider)] px-3 last:border-0 xl:grid-cols-[34px_minmax(220px,2.3fr)_minmax(110px,.9fr)_minmax(110px,1fr)_52px_82px] ${active?"bg-[var(--holo-surface-active)]":"bg-[var(--holo-surface)] hover:bg-[var(--holo-surface-hover)]"}`}>
+      <li key={`${key}-${i}`} onClick={()=>onPlay(t,i)} tabIndex={0}
+        onKeyDown={(e)=>{
+          // 行本身可聚焦（tabIndex=0），但回车此前没有绑定：
+          // 键盘用户能 Tab 到这一行，按 Enter 却毫无反应。
+          // e.target 判断避免把行内收藏 / 更多按钮的 Enter/Space 也当成「播放」。
+          if(e.target!==e.currentTarget) return;
+          if(e.key==="Enter"||e.key===" "){e.preventDefault();onPlay(t,i);}
+        }}
+        aria-label={`播放 ${t.name}`}
+        className={`group grid min-h-[62px] cursor-pointer grid-cols-[34px_minmax(210px,2.4fr)_minmax(100px,1fr)_52px_82px] items-center gap-3 border-b border-[var(--holo-divider)] px-3 last:border-0 xl:grid-cols-[34px_minmax(220px,2.3fr)_minmax(110px,.9fr)_minmax(110px,1fr)_52px_82px] ${active?"bg-[var(--holo-surface-active)]":"bg-[var(--holo-surface)] hover:bg-[var(--holo-surface-hover)]"}`}>
         <span className="text-center font-mono text-[11px] text-[var(--holo-text-muted)]">{active&&isPlaying?<EqBars/>:<b className={showRank&&i<3?"text-[var(--holo-red)]":"font-normal"}>{String(i+1).padStart(2,"0")}</b>}</span>
         <span className="flex min-w-0 items-center gap-3"><span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg"><TrackCover src={t.picUrl||t.album?.picUrl} alt={t.name} className="h-full w-full"/></span><span className="min-w-0"><span className={`flex items-center gap-1 truncate text-[13px] font-semibold ${active?"text-[var(--holo-red)]":"text-[var(--holo-text-strong)]"}`}><span className="truncate">{t.name}</span>{countBadge(t)}{failed&&<span role="img" aria-label="解析失败" title="解析失败 · 在「更多」里查看原因" className="flex shrink-0 items-center justify-center text-rose-500"><AlertTriangle className="h-3.5 w-3.5"/></span>}</span>
           {/* 原生 ID 不再占用视觉位（9px 低对比度且只有排障价值），

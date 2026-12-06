@@ -206,6 +206,14 @@ console.log("深色模式 · 主题色在深色下提亮");
     const ratio = contrast(lit, surface);
     ok(`主题「${id}」深色下主色 ≥ 4.5:1`, ratio >= 4.5, `${lit} → ${ratio.toFixed(2)}:1`);
   }
+
+  // 主题色现在有两份定义：HOLO_THEMES（组件用）与 CSS 的 --holo-red-base（样式用）。
+  // 漂移过一次（内联变量遮蔽深色覆盖），这里锁死两者一致。
+  const themesTs = read("src/components/netease/HoloThemeSwitch.tsx");
+  for (const { id, hex } of themeBases) {
+    const m = themesTs.match(new RegExp(`id:\\s*"${id}"[\\s\\S]*?primary:\\s*"(#[0-9a-fA-F]{6})"`));
+    ok(`主题「${id}」两处定义一致`, m && m[1].toLowerCase() === hex.toLowerCase(), `${m ? m[1] : "?"} vs ${hex}`);
+  }
 }
 
 console.log("深色模式 · 开关接线");

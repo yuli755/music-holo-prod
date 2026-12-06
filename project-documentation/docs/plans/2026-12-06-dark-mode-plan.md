@@ -51,9 +51,14 @@
 | 1 | 主壳层：`page.tsx`、`NeteaseHeader.tsx`、`PlayerBar.tsx`、`MobileBottomNav.tsx` | 112 → 0 | ✅ 已完成 |
 | 2 | 列表与卡片：`ui/index.tsx`、`PlaylistSquare.tsx`、`ArtistSquare.tsx`、`StyleSquare.tsx`、`ChartTabs.tsx`、`ChannelQuickNav.tsx`、`PersonalizedRecs.tsx`、`DiscoverExtras.tsx` | 约 190 → 0 | ✅ 已完成 |
 | 3 | 设置与弹层：`ViewPages.tsx`、`SourceHubDrawer.tsx`、`QualitySourceSheet.tsx`、`FloatingLyricSettings.tsx`、`HoloThemeSwitch.tsx` | 349 → 0 | ✅ 已完成 |
-| 4 | 其余 29 个文件 | 310 | 待做 |
+| 4 | 其余 29 个文件：`AuditionBench`、`ResolveDiagnosticsModal`、`PlaylistPanel`、`TrackActionSheet`、`QueueDrawer`、`AuthModal`、`RadarAndRoaming`、`PlatformTabs`、`Dropdown`、`PagerBar` 等 | 310 → 0 | ✅ 已完成 |
 
-当前总量：**310 处 / 29 个文件**、`bg-white` 38 处（`darkMode.test.mjs` 会打印实时数字）。
+当前总量：**0 处字面色值 / 0 个文件**、`bg-white` 5 处（全是「彩色底上的白点」：
+eq 频谱条、滑块圆点、勾选圆点）。
+
+剩下的 34 处非零颜色全部进了测试白名单，逐条写明理由 ——
+它们都是「本来就永远深色」的沉浸场景：歌词舞台、桌面歌词悬浮窗、
+歌词海报、代码编辑器、左滑动作条、评论表情固定色板。
 
 ### 批次 2-3 新增的三条经验
 
@@ -120,7 +125,37 @@
 
 ---
 
-## 六、已知不做
+## 六、验收
+
+两条命令，职责不同：
+
+| 命令 | 覆盖 | 是否需要 dev server |
+|---|---|---|
+| `npm test`（内含 `darkMode.test.mjs`，26 项） | 字面色值棘轮、令牌对比度、三个主题色在深色下达标、主题两处定义一致、开关接线 | 否 |
+| `npm run verify:dark` | 四个主视图逐一扫描「大面积浅底」与「文字对比度 <3:1」，自动合成半透明层、解析 oklab/color(srgb) | 是（需先 `npm run dev -p 3211`） |
+
+当前结果：`darkMode.test.mjs` 26/26，`verify:dark` 合计 0 问题。
+
+审计脚本会排除「品牌区里的白色控件」（顶栏搜索药丸、登录按钮、轮播立即播放）——
+它们坐在高饱和渐变上，白色才看得清，属于刻意保留。
+
+---
+
+## 七、本轮修掉的四类真实缺陷
+
+| # | 缺陷 | 根因 | 修法 |
+|---|---|---|---|
+| 1 | 主题色在深色下只有 1.29:1 | `page.tsx` 用内联 `style` 写死 `--holo-red`，遮蔽了 `:root[data-holo-scheme="dark"]` 的提亮值 | 拆成 `--holo-red-base` + `--holo-red` 两层；深色从 base 混 55% 白 |
+| 2 | 平台色当文字色时对比不足 | `platforms.ts` 只有原色，没有深色变体 | 新增 `cssColor`（走 CSS 变量）；`ChartTabs` 的十六进制拼接改 `color-mix` |
+| 3 | 半透明白板在深色下发白 | `bg-white/70`~`/95` 不匹配 `bg-[#...]` 棘轮 | 全部改语义表面并保留原透明度 |
+| 4 | 空态提示文字 2.98:1 | 深色 `--holo-text-subtle` 取的是「装饰级」灰 | 提到 `#8b91a8`，三种深底上均 ≥4.6 |
+
+第 1 条是最隐蔽的：字面色值全清零、令牌全接上之后，界面看起来「基本对」，
+但主题色仍是亮色值 —— 只有逐视图跑对比度审计才会暴露。
+
+---
+
+## 八、已知不做
 
 | 项 | 理由 |
 |---|---|

@@ -37,12 +37,12 @@ interface ArtistHeaderProps {
 function AlbumGrid({ albums, onSelect }: { albums: ArtistAlbumView[]; onSelect: (id: string) => void }) {
   return (
     <div className="holo-card overflow-hidden rounded-2xl p-4 sm:p-5">
-      <div className="mb-3 flex items-center gap-2 border-b border-[#edf0f5] pb-2.5">
+      <div className="mb-3 flex items-center gap-2 border-b border-[var(--holo-border)] pb-2.5">
         <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-rose-100 text-rose-600">
           <Library className="h-4 w-4" />
         </span>
-        <h3 className="text-sm font-bold text-[#2a2c3e]">专辑 · {albums.length} 张</h3>
-        <span className="ml-auto text-[11px] text-[#9b9eae]">点击查看专辑曲目</span>
+        <h3 className="text-sm font-bold text-[var(--holo-text-strong)]">专辑 · {albums.length} 张</h3>
+        <span className="ml-auto text-[11px] text-[var(--holo-text-subtle)]">点击查看专辑曲目</span>
       </div>
       <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
         {albums.map((a) => (
@@ -65,8 +65,8 @@ function AlbumGrid({ albums, onSelect }: { albums: ArtistAlbumView[]; onSelect: 
                 <Play className="h-3 w-3 fill-current" />
               </span>
             </div>
-            <p className="mt-1.5 truncate text-[11px] font-semibold text-[#33354a] transition group-hover:text-[var(--holo-red)]">{a.name}</p>
-            <p className="truncate text-[10px] text-[#9a9dad]">
+            <p className="mt-1.5 truncate text-[11px] font-semibold text-[var(--holo-text-strong)] transition group-hover:text-[var(--holo-red)]">{a.name}</p>
+            <p className="truncate text-[10px] text-[var(--holo-text-subtle)]">
               {a.publishTime ? new Date(a.publishTime).getFullYear() + " · " : ""}
               {a.size ? `${a.size} 首` : "专辑"}
             </p>
@@ -104,17 +104,17 @@ export default function ArtistHeader({ artist, onPlayAll, onClose, activeAlbumId
             <div className="flex items-start justify-between gap-3">
               <div>
                 <span className="rounded-full bg-[var(--holo-red)] px-2 py-0.5 text-[10px] font-semibold text-white shadow-sm">歌手</span>
-                <h2 className="mt-1.5 text-2xl font-bold text-[#222]">{artist.name}</h2>
+                <h2 className="mt-1.5 text-2xl font-bold text-[var(--holo-text-strong)]">{artist.name}</h2>
               </div>
               <button
                 onClick={onClose}
-                className="rounded-full p-1.5 text-[#999] hover:bg-black/5 hover:text-[#333]"
+                className="rounded-full p-1.5 text-[var(--holo-text-subtle)] hover:bg-black/5 hover:text-[var(--holo-text-strong)]"
                 title="返回"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="mt-2 flex gap-4 text-xs text-[#666]">
+            <div className="mt-2 flex gap-4 text-xs text-[var(--holo-text-muted)]">
               {typeof artist.musicSize === "number" && <span>单曲 {artist.musicSize}</span>}
               {typeof artist.albumSize === "number" && <span>专辑 {artist.albumSize}</span>}
               <span>热门 {artist.hotSongs.length} 首</span>
@@ -122,7 +122,7 @@ export default function ArtistHeader({ artist, onPlayAll, onClose, activeAlbumId
             {artist.briefDesc && (
               <p
                 onClick={() => setExpanded((v) => !v)}
-                className={`mt-2 cursor-pointer text-xs leading-relaxed text-[#777] ${expanded ? "" : "line-clamp-2"}`}
+                className={`mt-2 cursor-pointer text-xs leading-relaxed text-[var(--holo-text-muted)] ${expanded ? "" : "line-clamp-2"}`}
                 title={expanded ? "收起" : "展开简介"}
               >
                 {artist.briefDesc}
@@ -130,11 +130,11 @@ export default function ArtistHeader({ artist, onPlayAll, onClose, activeAlbumId
             )}
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {/* 页签：热门歌曲 / 专辑（对标网易云歌手主页页签结构） */}
-              <div className="flex items-center rounded-full border border-[#e4e6ef] bg-white/85 p-0.5">
+              <div className="flex items-center rounded-full border border-[var(--holo-border)] bg-white/85 p-0.5">
                 <button
                   onClick={() => onSelectAlbum(null)}
                   className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
-                    activeAlbumId === null ? "bg-[var(--holo-red)] text-white shadow-sm" : "text-[#6b6f83] hover:text-[#33354a]"
+                    activeAlbumId === null ? "bg-[var(--holo-red)] text-white shadow-sm" : "text-[var(--holo-text-muted)] hover:text-[var(--holo-text-strong)]"
                   }`}
                 >
                   热门歌曲
@@ -143,7 +143,7 @@ export default function ArtistHeader({ artist, onPlayAll, onClose, activeAlbumId
                   <button
                     onClick={() => onSelectAlbum(artist.albums![0].id)}
                     className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
-                      activeAlbumId !== null ? "bg-[var(--holo-red)] text-white shadow-sm" : "text-[#6b6f83] hover:text-[#33354a]"
+                      activeAlbumId !== null ? "bg-[var(--holo-red)] text-white shadow-sm" : "text-[var(--holo-text-muted)] hover:text-[var(--holo-text-strong)]"
                     }`}
                   >
                     专辑 {artist.albums!.length}

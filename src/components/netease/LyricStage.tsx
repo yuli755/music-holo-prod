@@ -798,7 +798,7 @@ export default function LyricStage(props: LyricStageProps) {
                   >
                     <p.Icon className="h-3.5 w-3.5" />
                     {badge && (
-                      <span className="absolute -right-1 -top-1 min-w-[15px] rounded-full bg-[#c20c0c] px-1 text-center text-[8px] font-bold leading-[14px] text-white shadow ring-1 ring-black/25">
+                      <span className="absolute -right-1 -top-1 min-w-[15px] rounded-full bg-[var(--holo-red)] px-1 text-center text-[8px] font-bold leading-[14px] text-white shadow ring-1 ring-black/25">
                         {commentCount > 9999 ? `${Math.floor(commentCount / 10000)}w+` : commentCount > 999 ? "999+" : commentCount}
                       </span>
                     )}

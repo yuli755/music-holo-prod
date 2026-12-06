@@ -121,21 +121,21 @@ export default function ResolveDiagnosticsModal({
 
   return (
     <div className="fixed inset-0 z-[75] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
-      <div className="animate-fade-in w-full max-w-[760px] overflow-hidden rounded-2xl bg-white text-[#333] shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#eee] px-6 py-4">
+      <div className="animate-fade-in w-full max-w-[760px] overflow-hidden rounded-2xl bg-[var(--holo-surface)] text-[var(--holo-text-strong)] shadow-2xl">
+        <div className="flex items-center justify-between border-b border-[var(--holo-border)] px-6 py-4">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-rose-100 text-[#c20c0c]">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-rose-100 text-[var(--holo-red)]">
               <ServerCrash className="h-5 w-5" />
             </span>
             <div>
               <h2 className="font-bold">音源解析诊断</h2>
-              <p className="text-xs text-[#888]">
+              <p className="text-xs text-[var(--holo-text-subtle)]">
                 {codeLabel(failure.code)}
                 {track ? ` · ${track.name} / ${track.artist}` : ""}
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="rounded-full p-2 text-[#999] hover:bg-[#f5f5f5]">
+          <button onClick={onClose} className="rounded-full p-2 text-[var(--holo-text-subtle)] hover:bg-[var(--holo-surface-hover)]">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -149,51 +149,51 @@ export default function ResolveDiagnosticsModal({
               return (
                 <div
                   data-testid="diagnostics-verdict"
-                  className="rounded-xl border border-[#ffe0b2] bg-[#fffaf0] p-3.5"
+                  className="rounded-xl border border-amber-200 bg-amber-50 p-3.5"
                 >
-                  <div className="mb-1 text-sm font-semibold text-[#8a5a00]">{verdict.headline}</div>
-                  <p className="text-xs leading-relaxed text-[#6b5410]">{verdict.action}</p>
+                  <div className="mb-1 text-sm font-semibold text-amber-800">{verdict.headline}</div>
+                  <p className="text-xs leading-relaxed text-amber-700">{verdict.action}</p>
                 </div>
               );
             })()}
 
             <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5">
-              <div className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-[#b20b0b]">
+              <div className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-[var(--holo-red)]">
                 <AlertTriangle className="h-4 w-4" /> 错误详情
               </div>
-              <p className="break-words text-xs leading-relaxed text-[#7a2525]">{failure.error || "未知解析错误"}</p>
+              <p className="break-words text-xs leading-relaxed text-[var(--holo-text-muted)]">{failure.error || "未知解析错误"}</p>
             </div>
 
             {/* 跨平台匹配结论：回答「为什么这首非网易云的歌放不了」 */}
             {failure.matchNote && (
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5">
-                <div className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-[#8a5a00]">
+                <div className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-amber-800">
                   <RefreshCcw className="h-4 w-4" /> 跨平台匹配
                 </div>
-                <p className="break-words text-xs leading-relaxed text-[#6b5410]">{failure.matchNote}</p>
+                <p className="break-words text-xs leading-relaxed text-amber-700">{failure.matchNote}</p>
               </div>
             )}
 
             {attempts.length > 0 && (
-              <details className="group rounded-xl border border-[#eee] bg-white" open>
+              <details className="group rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)]" open>
                 <summary className="flex cursor-pointer list-none items-center gap-2 px-3.5 py-2.5 text-sm font-semibold">
-                  <Radio className="h-4 w-4 text-[#c20c0c]" />
+                  <Radio className="h-4 w-4 text-[var(--holo-red)]" />
                   解析尝试轨迹（{attempts.length}）
-                  <ChevronDown className="ml-auto h-4 w-4 text-[#bbb] transition-transform group-open:rotate-180" />
+                  <ChevronDown className="ml-auto h-4 w-4 text-[var(--holo-text-subtle)] transition-transform group-open:rotate-180" />
                 </summary>
-                <ol className="max-h-56 space-y-2 overflow-y-auto border-t border-[#f0f0f0] p-3.5">
+                <ol className="max-h-56 space-y-2 overflow-y-auto border-t border-[var(--holo-border)] p-3.5">
                   {attempts.map((item, index) => (
-                    <li key={`${item.sourceId}-${index}`} className="rounded-lg border border-[#eee] p-2.5 text-xs">
+                    <li key={`${item.sourceId}-${index}`} className="rounded-lg border border-[var(--holo-border)] p-2.5 text-xs">
                       <div className="flex items-center justify-between gap-2">
                         <span className="truncate font-semibold">
                           {index + 1}. {item.sourceName}
                         </span>
-                        <span className={`shrink-0 ${item.success ? "text-emerald-600" : "text-[#c20c0c]"}`}>
+                        <span className={`shrink-0 ${item.success ? "text-emerald-600" : "text-[var(--holo-red)]"}`}>
                           {item.success ? "成功" : "失败"}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-[#777]">音质：{item.quality || "default"}</p>
-                      {item.error && <p className="mt-1 break-words text-[#999]">{item.error}</p>}
+                      <p className="mt-0.5 text-[var(--holo-text-muted)]">音质：{item.quality || "default"}</p>
+                      {item.error && <p className="mt-1 break-words text-[var(--holo-text-subtle)]">{item.error}</p>}
                     </li>
                   ))}
                 </ol>
@@ -201,9 +201,9 @@ export default function ResolveDiagnosticsModal({
             )}
 
             {!!failure.suggestions?.length && (
-              <div className="rounded-xl border border-[#eee] bg-white p-3.5">
+              <div className="rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)] p-3.5">
                 <h3 className="mb-2 text-sm font-semibold">建议处理方式</h3>
-                <ul className="list-inside list-disc space-y-1.5 text-xs leading-relaxed text-[#666]">
+                <ul className="list-inside list-disc space-y-1.5 text-xs leading-relaxed text-[var(--holo-text-muted)]">
                   {failure.suggestions.map((item) => (
                     <li key={item}>{item}</li>
                   ))}
@@ -233,15 +233,15 @@ export default function ResolveDiagnosticsModal({
               />
             </button>
             <pre
-              className={`no-scrollbar max-h-[52vh] overflow-auto border-t border-white/10 p-4 text-[11px] leading-relaxed text-[#d7e6f5] md:block md:max-h-none ${jsonOpen ? "block" : "hidden"}`}
+              className={`no-scrollbar max-h-[52vh] overflow-auto border-t border-white/10 p-4 text-[11px] leading-relaxed text-sky-200 md:block md:max-h-none ${jsonOpen ? "block" : "hidden"}`}
             >
               {JSON.stringify(failure.lxMusicInfo ?? track ?? {}, null, 2)}
             </pre>
           </div>
         </div>
 
-        <div className="flex items-center justify-between border-t border-[#eee] bg-[#fafafa] px-6 py-4">
-          <button onClick={onOpenSourceManager} className="text-xs text-[#c20c0c] hover:underline">
+        <div className="flex items-center justify-between border-t border-[var(--holo-border)] bg-[var(--holo-surface-sunken)] px-6 py-4">
+          <button onClick={onOpenSourceManager} className="text-xs text-[var(--holo-red)] hover:underline">
             打开音源管理并测试脚本
           </button>
           <div className="flex gap-2">
@@ -249,17 +249,17 @@ export default function ResolveDiagnosticsModal({
             <button
               onClick={() => void copySummary()}
               data-testid="diagnostics-copy"
-              className="flex items-center gap-2 rounded-lg border border-[#ddd] px-4 py-2 text-sm text-[#555] transition hover:bg-white"
+              className="flex items-center gap-2 rounded-lg border border-[var(--holo-border)] px-4 py-2 text-sm text-[var(--holo-text-muted)] transition hover:bg-[var(--holo-surface)]"
             >
               {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
               {copied ? "已复制" : "复制诊断"}
             </button>
-            <button onClick={onClose} className="rounded-lg border border-[#ddd] px-4 py-2 text-sm text-[#666] hover:bg-white">
+            <button onClick={onClose} className="rounded-lg border border-[var(--holo-border)] px-4 py-2 text-sm text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface)]">
               关闭
             </button>
             <button
               onClick={onRetry128}
-              className="flex items-center gap-2 rounded-lg bg-[#c20c0c] px-4 py-2 text-sm font-semibold text-white hover:bg-[#d51717]"
+              className="flex items-center gap-2 rounded-lg bg-[var(--holo-red)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--holo-red)]"
             >
               <RefreshCcw className="h-4 w-4" /> 用 128k 重试
             </button>

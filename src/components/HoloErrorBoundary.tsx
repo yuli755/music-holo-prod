@@ -51,20 +51,20 @@ export default class HoloErrorBoundary extends Component<BoundaryProps, Boundary
 
     const kind = classifyTransportError(error);
     return (
-      <div className="flex min-h-[120px] flex-col items-center justify-center gap-3 rounded-2xl border border-[#e7e9f2] bg-white/70 p-5 text-center">
+      <div className="flex min-h-[120px] flex-col items-center justify-center gap-3 rounded-2xl border border-[var(--holo-border)] bg-white/70 p-5 text-center">
         <div className="text-2xl" aria-hidden>
           {kind === "network" ? "📡" : kind === "timeout" ? "⏳" : "🧩"}
         </div>
-        <p className="text-xs font-semibold text-[#3a3d52]">{`${this.props.label}暂时不可用`}</p>
-        <p className="max-w-xs text-[11px] leading-relaxed text-[#8a8f9f]">{ERROR_CLASS_HINT[kind]}</p>
-        <ul className="max-w-xs space-y-0.5 text-[10px] leading-relaxed text-[#a3a8ba]">
+        <p className="text-xs font-semibold text-[var(--holo-text-strong)]">{`${this.props.label}暂时不可用`}</p>
+        <p className="max-w-xs text-[11px] leading-relaxed text-[var(--holo-text-subtle)]">{ERROR_CLASS_HINT[kind]}</p>
+        <ul className="max-w-xs space-y-0.5 text-[10px] leading-relaxed text-[var(--holo-text-subtle)]">
           {ERROR_CLASS_ADVICE[kind].map((s) => (
             <li key={s}>· {s}</li>
           ))}
         </ul>
         <button
           onClick={this.reset}
-          className="rounded-full border border-[#dfe1ec] bg-white px-4 py-1.5 text-[11px] font-semibold text-[#3a3d52] transition hover:border-[#d72436] hover:text-[#d72436] active:scale-95"
+          className="rounded-full border border-[var(--holo-border)] bg-[var(--holo-surface)] px-4 py-1.5 text-[11px] font-semibold text-[var(--holo-text-strong)] transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)] active:scale-95"
         >
           重试该区域
         </button>

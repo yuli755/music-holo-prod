@@ -454,7 +454,7 @@ export default function LyricPosterModal({ track, lyrics, activeIndex, currentTi
               aria-pressed={template === t.id}
               className={`rounded-full px-3 py-1 text-[11px] transition ${
                 template === t.id
-                  ? "bg-white text-[#12101a] font-bold"
+                  ? "bg-[var(--holo-surface)] text-[#12101a] font-bold"
                   : "bg-white/10 text-white/70 hover:bg-white/20"
               }`}
             >
@@ -495,7 +495,7 @@ export default function LyricPosterModal({ track, lyrics, activeIndex, currentTi
             <button
               onClick={download}
               disabled={busy}
-              className="flex items-center gap-1.5 rounded-full bg-[#c20c0c] px-4 py-1.5 text-xs font-bold text-white transition hover:brightness-110 disabled:opacity-50 [&_svg]:inline"
+              className="flex items-center gap-1.5 rounded-full bg-[var(--holo-red)] px-4 py-1.5 text-xs font-bold text-white transition hover:brightness-110 disabled:opacity-50 [&_svg]:inline"
             >
               <ImageDown className="inline h-3.5 w-3.5" />
               下载海报

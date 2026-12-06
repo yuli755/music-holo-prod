@@ -203,7 +203,7 @@ export default function SwipeRow({
             onOpen?.();
           }
         }}
-        className="relative bg-white"
+        className="relative bg-[var(--holo-surface)]"
         style={{
           transform: `translate3d(${offset}px,0,0)`,
           transition: dragging ? "none" : "transform 240ms cubic-bezier(0.22,1,0.36,1)",

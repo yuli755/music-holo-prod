@@ -546,7 +546,7 @@ export default function PlayerBar(props: PlayerBarProps) {
               {qualityOpen && (
                 <div
                   role="listbox"
-                  className="animate-fade-in absolute bottom-full right-0 z-50 mb-2 min-w-[128px] overflow-hidden rounded-2xl border border-[var(--holo-border)] bg-white py-1 shadow-[0_12px_36px_rgba(24,28,54,0.18)]"
+                  className="animate-fade-in absolute bottom-full right-0 z-50 mb-2 min-w-[128px] overflow-hidden rounded-2xl border border-[var(--holo-border)] bg-[var(--holo-surface)] py-1 shadow-[0_12px_36px_rgba(24,28,54,0.18)]"
                 >
                   <div className="border-b border-[var(--holo-border)] px-3 py-1.5 text-[10px] font-bold text-[var(--holo-text-subtle)]">
                     音质选择
@@ -598,7 +598,7 @@ export default function PlayerBar(props: PlayerBarProps) {
               {speedOpen && (
                 <div
                   role="listbox"
-                  className="animate-fade-in absolute bottom-full right-0 z-50 mb-2 min-w-[108px] overflow-hidden rounded-2xl border border-[var(--holo-border)] bg-white py-1 shadow-[0_12px_36px_rgba(24,28,54,0.18)]"
+                  className="animate-fade-in absolute bottom-full right-0 z-50 mb-2 min-w-[108px] overflow-hidden rounded-2xl border border-[var(--holo-border)] bg-[var(--holo-surface)] py-1 shadow-[0_12px_36px_rgba(24,28,54,0.18)]"
                 >
                   <div className="border-b border-[var(--holo-border)] px-3 py-1.5 text-[10px] font-bold text-[var(--holo-text-subtle)]">
                     播放速度
@@ -673,7 +673,7 @@ export default function PlayerBar(props: PlayerBarProps) {
               {timerOpen && (
                 <div
                   role="listbox"
-                  className="animate-fade-in absolute bottom-full right-0 z-50 mb-2 min-w-[115px] overflow-hidden rounded-2xl border border-[var(--holo-border)] bg-white py-1 shadow-[0_12px_36px_rgba(24,28,54,0.18)]"
+                  className="animate-fade-in absolute bottom-full right-0 z-50 mb-2 min-w-[115px] overflow-hidden rounded-2xl border border-[var(--holo-border)] bg-[var(--holo-surface)] py-1 shadow-[0_12px_36px_rgba(24,28,54,0.18)]"
                 >
                   <div className="border-b border-[var(--holo-border)] px-3 py-1.5 text-[10px] font-bold text-[var(--holo-text-subtle)]">
                     定时关闭

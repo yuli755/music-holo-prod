@@ -139,14 +139,14 @@ export default function TrackActionSheet(props: TrackActionSheetProps) {
         role="dialog"
         aria-modal="true"
         aria-label="歌曲操作"
-        className="relative flex max-h-[82vh] w-full max-w-[420px] flex-col overflow-hidden rounded-t-3xl bg-white shadow-[0_-8px_40px_rgba(20,24,48,0.22)] sm:rounded-3xl"
+        className="relative flex max-h-[82vh] w-full max-w-[420px] flex-col overflow-hidden rounded-t-3xl bg-[var(--holo-surface)] shadow-[0_-8px_40px_rgba(20,24,48,0.22)] sm:rounded-3xl"
       >
         {/* 头部：曲目身份 */}
-        <header className="shrink-0 border-b border-[#f0f1f6] px-5 pb-3 pt-4">
+        <header className="shrink-0 border-b border-[var(--holo-border)] px-5 pb-3 pt-4">
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
-              <h2 className="truncate text-[15px] font-bold text-[#2a2c3e]">{track.name}</h2>
-              <p className="truncate text-xs text-[#8b8fa3]">
+              <h2 className="truncate text-[15px] font-bold text-[var(--holo-text-strong)]">{track.name}</h2>
+              <p className="truncate text-xs text-[var(--holo-text-subtle)]">
                 {track.artist} · {track.album || "单曲"}
               </p>
             </div>
@@ -164,7 +164,7 @@ export default function TrackActionSheet(props: TrackActionSheetProps) {
               onClick={onClose}
               aria-label="关闭面板"
                data-testid="track-actions-close"
-              className="-mr-1 mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full p-1 text-[#a3a6b6] active:scale-95 transition hover:bg-[#f2f3f7] hover:text-[#55586d]"
+              className="-mr-1 mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full p-1 text-[var(--holo-text-subtle)] active:scale-95 transition hover:bg-[var(--holo-surface-hover)] hover:text-[var(--holo-text-muted)]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -173,7 +173,7 @@ export default function TrackActionSheet(props: TrackActionSheetProps) {
 
         <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto pb-5">
           {/* 快捷图标行（网易云 4 图标范式） */}
-          <div className="grid grid-cols-4 gap-1 border-b border-[#f0f1f6] px-4 py-3">
+          <div className="grid grid-cols-4 gap-1 border-b border-[var(--holo-border)] px-4 py-3">
             {quickActions.map((a) => (
               <button
                 key={a.id}
@@ -186,7 +186,7 @@ export default function TrackActionSheet(props: TrackActionSheetProps) {
                 }}
                 className={cx(
                   "flex flex-col items-center gap-1.5 rounded-xl py-2 transition",
-                  a.active ? "text-[#c20c0c]" : "text-[#55586d] hover:bg-[#f6f7fb] hover:text-[#c20c0c]"
+                  a.active ? "text-[var(--holo-red)]" : "text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface-hover)] hover:text-[var(--holo-red)]"
                 )}
               >
                 <a.Icon className={cx("h-5 w-5", a.active && a.id === "fav" && "fill-current")} />
@@ -197,9 +197,9 @@ export default function TrackActionSheet(props: TrackActionSheetProps) {
 
           {/* 定时关闭快捷档（对标 QQ 面板把「定时关闭」放进快捷行的做法） */}
           {typeof sleepMinutes === "number" && onSleepMinutes && (
-            <div className="flex items-center gap-2 border-b border-[#f0f1f6] px-5 py-2.5">
-              <Clock className="h-4 w-4 shrink-0 text-[#b8bbca]" />
-              <span className="shrink-0 text-[13px] font-semibold text-[#55586d]">定时关闭</span>
+            <div className="flex items-center gap-2 border-b border-[var(--holo-border)] px-5 py-2.5">
+              <Clock className="h-4 w-4 shrink-0 text-[var(--holo-text-subtle)]" />
+              <span className="shrink-0 text-[13px] font-semibold text-[var(--holo-text-muted)]">定时关闭</span>
               <div className="ml-auto flex items-center gap-1">
                 {SLEEP_PRESETS.map((m) => (
                   <button
@@ -210,8 +210,8 @@ export default function TrackActionSheet(props: TrackActionSheetProps) {
                     className={cx(
                       "rounded-full px-2 py-1 text-[10px] font-bold transition",
                       sleepMinutes === m
-                        ? "bg-[#fdf0f0] text-[#c20c0c]"
-                        : "bg-[#f4f5f9] text-[#7b7f93] hover:bg-[#e8eaf3]"
+                        ? "bg-[var(--holo-surface-active)] text-[var(--holo-red)]"
+                        : "bg-[var(--holo-surface-hover)] text-[var(--holo-text-subtle)] hover:bg-[var(--holo-surface-hover)]"
                     )}
                     aria-pressed={sleepMinutes === m}
                   >
@@ -223,7 +223,7 @@ export default function TrackActionSheet(props: TrackActionSheetProps) {
                     type="button"
                     data-testid="sleep-off"
                      onClick={() => onSleepMinutes(0)}
-                    className="rounded-full bg-[#f4f5f9] px-2 py-1 text-[10px] font-bold text-[#7b7f93] transition hover:bg-[#e8eaf3]"
+                    className="rounded-full bg-[var(--holo-surface-hover)] px-2 py-1 text-[10px] font-bold text-[var(--holo-text-subtle)] transition hover:bg-[var(--holo-surface-hover)]"
                   >
                     关闭
                   </button>
@@ -242,16 +242,16 @@ export default function TrackActionSheet(props: TrackActionSheetProps) {
                 disabled={!r.onClick}
                 className={cx(
                   "flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left transition",
-                  r.onClick ? "hover:bg-[#f6f7fb]" : "cursor-default"
+                  r.onClick ? "hover:bg-[var(--holo-surface-hover)]" : "cursor-default"
                 )}
               >
-                <r.icon className="h-4 w-4 shrink-0 text-[#b8bbca]" />
-                <span className="w-14 shrink-0 text-[13px] font-semibold text-[#55586d]">{r.label}</span>
-                <span className="min-w-0 flex-1 truncate text-[13px] text-[#2a2c3e]">{r.value ?? ""}</span>
+                <r.icon className="h-4 w-4 shrink-0 text-[var(--holo-text-subtle)]" />
+                <span className="w-14 shrink-0 text-[13px] font-semibold text-[var(--holo-text-muted)]">{r.label}</span>
+                <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--holo-text-strong)]">{r.value ?? ""}</span>
                 {r.hint && r.id !== "comments" && (
-                  <span className="shrink-0 text-[10px] text-[#a3a6b6]">{r.hint}</span>
+                  <span className="shrink-0 text-[10px] text-[var(--holo-text-subtle)]">{r.hint}</span>
                 )}
-                {r.onClick && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#c2c5d4]" />}
+                {r.onClick && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--holo-text-subtle)]" />}
               </button>
             ))}
           </div>

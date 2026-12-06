@@ -93,7 +93,7 @@ export function PlaylistListPanel({ onOpenPlaylist, onRefresh }: PlaylistPanelPr
     <CollapsibleSection
       title="我的歌单"
       icon={<ListMusic className="h-4 w-4 text-[var(--holo-red)]" />}
-      badge={<span className="text-[10px] text-[#a3a6b6]">{playlists.length}</span>}
+      badge={<span className="text-[10px] text-[var(--holo-text-subtle)]">{playlists.length}</span>}
     >
       {creating ? (
         <div className="flex gap-1.5">
@@ -106,7 +106,7 @@ export function PlaylistListPanel({ onOpenPlaylist, onRefresh }: PlaylistPanelPr
               if (e.key === "Escape") setCreating(false);
             }}
             placeholder="歌单名称"
-            className="h-8 min-w-0 flex-1 rounded-lg border border-[#e2e4ee] bg-white px-2 text-[12px] outline-none focus:border-[var(--holo-red)]"
+            className="h-8 min-w-0 flex-1 rounded-lg border border-[var(--holo-border)] bg-[var(--holo-surface)] px-2 text-[12px] outline-none focus:border-[var(--holo-red)]"
           />
           <button
             onClick={() => void create()}
@@ -118,7 +118,7 @@ export function PlaylistListPanel({ onOpenPlaylist, onRefresh }: PlaylistPanelPr
       ) : (
         <button
           onClick={() => setCreating(true)}
-          className="mb-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#d9dbe6] py-2 text-[11px] font-medium text-[#8b8ea1] transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)]"
+          className="mb-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-[var(--holo-border)] py-2 text-[11px] font-medium text-[var(--holo-text-subtle)] transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)]"
         >
           <Plus className="h-3.5 w-3.5" />
           创建歌单
@@ -127,13 +127,13 @@ export function PlaylistListPanel({ onOpenPlaylist, onRefresh }: PlaylistPanelPr
 
       <button
         onClick={() => setImportOpen((v) => !v)}
-        className="mb-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#d9dbe6] py-2 text-[11px] font-medium text-[#8b8ea1] transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)]"
+        className="mb-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-[var(--holo-border)] py-2 text-[11px] font-medium text-[var(--holo-text-subtle)] transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)]"
       >
         <Download className="h-3.5 w-3.5" />
         导入网易云歌单
       </button>
       {importOpen && (
-        <div className="mb-2 rounded-lg border border-[#eceef5] bg-[#fafbfe] p-2">
+        <div className="mb-2 rounded-lg border border-[var(--holo-border)] bg-[var(--holo-surface-sunken)] p-2">
           <div className="flex gap-1.5">
             <input
               autoFocus
@@ -144,7 +144,7 @@ export function PlaylistListPanel({ onOpenPlaylist, onRefresh }: PlaylistPanelPr
                 if (e.key === "Escape") setImportOpen(false);
               }}
               placeholder="歌单 ID 或分享链接"
-              className="h-8 min-w-0 flex-1 rounded-lg border border-[#e2e4ee] bg-white px-2 text-[12px] outline-none focus:border-[var(--holo-red)]"
+              className="h-8 min-w-0 flex-1 rounded-lg border border-[var(--holo-border)] bg-[var(--holo-surface)] px-2 text-[12px] outline-none focus:border-[var(--holo-red)]"
             />
             <button
               onClick={() => void importPlaylist()}
@@ -163,14 +163,14 @@ export function PlaylistListPanel({ onOpenPlaylist, onRefresh }: PlaylistPanelPr
       )}
 
       {playlists.length === 0 ? (
-        <p className="py-3 text-center text-[11px] text-[#b0b3c0]">还没有歌单，点击上方创建</p>
+        <p className="py-3 text-center text-[11px] text-[var(--holo-text-subtle)]">还没有歌单，点击上方创建</p>
       ) : (
         <ul className="space-y-0.5">
           {playlists.map((pl) => (
             <li key={pl.id}>
               <div
                 onClick={() => onOpenPlaylist(pl.id)}
-                className="group flex cursor-pointer items-center gap-2.5 rounded-lg px-1.5 py-1.5 transition hover:bg-[#f6f7fb]"
+                className="group flex cursor-pointer items-center gap-2.5 rounded-lg px-1.5 py-1.5 transition hover:bg-[var(--holo-surface-hover)]"
               >
                 <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-[#3d4160] to-[#7b67ad] shadow-sm">
                   {pl.cover ? (
@@ -182,12 +182,12 @@ export function PlaylistListPanel({ onOpenPlaylist, onRefresh }: PlaylistPanelPr
                   )}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[12px] font-medium text-[#3d4053]">{pl.name}</span>
-                  <span className="block text-[10px] text-[#a9acbb]">{pl.trackCount} 首</span>
+                  <span className="block truncate text-[12px] font-medium text-[var(--holo-text-muted)]">{pl.name}</span>
+                  <span className="block text-[10px] text-[var(--holo-text-subtle)]">{pl.trackCount} 首</span>
                 </span>
                 <button
                   onClick={(e) => void remove(e, pl.id)}
-                  className="rounded-full p-1 text-[#c3c6d4] opacity-0 transition hover:bg-rose-50 hover:text-rose-500 group-hover:opacity-100"
+                  className="rounded-full p-1 text-[var(--holo-text-subtle)] opacity-0 transition hover:bg-rose-50 hover:text-rose-500 group-hover:opacity-100"
                   title="删除歌单"
                 >
                   <Trash2 className="h-3 w-3" />
@@ -240,7 +240,7 @@ export function PlaylistDetail({ playlistId, onBack, onPlay, onAddToQueue }: Pla
 
   if (loading) {
     return (
-      <div className="holo-card flex min-h-[200px] items-center justify-center rounded-2xl text-[#a9acbb]">
+      <div className="holo-card flex min-h-[200px] items-center justify-center rounded-2xl text-[var(--holo-text-subtle)]">
         正在加载歌单…
       </div>
     );
@@ -280,32 +280,32 @@ export function PlaylistDetail({ playlistId, onBack, onPlay, onAddToQueue }: Pla
                 <span className="rounded-full bg-[var(--holo-red)] px-2 py-0.5 text-[10px] font-semibold text-white shadow-sm">
                   歌单
                 </span>
-                <h2 className="mt-1.5 truncate text-xl font-bold tracking-tight text-[#26283a] sm:text-2xl">
+                <h2 className="mt-1.5 truncate text-xl font-bold tracking-tight text-[var(--holo-text-strong)] sm:text-2xl">
                   {data.name}
                 </h2>
               </div>
               <button
                 onClick={onBack}
-                className="flex shrink-0 items-center gap-1 rounded-full border border-[#dfe1eb] bg-white/70 px-3 py-1.5 text-[11px] text-[#6b6f83] transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)]"
+                className="flex shrink-0 items-center gap-1 rounded-full border border-[var(--holo-border)] bg-white/70 px-3 py-1.5 text-[11px] text-[var(--holo-text-muted)] transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)]"
               >
                 <ArrowLeft className="h-3 w-3" />
                 返回
               </button>
             </div>
 
-            <p className="mt-1.5 line-clamp-2 text-[11px] leading-relaxed text-[#7a7e92]">
+            <p className="mt-1.5 line-clamp-2 text-[11px] leading-relaxed text-[var(--holo-text-muted)]">
               {data.description || "暂无简介"}
             </p>
 
             {/* 统计行 */}
-            <div className="mt-2.5 flex flex-wrap gap-3 text-[11px] text-[#6b6f83]">
+            <div className="mt-2.5 flex flex-wrap gap-3 text-[11px] text-[var(--holo-text-muted)]">
               <span>曲目 {tracks.length}</span>
               {totalDuration > 0 && (
                 <span>
                   总时长 {Math.floor(totalDuration / 60)} 分 {totalDuration % 60} 秒
                 </span>
               )}
-              <span className="text-[#a9acbb]">
+              <span className="text-[var(--holo-text-subtle)]">
                 {tracks.length > 0
                   ? `来源 ${Array.from(new Set(tracks.map((t) => t.platformId))).join(" / ")}`
                   : "尚未添加曲目"}
@@ -324,7 +324,7 @@ export function PlaylistDetail({ playlistId, onBack, onPlay, onAddToQueue }: Pla
               <button
                 onClick={() => tracks.forEach(onAddToQueue)}
                 disabled={tracks.length === 0}
-                className="flex items-center gap-1.5 rounded-full border border-[#dfe1eb] bg-white/70 px-3.5 py-2 text-[11px] text-[#6b6f83] transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)] disabled:opacity-40"
+                className="flex items-center gap-1.5 rounded-full border border-[var(--holo-border)] bg-white/70 px-3.5 py-2 text-[11px] text-[var(--holo-text-muted)] transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)] disabled:opacity-40"
               >
                 <Plus className="h-3.5 w-3.5" />
                 加入队列
@@ -345,8 +345,8 @@ export function PlaylistDetail({ playlistId, onBack, onPlay, onAddToQueue }: Pla
       ) : (
         <ul className="holo-card divide-y divide-[#f0f1f5] overflow-hidden rounded-2xl">
           {tracks.map((t, i) => (
-            <li key={`${t.platformId}-${t.id}-${i}`} className="group flex items-center gap-3 px-4 py-2.5 hover:bg-[#f8f9fc]">
-              <span className="w-5 shrink-0 text-center font-mono text-[11px] text-[#b0b3c2]">{i + 1}</span>
+            <li key={`${t.platformId}-${t.id}-${i}`} className="group flex items-center gap-3 px-4 py-2.5 hover:bg-[var(--holo-surface-sunken)]">
+              <span className="w-5 shrink-0 text-center font-mono text-[11px] text-[var(--holo-text-subtle)]">{i + 1}</span>
               <button
                 onClick={() => onPlay(t, tracks)}
                 className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg"
@@ -358,12 +358,12 @@ export function PlaylistDetail({ playlistId, onBack, onPlay, onAddToQueue }: Pla
                 </span>
               </button>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] font-medium text-[#33354a]">{t.name}</p>
-                <p className="truncate text-[10px] text-[#9a9dad]">{t.artists.map((a) => a.name).join(" / ")}</p>
+                <p className="truncate text-[13px] font-medium text-[var(--holo-text-strong)]">{t.name}</p>
+                <p className="truncate text-[10px] text-[var(--holo-text-subtle)]">{t.artists.map((a) => a.name).join(" / ")}</p>
               </div>
               <button
                 onClick={() => onAddToQueue(t)}
-                className="rounded-full p-1.5 text-[#8d91a2] transition hover:bg-[#f0f1f7] hover:text-[var(--holo-red)] active:scale-90"
+                className="rounded-full p-1.5 text-[var(--holo-text-subtle)] transition hover:bg-[var(--holo-surface-hover)] hover:text-[var(--holo-red)] active:scale-90"
                 title="加入播放队列"
                 aria-label={`加入队列：${t.name}`}
               >
@@ -371,7 +371,7 @@ export function PlaylistDetail({ playlistId, onBack, onPlay, onAddToQueue }: Pla
               </button>
               <button
                 onClick={() => void removeTrack(t.id)}
-                className="rounded-full p-1.5 text-[#a3a7b8] transition hover:bg-rose-50 hover:text-rose-500 active:scale-90"
+                className="rounded-full p-1.5 text-[var(--holo-text-subtle)] transition hover:bg-rose-50 hover:text-rose-500 active:scale-90"
                 title="从歌单移除"
                 aria-label={`移除：${t.name}`}
               >

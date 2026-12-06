@@ -63,6 +63,50 @@ const ALLOWED = {
     "bg-[#2f3246]", // info Toast 始终是深色浮条配白字，两种主题下表现一致
     "bg-[#10121f]", // 弹层遮罩（带 /55 透明度），两种主题都需要压暗背景
   ],
+
+  /* ---- 以下都是「本来就永远是深色」的沉浸场景，不随主题变化 ---- */
+
+  "src/components/netease/LyricStage.tsx": [
+    "bg-[#0b0c16]", // 歌词舞台底：全屏沉浸页，亮色主题下也是深色
+    "bg-[#111]",    // 舞台内层渐变端点
+    "text-[#ff4d4d]", // 舞台内的错误提示（深底红字）
+  ],
+  "src/components/netease/StageQueueSheet.tsx": ["bg-[#12131f]"], // 舞台队列抽屉，跟随舞台深色
+  "src/components/netease/LyricPosterModal.tsx": [
+    "bg-[#12101a]", // 海报弹层底
+    "text-[#12101a]", // 海报模板条上的「选中」文字（白底胶囊）
+  ],
+  "src/components/netease/FloatingLyric.tsx": [
+    "bg-[#0d1222]", "bg-[#101423]", "bg-[#0c1020]", // 桌面歌词悬浮窗：压在其它 App 之上，必须深底
+  ],
+  "src/components/dev/StageProbe.tsx": ["bg-[#0b0c16]"], // 舞台探针面板，跟随舞台
+  "src/components/LocalPlayerApp.tsx": ["bg-[#0b0d1a]"], // 本地播放器独立页，全屏深色
+  "src/components/PwaPrompts.tsx": [
+    "bg-[#1b1d2b]", // 安装/更新浮条：深底白字，两种主题都清晰
+    "text-[#1b1d2b]", // 上述浮条里「刷新」按钮的文字（白底）
+  ],
+  "src/components/ui/SwipeRow.tsx": [
+    "bg-[#ff4d4d]", // 左滑「删除」动作条：白字拖在彩色底上，与主题无关
+    "bg-[#5b6070]", // 左滑中性动作条（字面语义就是灰底白字）
+  ],
+  "src/components/netease/CommentsPanel.tsx": [
+    "text-[#7bb7ff]", "text-[#ff6b3d]", "text-[#ff4d4d]", // 评论表情的固定色板
+  ],
+  "src/components/netease/RadarAndRoaming.tsx": [
+    "text-[#0c1829]", // 青色渐变按钮上的深字（青底必须配深字，深浅主题都一样）
+  ],
+
+  /* ---- 代码编辑器：两套主题下都是「黑底彩字」 ---- */
+
+  "src/components/netease/SourceHubDrawer.tsx": [
+    "border-[#292929]", "bg-[#171717]", "text-[#ff6b6b]", // 终端风代码框
+  ],
+  "src/components/netease/AuditionBench.tsx": [
+    "border-[#292929]", "bg-[#171717]", "text-[#ff6b6b]",
+  ],
+  "src/components/ResolveDiagnosticsModal.tsx": [
+    "bg-[#171717]", "text-[#ff6b6b]", // 诊断 JSON 视图
+  ],
 };
 
 function walk(dir, out = []) {
@@ -95,7 +139,7 @@ console.log("深色模式 · 字面色值棘轮");
   // 1000 → 849（批 1：page.tsx / NeteaseHeader / PlayerBar / MobileBottomNav 令牌化）
   // → 842（批 1 补：状态提示条的 dark: 变体）
   // → 666（批 2）→ 320（批 3：设置页与弹层）
-  const BASELINE = 310;
+  const BASELINE = 0;
   ok(`字面色值总数不超过基线 ${BASELINE}`, total <= BASELINE, `实际 ${total}`);
   ok("TrackList 已完全令牌化", !perFile.some((x) => x.f.endsWith("TrackList.tsx")));
   ok("主壳层已无字面色值", !perFile.some((x) => /(?:^|[\\/])(page\.tsx|NeteaseHeader\.tsx|PlayerBar\.tsx|MobileBottomNav\.tsx)$/.test(x.f) && x.n > 0));
@@ -103,7 +147,7 @@ console.log("深色模式 · 字面色值棘轮");
   ok("已转换文件数 ≥ 5", converted.length >= 5, `${converted.length} 个文件已无字面色值`);
 
   // 第二条棘轮：纯白底。和字面色值一样只能往下走。
-  const WHITE_BASELINE = 38;  // 2026-12-06 实测值；与字面色值同步分批下调
+  const WHITE_BASELINE = 5;  // 剩下的 5 处都是「彩色底上的白点」：eq 频谱条、滑块圆点、勾选圆点
   ok(`bg-white 不超过基线 ${WHITE_BASELINE}`, whiteTotal <= WHITE_BASELINE, `实际 ${whiteTotal}`);
 }
 

@@ -37,7 +37,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="zh-CN">
-      <body className="min-h-screen bg-[#f5f5f5] font-sans text-[#333] antialiased">
+      <body className="min-h-screen bg-[var(--holo-surface-hover)] font-sans text-[var(--holo-text-strong)] antialiased">
         {children}
         <GlobalErrorBootstrap />
         <ServiceWorkerRegistrar />

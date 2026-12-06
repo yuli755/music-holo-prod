@@ -39,14 +39,14 @@ export default function StyleChannels({
 }: StyleChannelsProps) {
   return (
     <div className="holo-card overflow-hidden rounded-2xl p-4 sm:p-5">
-      <div className="mb-3.5 flex items-center justify-between border-b border-[#edf0f5] pb-2.5">
+      <div className="mb-3.5 flex items-center justify-between border-b border-[var(--holo-border)] pb-2.5">
         <div className="flex items-center gap-2">
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-cyan-100 text-cyan-600">
             <Radio className="h-4 w-4" />
           </span>
-          <h3 className="text-sm font-bold text-[#2a2c3e]">风格频道 · 分类漫游</h3>
+          <h3 className="text-sm font-bold text-[var(--holo-text-strong)]">风格频道 · 分类漫游</h3>
         </div>
-        <span className="text-[11px] text-[#9b9eae]">点击切换对应风格曲目池</span>
+        <span className="text-[11px] text-[var(--holo-text-subtle)]">点击切换对应风格曲目池</span>
       </div>
 
       <div className={compact ? "grid grid-cols-2 gap-2" : "grid grid-cols-2 gap-2 sm:grid-cols-5 sm:gap-2.5"}>

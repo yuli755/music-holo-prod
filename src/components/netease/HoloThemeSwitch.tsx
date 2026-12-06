@@ -58,7 +58,7 @@ export default function HoloThemeSwitch({ value, onChange }: HoloThemeSwitchProp
             <Palette className="h-3.5 w-3.5 text-[var(--holo-red)]" />
             全息主题
           </h4>
-          <p className="mt-0.5 text-[10px] text-[#a0a3b2]">本机保存 · 即时切换</p>
+          <p className="mt-0.5 text-[10px] text-[var(--holo-text-muted)]">本机保存 · 即时切换</p>
         </div>
         <span className="rounded-full bg-[#f2f2f7] px-2 py-0.5 text-[9px] font-mono text-[#9093a4]">3 THEMES</span>
       </div>

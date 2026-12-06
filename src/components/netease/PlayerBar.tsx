@@ -231,8 +231,10 @@ export default function PlayerBar(props: PlayerBarProps) {
       </div>
 
       {/* 主控制区：桌面端三列分布，移动端自适应紧凑。
-          手机端额外留 safe-area 底部内边距：内容整体上移，手势条不压播放键 */}
-      <div className="mx-auto flex h-[68px] max-w-[1440px] items-center justify-between gap-2 px-3 pb-[env(safe-area-inset-bottom,0px)] sm:h-[80px] sm:gap-4 sm:px-5 sm:pb-0">
+          手机端整条坐在底部导航之上（bottom: var(--holo-mobile-nav-h)），
+          导航已包含安全区，这里不能再叠一次内边距，否则内容被压进 68px 里。
+          平板/桌面（sm:）贴视口底，改为让高度自身增长去承接安全区。 */}
+      <div className="mx-auto flex h-[68px] max-w-[1440px] items-center justify-between gap-2 px-3 sm:h-[calc(80px+env(safe-area-inset-bottom,0px))] sm:gap-4 sm:px-5">
         {/* 左：封面与元信息 */}
         {/*
           歌名区保底 168px：封面 44px + 间距 10px 后，给文字留出约 114px，

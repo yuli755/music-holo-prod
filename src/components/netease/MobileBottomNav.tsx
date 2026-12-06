@@ -53,10 +53,10 @@ export default function MobileBottomNav({
 
   return (
     <nav
-      /* 高度契约：内容区固定 3.5rem，安全区由内边距承接；
-         播放条用 bottom: var(--holo-mobile-nav-h) 对齐，两者永不重叠 */
+      /* 高度契约：内容区固定 3.5rem，安全区由下方留白承接。
+         --holo-mobile-nav-h 定义在 globals.css 的 :root（不是这里）——
+         播放条是兄弟节点，只有定义在根上才读得到。 */
       className="fixed bottom-0 left-0 right-0 z-40 flex flex-col border-t border-[#e8eaef] bg-white/95 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-xl sm:hidden"
-      style={{ ["--holo-mobile-nav-h" as string]: "calc(3.5rem + env(safe-area-inset-bottom))" }}
       aria-label="移动端底部导航"
     >
       <div className="flex h-14 items-center justify-around px-2">

@@ -268,11 +268,11 @@ export function EmptyState({
         className
       )}
     >
-      <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#f1f2f8] to-white text-[#a4a7b8] shadow-inner">
+      <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#f1f2f8] to-white text-[#8b8fa1] shadow-inner">
         <Icon className="h-6 w-6" />
       </span>
       <p className="max-w-[440px] text-sm font-semibold text-[#565a6d]">{title}</p>
-      {hint && <p className="mt-1.5 max-w-[440px] text-xs leading-relaxed text-[#a0a3b2]">{hint}</p>}
+      {hint && <p className="mt-1.5 max-w-[440px] text-xs leading-relaxed text-[var(--holo-text-muted)]">{hint}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );

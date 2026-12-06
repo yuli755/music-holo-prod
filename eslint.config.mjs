@@ -14,5 +14,9 @@ export default defineConfig([
     "platform-android/android/app/build/**",
     "platform-android/android/build/**",
     "platform-android/android/capacitor-cordova-android-plugins/build/**",
+    // 原型演示用的第三方 WebGL 库：由 design/prototype/setup-vendor.mjs 从 node_modules
+    // 复制而来，本身已在 .gitignore 中。它含名为 useMultisampledRTT 的内部函数，
+    // 会被 react-hooks 规则误判，不属于本仓库源码。
+    "design-reference/design/prototype/vendor/**",
   ]),
 ]);

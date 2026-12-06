@@ -92,15 +92,33 @@
 
 每条都有量化依据，取自代码里的真实取值：
 
-| 优先级 | 问题 | 现状 → 建议 | 依据 |
-|---|---|---|---|
-| P0 | 曲目行次要文字对比度 | `#9a9dab` 2.70:1 → `#6b7085` 4.90:1 | WCAG AA 正文 4.5:1 |
-| P0 | 行内图标对比度 | `#b6b9c6` 1.95:1 → `#6b7085` 4.90:1 | WCAG 非文本 3:1 |
-| P0 | 底部安全区 | 导航贴底 → 叠 `env(safe-area-inset-bottom)` | `MobileBottomNav.tsx` 已实现，其它屏未同步 |
-| P1 | 行内热区 | `p-1.5 + 18px` = 30×30 → 44×44 | Android 48dp / iOS 44pt |
-| P1 | 曲目 ID 占位 | 9px `#b0b3c0` 2.09:1 → 换音质标签 | 排障信息不该占用户视野 |
-| P1 | 深色模式 | 无原型 → `#101321` 底 / `#ff5f6d` 主色 | 纯黑拖影、`#c20c0c` 在黑底 2.2:1 |
-| P2 | 未激活导航图标 | `#7a7e93` 4.01:1 → `#5f6478` 5.90:1 | 接近但未达标 |
+| 优先级 | 问题 | 现状 → 建议 | 依据 | 状态 |
+|---|---|---|---|---|
+| P0 | 曲目行次要文字对比度 | `#9a9dab` 2.70:1 → `#6b7085` 4.90:1 | WCAG AA 正文 4.5:1 | ✅ 已实施 |
+| P0 | 行内图标对比度 | `#b6b9c6` 1.95:1 → `#6b7085` 4.90:1 | WCAG 非文本 3:1 | ✅ 已实施 |
+| P0 | 底部安全区 | 导航贴底 → 叠 `env(safe-area-inset-bottom)` | `MobileBottomNav.tsx` 已实现，其它屏未同步 | ✅ 已实施 |
+| P1 | 行内热区 | `p-1.5 + 18px` = 30×30 → 44×44 | Android 48dp / iOS 44pt | 未实施 |
+| P1 | 曲目 ID 占位 | 9px `#b0b3c0` 2.09:1 → 换音质标签 | 排障信息不该占用户视野 | 仅提升对比度 |
+| P1 | 深色模式 | 无原型 → `#101321` 底 / `#ff5f6d` 主色 | 纯黑拖影、`#c20c0c` 在黑底 2.2:1 | 未实施 |
+| P2 | 未激活导航图标 | `#7a7e93` 4.01:1 → `#5f6478` 5.90:1 | 接近但未达标 | 未实施 |
+
+### P0 实施记录（2026-12-06）
+
+| 改动 | 文件 | 内容 |
+|---|---|---|
+| 新增令牌 | `src/app/globals.css` | `--holo-text-muted: #6b7085`、`--holo-text-strong`、`--holo-mobile-nav-h`（含 safe-area） |
+| 行文字与图标 | `src/components/netease/TrackList.tsx` | 序号 / 歌手 · 专辑 / 时长 / 图标 / 表头 / 表尾全部改用令牌；空态说明与图标同步 |
+| 空态 | `src/components/ui/index.tsx` | `hint` 改用令牌，图标 `#a4a7b8` → `#8b8fa1` |
+| 主题卡说明 | `src/components/netease/HoloThemeSwitch.tsx` | `#a0a3b2` → 令牌 |
+| 安全区变量作用域 | `MobileBottomNav.tsx` | 删掉内联声明（兄弟节点读不到），改由 `:root` 提供 |
+| 播放条 | `PlayerBar.tsx` | 手机端去掉二次 `pb-[env(safe-area-inset-bottom)]`（导航已含），`sm:` 改为高度增长承接 |
+| 回归测试 | `operations-deployment/deploy/tests/a11yContrast.test.mjs` | 17 项：三种行底色的对比度、禁用旧字面量、变量作用域 |
+
+**顺带修掉的两个真实缺陷：**
+
+1. `TrackList` 手机端行缺 `key` → React 每次渲染都在 console 报 `Each child in a list should have a unique "key" prop`。
+2. `dev-mobile-ui.mjs` 的行选择器 `ul.md:hidden > li` 自 SwipeRow 接入后就恒为 0，
+   「移动端列表有行」一直假失败 —— 实际行根节点是 `<div>`。修正后 13/13 通过。
 
 ## 七、仍属「能力级缺口」的部分
 

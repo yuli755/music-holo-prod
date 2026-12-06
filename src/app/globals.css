@@ -16,6 +16,14 @@
   --holo-violet: #9872ff;
   --holo-ink: #101321;
   --holo-muted: #8c8fa2;
+  /* 可访问性文字令牌：白底对比度 ≥ 4.5:1（WCAG AA 正文）
+     --holo-text-muted 4.90:1 —— 歌手/专辑、时长、序号、辅助说明。
+     旧值 #9a9dab(2.70) / #b6b9c6(1.95) / #c3c6d4(1.70) 均不达标。 */
+  --holo-text-muted: #6b7085;
+  --holo-text-strong: #222536;
+  /* 移动端底部导航总高（含安全区）。定义在 :root，
+     播放条用 bottom: var(--holo-mobile-nav-h) 对齐，两者永不重叠。 */
+  --holo-mobile-nav-h: calc(3.5rem + env(safe-area-inset-bottom, 0px));
   --holo-glass: rgba(255, 255, 255, 0.78);
   --holo-shadow: 0 18px 48px rgba(25, 30, 60, 0.09);
   --holo-shadow-hover: 0 22px 54px rgba(48, 42, 95, 0.16);

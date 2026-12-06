@@ -181,7 +181,10 @@
   <h1>UI 优化建议 · 现状 vs 建议</h1>
   <p class="lead">
     全部基于代码里的真实取值，不是主观评价：颜色取自 <code>globals.css</code> 与本页统计，尺寸取自 <code>TrackList.tsx</code> / <code>MobileBottomNav.tsx</code>。<br>
-    每条都给「改哪、怎么改、影响面」，可按优先级挑着做 —— <b>不要求一次性重做视觉</b>。
+    每条都给「改哪、怎么改、影响面」，可按优先级挑着做 —— <b>不要求一次性重做视觉</b>。<br>
+    <b style="color:#0d8f68">实施状态（2026-12-06）：三条 P0 已落地</b> —— 新增 <code>--holo-text-muted</code> 令牌、
+    <code>--holo-mobile-nav-h</code> 提到 <code>:root</code>、播放条去掉二次安全区内边距；
+    回归测试 <code>a11yContrast.test.mjs</code> 守住这三条，防止改回去。
   </p>
 
   <!-- ============ 1 曲目行可读性 ============ -->

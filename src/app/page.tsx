@@ -280,6 +280,14 @@ export default function MusicHoloApp() {
   // 开发校验辅助：挂载后应用 ?view= 直达（不改任何生产逻辑）
   useEffect(() => {
     if (bootView && catalog.view !== bootView) catalog.changeView(bootView, () => {});
+    // 深色模式预览：?scheme=dark 只用于验收令牌层，不写入用户设置。
+    // 组件的字面色值还没全部换成语义令牌，所以绝不能默认开启。
+    if (typeof window !== "undefined") {
+      const scheme = new URLSearchParams(window.location.search).get("scheme");
+      if (scheme === "dark" || scheme === "light") {
+        document.documentElement.setAttribute("data-holo-scheme", scheme);
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

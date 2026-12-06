@@ -1,0 +1,91 @@
+# 深色模式实施计划
+
+日期：2026-12-06
+状态：**令牌层已就绪，转换进行中；开关默认关闭**
+
+---
+
+## 一、为什么不是「加个 dark: 类就完事」
+
+组件里的颜色是**字面色值**，不是语义令牌：
+
+```tsx
+<span className="text-[#9a9dab] bg-white border-[#f0f1f5]">
+```
+
+这类写法在 Tailwind 里无法被主题覆盖 —— `dark:` 变体只能选中你显式写出的类。
+全仓库现有 **1000 处字面色值，分布在 45 个文件**，直接打开
+`prefers-color-scheme: dark` 会得到「列表黑了、顶栏还白着」的界面，比没有深色更糟。
+
+所以顺序必须是：**先收敛令牌 → 再覆盖暗色 → 最后开开关**。
+
+---
+
+## 二、语义令牌（已建立在 `globals.css` 的 `:root`）
+
+| 令牌 | 亮色 | 暗色 | 用途 |
+|---|---|---|---|
+| `--holo-surface` | `#ffffff` | `#1b1f31` | 卡片 / 列表行底色 |
+| `--holo-surface-sunken` | `#fafbff` | `#161a2a` | 表头、表尾、次级区块 |
+| `--holo-surface-hover` | `#f6f7fb` | `#232840` | 悬停行 |
+| `--holo-surface-active` | `#fff5f6` | `#2a1c26` | 正在播放的行 |
+| `--holo-border` | `#edf0f5` | `#2b3149` | 区块边框 |
+| `--holo-divider` | `#f0f1f5` | `#262c44` | 行分隔线 |
+| `--holo-text-strong` | `#222536` | `#eef0f8` | 主文案（歌名） |
+| `--holo-text-muted` | `#6b7085` | `#a9adc0` | 次要文案（歌手 / 时长） |
+| `--holo-text-subtle` | `#8d91a2` | `#7b8199` | 占位、空态图标 |
+
+暗色取值的三条依据：
+
+1. **不用纯黑**：OLED 滚动有拖影，且卡片与页面无法分层。
+2. **主色提亮一档**：`#c20c0c` 在 `#1b1f31` 上只有 **2.2:1**，改用 `#ff5f6d`（6.87:1）。
+3. **次要文字用 `#a9adc0`**：深底上 7.50:1，比亮色下的 `#6b7085` 更亮 —— 深底上低对比度更刺眼。
+
+---
+
+## 三、转换进度
+
+| 批次 | 文件 | 字面色值 | 状态 |
+|---|---|---|---|
+| 0 | `TrackList.tsx` | 9 → 0 | ✅ 已完成（范例） |
+| 1 | 主壳层：`page.tsx`、`NeteaseHeader.tsx`、`PlayerBar.tsx`、`MobileBottomNav.tsx` | 约 108 | 待做 |
+| 2 | 列表与卡片：`ui/index.tsx`、`PlaylistSquare.tsx`、`ArtistSquare.tsx`、`StyleSquare.tsx`、`ChartTabs.tsx` | 约 87 | 待做 |
+| 3 | 设置与弹层：`ViewPages.tsx`、`SourceHubDrawer.tsx`、`QualitySourceSheet.tsx`、`FloatingLyricSettings.tsx` | 约 233 | 待做 |
+| 4 | 其余 30 个文件 | 约 572 | 待做 |
+
+`darkMode.test.mjs` 是**棘轮**：字面色值总数只能减少。任何人新增字面色值都会让测试失败，
+从而强制新代码写令牌。
+
+---
+
+## 四、每个批次的做法
+
+1. 把该批文件里的字面色值映射到上表的九个令牌；
+2. 跑 `node --experimental-strip-types --no-warnings operations-deployment/deploy/tests/darkMode.test.mjs`，
+   棘轮基线手动下调到新总数（在测试文件顶部的 `BASELINE` 常量）；
+3. 用 `?scheme=dark` 逐屏截图为证，确认没有「黑底白块」；
+4. 该批次最后一行才允许动 `BASELINE`。
+
+> 关键约束：**在第四节全部完成之前，不得添加 `prefers-color-scheme: dark`。**
+> 测试里有一条断言专门守这个。
+
+---
+
+## 五、开关何时打开
+
+`data-holo-scheme` 目前只由 `?scheme=dark` 这种 dev 辅助设置。
+全部转换完成后，再做三件事：
+
+1. 设置页「外观」增加三态：跟随系统 / 浅色 / 深色（写入 `music-holo-settings-v1`）；
+2. `layout.tsx` 在首屏前读取该设置并设置属性，避免闪白；
+3. 加 `prefers-color-scheme` 兜底，并删除 `?scheme=` 这个 dev 钩子。
+
+---
+
+## 六、已知不做
+
+| 项 | 理由 |
+|---|---|
+| 深色下的歌词舞台 | `LyricStage` 本来就是深色场景，不受主题影响 |
+| 深色下的封面图 | 大面积浅色封面在深底会「发光」，需要统一加 `brightness(.86)`；等第 2 批一起做 |
+| 主题三色（绯红 / 棱镜 / 极光）与明暗的组合矩阵 | 亮色先验证明暗色，再扩到 3×2 组合 |

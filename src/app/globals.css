@@ -21,6 +21,20 @@
      旧值 #9a9dab(2.70) / #b6b9c6(1.95) / #c3c6d4(1.70) 均不达标。 */
   --holo-text-muted: #6b7085;
   --holo-text-strong: #222536;
+
+  /* ---- 语义表面 / 边框令牌（为深色模式铺路） ----
+     目的：把组件里的字面色值收敛到这几个语义槽位，深色模式只需在这里覆盖一次。
+     目前全部映射到现有亮色值，**视觉零变化**；深色覆盖块写在
+     [data-holo-scheme="dark"] 里，等转换完成后再开启。
+     分批转换进度记录在 project-documentation/docs/plans/2026-12-06-dark-mode-plan.md。 */
+  --holo-surface: #ffffff;              /* 卡片 / 列表行底色 */
+  --holo-surface-sunken: #fafbff;       /* 表头、表尾、次级区块 */
+  --holo-surface-hover: #f6f7fb;
+  --holo-surface-active: #fff5f6;       /* 正在播放的行 */
+  --holo-border: #edf0f5;
+  --holo-divider: #f0f1f5;
+  --holo-text-subtle: #8d91a2;          /* 空态图标、占位 */
+
   /* 移动端底部导航总高（含安全区）。定义在 :root，
      播放条用 bottom: var(--holo-mobile-nav-h) 对齐，两者永不重叠。 */
   --holo-mobile-nav-h: calc(3.5rem + env(safe-area-inset-bottom, 0px));
@@ -52,6 +66,63 @@
   --holo-glow: #58d8d2;
   --holo-cyan: #42e1d2;
   --holo-violet: #678dff;
+}
+
+/* ==========================================================================
+   深色模式（分阶段，默认不启用）
+   --------------------------------------------------------------------------
+   只有在 <html data-holo-scheme="dark"> 时生效。当前没有任何代码自动加这个属性，
+   所以线上仍是亮色 —— 这是刻意的：组件里还有约 1000 处字面色值没转换，
+   提前开启会得到「一半黑一半白」的界面。
+
+   转换进度与剩余清单见 project-documentation/docs/plans/2026-12-06-dark-mode-plan.md。
+   预览方式：地址加 ?scheme=dark（dev 辅助，见 app/page.tsx）。
+
+   取值依据：
+   - 不用纯黑：OLED 滚动有拖影，且卡片与页面无法分层
+   - 主色提亮一档：#c20c0c 在黑底只有 2.2:1，改用 #ff5f6d（6.87:1）
+   ========================================================================== */
+:root[data-holo-scheme="dark"] {
+  color-scheme: dark;
+
+  --holo-red: #ff5f6d;
+  --holo-red-bright: #ff7b86;
+  --holo-secondary: #ff8a97;
+
+  --holo-text-strong: #eef0f8;
+  --holo-text-muted: #a9adc0;      /* 在 #101321 上 7.50:1 */
+  --holo-text-subtle: #7b8199;
+
+  --holo-surface: #1b1f31;
+  --holo-surface-sunken: #161a2a;
+  --holo-surface-hover: #232840;
+  --holo-surface-active: #2a1c26;
+
+  --holo-border: #2b3149;
+  --holo-divider: #262c44;
+
+  --holo-glass: rgba(22, 26, 42, 0.82);
+  --holo-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+  --holo-shadow-hover: 0 22px 54px rgba(0, 0, 0, 0.55);
+}
+
+:root[data-holo-scheme="dark"] .holo-page-shell {
+  background:
+    radial-gradient(ellipse at 5% 12%, color-mix(in srgb, var(--holo-cyan) 10%, transparent), transparent 31%),
+    radial-gradient(ellipse at 96% 7%, color-mix(in srgb, var(--holo-glow) 12%, transparent), transparent 30%),
+    linear-gradient(180deg, #101321 0%, #0c0e1a 55%, #0e101c 100%);
+}
+
+:root[data-holo-scheme="dark"] .holo-card {
+  border-color: rgba(255, 255, 255, 0.06);
+  background: var(--holo-surface);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+}
+
+:root[data-holo-scheme="dark"] html,
+:root[data-holo-scheme="dark"] body {
+  background: #0c0e1a;
+  color: var(--holo-text-strong);
 }
 
 * { box-sizing: border-box; }

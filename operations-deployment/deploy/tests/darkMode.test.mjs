@@ -41,10 +41,29 @@ const contrast = (a, b) => {
 /* ---------- 遍历组件树，统计字面色值 ---------- */
 const LITERAL = /(?:bg|text|border)-\[#[0-9a-fA-F]{3,6}\]/g;
 
+/**
+ * 白名单：坐在品牌渐变或白色药丸上的颜色，刻意不跟随主题。
+ * 每一条都要有理由 —— 否则就是漏转。
+ */
+const ALLOWED = {
+  "src/components/netease/NeteaseHeader.tsx": [
+    "text-[#9a6370]", // 搜索图标，坐在始终保持白色的输入药丸里
+    "text-[#ad101c]", // 登录按钮文字，坐在品牌渐变上的白色药丸里
+  ],
+  "src/app/page.tsx": [
+    // 三条状态提示条：浅色 tint 底配深色字，右侧同位置有成对的 dark: 变体
+    "text-[#7a3b47]",
+    "text-[#3d5a78]",
+    "text-[#765d33]",
+    "text-[#6b5837]",
+  ],
+};
+
 function walk(dir, out = []) {
   const abs = new URL(dir, root);
   for (const name of readdirSync(abs)) {
-    const rel = join(dir, name);
+    // 统一用正斜杠，否则 Windows 下路径与白名单键对不上
+    const rel = `${dir}/${name}`;
     const st = statSync(new URL(rel, root));
     if (st.isDirectory()) walk(rel, out);
     else if (name.endsWith(".tsx")) out.push(rel);
@@ -53,16 +72,26 @@ function walk(dir, out = []) {
 }
 
 const files = [...walk("src/components"), ...walk("src/app")];
-const perFile = files.map((f) => ({ f, n: (read(f).match(LITERAL) || []).length })).filter((x) => x.n > 0);
+const scanned = files.map((f) => {
+  const src = read(f);
+  const all = src.match(LITERAL) || [];
+  const hits = all.filter((h) => !(ALLOWED[f] || []).includes(h));
+  return { f, n: hits.length, raw: all.length };
+});
+const perFile = scanned.filter((x) => x.n > 0);
 const total = perFile.reduce((s, x) => s + x.n, 0);
+const converted = scanned.filter((x) => x.n === 0);
 
 console.log("深色模式 · 字面色值棘轮");
 {
-  // 基线 = 2026-12-06 完成 TrackList 转换后的实际值。只允许往下走。
-  const BASELINE = 1000;
+  // 基线随每批转换下调：只能往下走。
+  // 1000 → 849（批 1：page.tsx / NeteaseHeader / PlayerBar / MobileBottomNav 令牌化）
+  // → 842（批 1 补：状态提示条的 dark: 变体）
+  const BASELINE = 842;
   ok(`字面色值总数不超过基线 ${BASELINE}`, total <= BASELINE, `实际 ${total}`);
   ok("TrackList 已完全令牌化", !perFile.some((x) => x.f.endsWith("TrackList.tsx")));
-  ok("已转换的文件数 ≥ 1", perFile.length < files.length, `${files.length - perFile.length}/${files.length} 个文件已无字面色值`);
+  ok("主壳层已无字面色值", !perFile.some((x) => /(?:^|[\\/])(page\.tsx|NeteaseHeader\.tsx|PlayerBar\.tsx|MobileBottomNav\.tsx)$/.test(x.f) && x.n > 0));
+  ok("已转换文件数 ≥ 5", converted.length >= 5, `${converted.length} 个文件已无字面色值`);
 }
 
 console.log("深色模式 · 令牌对比度");

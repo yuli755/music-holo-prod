@@ -48,10 +48,22 @@
 | 批次 | 文件 | 字面色值 | 状态 |
 |---|---|---|---|
 | 0 | `TrackList.tsx` | 9 → 0 | ✅ 已完成（范例） |
-| 1 | 主壳层：`page.tsx`、`NeteaseHeader.tsx`、`PlayerBar.tsx`、`MobileBottomNav.tsx` | 约 108 | 待做 |
-| 2 | 列表与卡片：`ui/index.tsx`、`PlaylistSquare.tsx`、`ArtistSquare.tsx`、`StyleSquare.tsx`、`ChartTabs.tsx` | 约 87 | 待做 |
+| 1 | 主壳层：`page.tsx`、`NeteaseHeader.tsx`、`PlayerBar.tsx`、`MobileBottomNav.tsx` | 112 → 0 | ✅ 已完成 |
+| 2 | 列表与卡片：`ui/index.tsx`、`PlaylistSquare.tsx`、`ArtistSquare.tsx`、`StyleSquare.tsx`、`ChartTabs.tsx`、`ChannelQuickNav.tsx`、`PersonalizedRecs.tsx` | 约 110 | 待做 |
 | 3 | 设置与弹层：`ViewPages.tsx`、`SourceHubDrawer.tsx`、`QualitySourceSheet.tsx`、`FloatingLyricSettings.tsx` | 约 233 | 待做 |
-| 4 | 其余 30 个文件 | 约 572 | 待做 |
+| 4 | 其余文件 | 约 500 | 待做 |
+
+当前总量：**842 处 / 41 个文件**（`darkMode.test.mjs` 会打印实时数字）。
+
+### 批次 1 的两条经验（后续批次照做）
+
+1. **坐在品牌渐变或白色药丸上的颜色不要转换**。`NeteaseHeader` 的搜索图标
+   `#9a6370` 与登录按钮 `#ad101c` 都在「始终保持白色」的药丸里，
+   改成语义令牌会变成「深底深红字」。这类已进测试白名单，每条附理由。
+2. **tint 类提示条用 `dark:` 成对写，不强行塞进九个令牌**。
+   页面上三条状态条（缓存、降级、离线）的浅色 tint 底没有对应的语义槽位，
+   用 `dark:bg-rose-500/12 dark:text-rose-200` 这类成对变体更准确。
+   `globals.css` 已把 `dark:` 变体绑定到 `[data-holo-scheme="dark"]`。
 
 `darkMode.test.mjs` 是**棘轮**：字面色值总数只能减少。任何人新增字面色值都会让测试失败，
 从而强制新代码写令牌。

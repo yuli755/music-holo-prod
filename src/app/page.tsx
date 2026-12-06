@@ -692,7 +692,7 @@ export default function MusicHoloApp() {
         title={sectionTitle}
         hint={sectionHint}
         accent={pMeta.color}
-        className="mb-3 border-b border-[#e7e9f1] pb-2.5"
+        className="mb-3 border-b border-[var(--holo-border)] pb-2.5"
         actions={
           <>
             {displayTracks.length > 0 && (
@@ -735,7 +735,7 @@ export default function MusicHoloApp() {
               />
             </div>
           </div>
-          <span className="hidden text-[11px] text-[#9a9eb0] md:inline">
+          <span className="hidden text-[11px] text-[var(--holo-text-muted)] md:inline">
             {library.historyMode === HISTORY_MODE.top ? HISTORY_TEXT.statsHint : HISTORY_TEXT.mergingHint}
           </span>
         </div>
@@ -800,7 +800,7 @@ export default function MusicHoloApp() {
           )}
 
           {catalog.view === "history" && library.historyMode === HISTORY_MODE.top && library.topTracks.length > 0 && (
-            <p className="mt-3 text-xs text-[#8c90a2]">
+            <p className="mt-3 text-xs text-[var(--holo-text-muted)]">
               {HISTORY_TEXT.top(
                 HISTORY_TEXT.windowLabel(library.historyWindow),
                 library.historyTotal,
@@ -1272,7 +1272,7 @@ export default function MusicHoloApp() {
   return (
     <div
       /* 底部留白 = 播放条(约 68px) + 移动端导航(56px + 安全区)：最后一行内容永不被浮层遮住 */
-      className="holo-page-shell min-h-screen text-[#333] transition-colors duration-500 pb-[calc(7.6rem+env(safe-area-inset-bottom))] sm:pb-28"
+      className="holo-page-shell min-h-screen text-[var(--holo-text-strong)] transition-colors duration-500 pb-[calc(7.6rem+env(safe-area-inset-bottom))] sm:pb-28"
       data-holo-theme={visualTheme}
       style={
         {
@@ -1395,27 +1395,27 @@ export default function MusicHoloApp() {
                 </div>
                 <div id="artists-section" className="scroll-mt-24">
                   <Surface className="overflow-hidden rounded-2xl">
-                    <div className="flex items-center gap-2 border-b border-[#eef0f5] px-3.5 py-2.5">
+                    <div className="flex items-center gap-2 border-b border-[var(--holo-border)] px-3.5 py-2.5">
                       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-600">
                         <Users className="h-3.5 w-3.5" />
                       </span>
-                      <h3 className="text-xs font-bold text-[#2a2c3e]">歌手专区</h3>
-                      <span className="ml-auto text-[9px] text-[#9b9eae]">榜单热点歌手</span>
+                      <h3 className="text-xs font-bold text-[var(--holo-text-strong)]">歌手专区</h3>
+                      <span className="ml-auto text-[9px] text-[var(--holo-text-subtle)]">榜单热点歌手</span>
                     </div>
                     <div className="grid grid-cols-3 gap-2 p-2.5 sm:grid-cols-4 lg:grid-cols-3">
                       {artistStats.map(([name, count]) => (
                         <button
                           key={name}
                           onClick={() => void catalog.openArtist(name)}
-                          className="group flex flex-col items-center gap-1 rounded-xl border border-[#eef0f6] bg-white/70 p-2 transition hover:-translate-y-0.5 hover:border-[var(--holo-red)]/40 hover:shadow-md"
+                          className="group flex flex-col items-center gap-1 rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)] p-2 transition hover:-translate-y-0.5 hover:border-[var(--holo-red)]/40 hover:shadow-md"
                         >
                           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#ffb199] to-[var(--holo-red)] text-sm font-black text-white shadow-sm transition group-hover:scale-105">
                             {name.slice(0, 1)}
                           </span>
-                          <span className="w-full truncate text-center text-[9px] font-semibold text-[#3d4053] group-hover:text-[var(--holo-red)]">
+                          <span className="w-full truncate text-center text-[9px] font-semibold text-[var(--holo-text-strong)] group-hover:text-[var(--holo-red)]">
                             {name}
                           </span>
-                          <span className="text-[8px] text-[#b6b9c8]">{count} 首在榜</span>
+                          <span className="text-[8px] text-[var(--holo-text-subtle)]">{count} 首在榜</span>
                         </button>
                       ))}
                     </div>
@@ -1426,7 +1426,7 @@ export default function MusicHoloApp() {
           )}
 
           {!isOnline && (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-rose-200/70 bg-rose-50/70 px-3 py-1.5 text-[11px] text-[#7a3b47]">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-rose-200/70 bg-rose-50/70 px-3 py-1.5 text-[11px] text-[#7a3b47] dark:border-rose-400/25 dark:bg-rose-500/12 dark:text-rose-200">
               <span>
                 <b className="font-semibold">当前离线</b>
                 ：正在展示本机缓存的内容；联网后榜单与搜索会自动恢复刷新
@@ -1451,7 +1451,7 @@ export default function MusicHoloApp() {
           )}
 
           {catalog.view === "search" && catalog.cachedPlatforms.length > 0 && (
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-sky-200/60 bg-sky-50/60 px-3 py-1.5 text-[11px] text-[#3d5a78]">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-sky-200/60 bg-sky-50/60 px-3 py-1.5 text-[11px] text-[#3d5a78] dark:border-sky-400/25 dark:bg-sky-500/12 dark:text-sky-200">
               <span>
                 <b className="font-semibold">部分结果来自本机缓存</b>
                 ：{catalog.cachedPlatforms.map((id) => PLATFORM_MAP[id as PlatformId]?.short ?? id).join("、")}
@@ -1470,7 +1470,7 @@ export default function MusicHoloApp() {
           )}
 
           {catalog.view === "search" && unavailableSearch.length > 0 && (
-            <div className="rounded-xl border border-amber-200/60 bg-amber-50/50 px-3 py-1.5 text-[11px] text-[#765d33]">
+            <div className="rounded-xl border border-amber-200/60 bg-amber-50/50 px-3 py-1.5 text-[11px] text-[#765d33] dark:border-amber-400/25 dark:bg-amber-500/12 dark:text-amber-200">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-amber-800">
                   {unavailableSearch.length} 个平台未返回结果（如实展示原生结果）
@@ -1496,8 +1496,8 @@ export default function MusicHoloApp() {
               {showUnavailableDetails && (
                 <div className="mt-1.5 flex flex-wrap gap-x-2.5 gap-y-1 border-t border-amber-200/40 pt-1.5 animate-fade-in">
                   {unavailableSearch.map(([id, msg]) => (
-                    <span key={id} className="text-[#6b5837]">
-                      <b className="font-medium text-[#3f4357]">{PLATFORM_MAP[id as PlatformId]?.short}</b>: {msg}
+                    <span key={id} className="text-[#6b5837] dark:text-amber-200">
+                      <b className="font-medium text-[var(--holo-text-strong)]">{PLATFORM_MAP[id as PlatformId]?.short}</b>: {msg}
                     </span>
                   ))}
                 </div>
@@ -1753,12 +1753,12 @@ export default function MusicHoloApp() {
                 />
                 {/* 最近播放：真实历史数据，点击即续播（右栏填充，免滚动直达） */}
                 <Surface className="overflow-hidden rounded-2xl">
-                  <div className="flex items-center gap-2 border-b border-[#eef0f5] px-3.5 py-2.5">
+                  <div className="flex items-center gap-2 border-b border-[var(--holo-border)] px-3.5 py-2.5">
                     <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-600">
                       <History className="h-3.5 w-3.5" />
                     </span>
-                    <h3 className="text-xs font-bold text-[#2a2c3e]">最近播放</h3>
-                    <button onClick={() => switchView("history")} className="ml-auto text-[9px] text-[#9b9eae] transition hover:text-[var(--holo-red)]">
+                    <h3 className="text-xs font-bold text-[var(--holo-text-strong)]">最近播放</h3>
+                    <button onClick={() => switchView("history")} className="ml-auto text-[9px] text-[var(--holo-text-subtle)] transition hover:text-[var(--holo-red)]">
                       全部 ›
                     </button>
                   </div>
@@ -1768,7 +1768,7 @@ export default function MusicHoloApp() {
                         <button
                           key={`${t.platformId}:${t.id}`}
                           onClick={() => playTrack(t)}
-                          className="group flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left transition hover:bg-[#f4f5fa]"
+                          className="group flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left transition hover:bg-[var(--holo-surface-hover)]"
                         >
                           <span className="relative block h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-[#e8eaf2] to-[#d5d8e6]">
                             {t.picUrl ? (
@@ -1780,39 +1780,39 @@ export default function MusicHoloApp() {
                             )}
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-[11px] font-semibold text-[#33354a] transition group-hover:text-[var(--holo-red)]">{t.name}</span>
-                            <span className="block truncate text-[9px] text-[#9a9dad]">{t.artists.map((a) => a.name).join(" / ")}</span>
+                            <span className="block truncate text-[11px] font-semibold text-[var(--holo-text-strong)] transition group-hover:text-[var(--holo-red)]">{t.name}</span>
+                            <span className="block truncate text-[9px] text-[var(--holo-text-muted)]">{t.artists.map((a) => a.name).join(" / ")}</span>
                           </span>
-                          <Play className="h-3 w-3 shrink-0 fill-current text-[#c3c6d4] transition group-hover:text-[var(--holo-red)]" />
+                          <Play className="h-3 w-3 shrink-0 fill-current text-[var(--holo-text-subtle)] transition group-hover:text-[var(--holo-red)]" />
                         </button>
                       ))}
                     </div>
                   ) : (
-                    <p className="px-3.5 py-4 text-center text-[10px] leading-relaxed text-[#a0a3b1]">还没有播放记录，从上方热榜挑一首开始吧</p>
+                    <p className="px-3.5 py-4 text-center text-[10px] leading-relaxed text-[var(--holo-text-muted)]">还没有播放记录，从上方热榜挑一首开始吧</p>
                   )}
                 </Surface>
                 {/* 热门歌手：当前热榜真实歌手统计，点击进入歌手页 */}
                 {artistStats.length > 0 && (
                   <Surface className="overflow-hidden rounded-2xl">
-                    <div className="flex items-center gap-2 border-b border-[#eef0f5] px-3.5 py-2.5">
+                    <div className="flex items-center gap-2 border-b border-[var(--holo-border)] px-3.5 py-2.5">
                       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-600">
                         <Users className="h-3.5 w-3.5" />
                       </span>
-                      <h3 className="text-xs font-bold text-[#2a2c3e]">热门歌手</h3>
-                      <span className="ml-auto text-[9px] text-[#9b9eae]">榜单统计</span>
+                      <h3 className="text-xs font-bold text-[var(--holo-text-strong)]">热门歌手</h3>
+                      <span className="ml-auto text-[9px] text-[var(--holo-text-subtle)]">榜单统计</span>
                     </div>
                     <div className="grid grid-cols-3 gap-2 p-2.5">
                       {artistStats.slice(0, 6).map(([name, count]) => (
                         <button
                           key={name}
                           onClick={() => void catalog.openArtist(name)}
-                          className="group flex flex-col items-center gap-1 rounded-xl border border-[#eef0f6] bg-white/70 p-2 transition hover:-translate-y-0.5 hover:border-[var(--holo-red)]/40 hover:shadow-md"
+                          className="group flex flex-col items-center gap-1 rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)] p-2 transition hover:-translate-y-0.5 hover:border-[var(--holo-red)]/40 hover:shadow-md"
                         >
                           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#ffb199] to-[var(--holo-red)] text-sm font-black text-white shadow-sm transition group-hover:scale-105">
                             {name.slice(0, 1)}
                           </span>
-                          <span className="w-full truncate text-center text-[9px] font-semibold text-[#3d4053] group-hover:text-[var(--holo-red)]">{name}</span>
-                          <span className="text-[8px] text-[#b6b9c8]">{count} 首在榜</span>
+                          <span className="w-full truncate text-center text-[9px] font-semibold text-[var(--holo-text-strong)] group-hover:text-[var(--holo-red)]">{name}</span>
+                          <span className="text-[8px] text-[var(--holo-text-subtle)]">{count} 首在榜</span>
                         </button>
                       ))}
                     </div>
@@ -1912,12 +1912,12 @@ export default function MusicHoloApp() {
           {/* ◎ 收藏的榜单歌单：一键收藏后在此直达（真实后端数据） */}
           {catalog.view === "me" && library.favPlaylists.length > 0 && (
             <div className="holo-card overflow-hidden rounded-2xl">
-              <div className="flex items-center gap-2 border-b border-[#eef0f5] px-4 py-3">
+              <div className="flex items-center gap-2 border-b border-[var(--holo-border)] px-4 py-3">
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--holo-red)]/10 text-[var(--holo-red)]">
                   <Heart className="h-4 w-4 fill-current" />
                 </span>
-                <h3 className="text-sm font-bold text-[#2a2c3e]">收藏的歌单</h3>
-                <span className="text-[10px] text-[#9b9eae]">{library.favPlaylists.length} 个</span>
+                <h3 className="text-sm font-bold text-[var(--holo-text-strong)]">收藏的歌单</h3>
+                <span className="text-[10px] text-[var(--holo-text-subtle)]">{library.favPlaylists.length} 个</span>
                 {library.favPlaylists.length > 6 && (
                   <button
                     type="button"
@@ -1951,8 +1951,8 @@ export default function MusicHoloApp() {
                         )}
                         <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
                       </div>
-                      <p className="mt-1.5 truncate text-[11px] font-semibold text-[#33354a] transition group-hover:text-[var(--holo-red)]">{fp.name}</p>
-                      <p className="truncate text-[10px] text-[#9a9dad]">{fp.updateFreq ?? "实时更新"}</p>
+                      <p className="mt-1.5 truncate text-[11px] font-semibold text-[var(--holo-text-strong)] transition group-hover:text-[var(--holo-red)]">{fp.name}</p>
+                      <p className="truncate text-[10px] text-[var(--holo-text-muted)]">{fp.updateFreq ?? "实时更新"}</p>
                     </button>
                     <button
                       onClick={() => void library.toggleFavoritePlaylist({ sourceId: fp.sourceId, name: fp.name })}

@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* 深色变体绑定到 [data-holo-scheme="dark"]，而不是 prefers-color-scheme。
+   原因：深色目前是「分阶段验收」状态，由 ?scheme=dark 显式开启；
+   跟随系统要等全部字面色值转换完再打开（见 docs/plans/2026-12-06-dark-mode-plan.md）。 */
+@custom-variant dark (&:where([data-holo-scheme="dark"], [data-holo-scheme="dark"] *));
+
 /* ==========================================================================
    Music Holo · Design System (Unified)
    网易云信息架构 × 全息投影仪式感
@@ -34,6 +39,8 @@
   --holo-border: #edf0f5;
   --holo-divider: #f0f1f5;
   --holo-text-subtle: #8d91a2;          /* 空态图标、占位 */
+  --holo-surface-blur: rgba(250, 251, 255, 0.95); /* 顶栏 / 播放条 / 导航的半透明底 */
+  --holo-tooltip: #191b2a;                        /* 拖动预览等「反相」浮层底 */
 
   /* 移动端底部导航总高（含安全区）。定义在 :root，
      播放条用 bottom: var(--holo-mobile-nav-h) 对齐，两者永不重叠。 */
@@ -100,6 +107,8 @@
 
   --holo-border: #2b3149;
   --holo-divider: #262c44;
+  --holo-surface-blur: rgba(22, 26, 42, 0.95);
+  --holo-tooltip: #2f3550; /* 浮层始终深底白字；深色下用「抬升一级」的深蓝而非反相成浅色 */
 
   --holo-glass: rgba(22, 26, 42, 0.82);
   --holo-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);

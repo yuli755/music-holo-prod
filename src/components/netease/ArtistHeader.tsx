@@ -130,7 +130,7 @@ export default function ArtistHeader({ artist, onPlayAll, onClose, activeAlbumId
             )}
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {/* 页签：热门歌曲 / 专辑（对标网易云歌手主页页签结构） */}
-              <div className="flex items-center rounded-full border border-[var(--holo-border)] bg-white/85 p-0.5">
+              <div className="flex items-center rounded-full border border-[var(--holo-border)] bg-[var(--holo-surface)]/85 p-0.5">
                 <button
                   onClick={() => onSelectAlbum(null)}
                   className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${

@@ -152,7 +152,7 @@ export default function HoloCarouselBanner({
                 key={s.id}
                 onClick={() => setCurrent(idx)}
                 className={`h-2 rounded-full transition-all duration-300 ${
-                  idx === current ? "w-6 bg-[var(--holo-surface)]" : "w-2 bg-white/40 hover:bg-white/70"
+                  idx === current ? "w-6 bg-[var(--holo-surface)]" : "w-2 bg-white/40 hover:bg-white/60"
                 }`}
                 title={s.title}
                 aria-label={`跳转到第 ${idx + 1} 张轮播`}

@@ -13,7 +13,11 @@
 /* ---- Design tokens ---- */
 :root {
   color-scheme: light;
-  --holo-red: #c20c0c;
+  /* 主题基础色：由 :root[data-holo-theme] 覆盖，--holo-red 再基于它派生。
+     分层的原因：深色主题下要把基础色提亮一档才能当文字色，
+     如果直接覆盖 --holo-red 就会丢掉用户选的主题色相。 */
+  --holo-red-base: #c20c0c;
+  --holo-red: var(--holo-red-base);
   --holo-red-bright: #e8343f;
   --holo-secondary: #e84b61;
   --holo-glow: #ff6588;
@@ -51,6 +55,16 @@
   --holo-tint-10: color-mix(in srgb, var(--holo-red) 10%, white);
   --holo-tint-12: color-mix(in srgb, var(--holo-red) 12%, white);
 
+  /* 平台品牌色：仅用于「当文字色 / 浅底色」的场景（徽标底仍用平台原色）。
+     值必须与 src/lib/platforms.ts 的 color 字段一致，改一处要同步另一处。 */
+  --holo-plat-netease: #c20c0c;
+  --holo-plat-qq: #31c27c;
+  --holo-plat-kugou: #2f80ed;
+  --holo-plat-kuwo: #e8a317;
+  --holo-plat-migu: #ff6a00;
+  --holo-plat-bilibili: #fb7299;
+  --holo-plat-qs: #8a2be2;
+
   /* 移动端底部导航总高（含安全区）。定义在 :root，
      播放条用 bottom: var(--holo-mobile-nav-h) 对齐，两者永不重叠。 */
   --holo-mobile-nav-h: calc(3.5rem + env(safe-area-inset-bottom, 0px));
@@ -63,21 +77,21 @@
 }
 
 :root[data-holo-theme="crimson"] {
-  --holo-red: #c20c0c;
+  --holo-red-base: #c20c0c;
   --holo-secondary: #e84b61;
   --holo-glow: #ff6588;
   --holo-cyan: #42d9ff;
   --holo-violet: #9872ff;
 }
 :root[data-holo-theme="prism"] {
-  --holo-red: #6553d8;
+  --holo-red-base: #6553d8;
   --holo-secondary: #42bde8;
   --holo-glow: #9a7bff;
   --holo-cyan: #42d9ff;
   --holo-violet: #9872ff;
 }
 :root[data-holo-theme="aurora"] {
-  --holo-red: #138b80;
+  --holo-red-base: #138b80;
   --holo-secondary: #39c9b8;
   --holo-glow: #58d8d2;
   --holo-cyan: #42e1d2;
@@ -101,13 +115,17 @@
 :root[data-holo-scheme="dark"] {
   color-scheme: dark;
 
-  --holo-red: #ff5f6d;
-  --holo-red-bright: #ff7b86;
-  --holo-secondary: #ff8a97;
+  /* 从主题基础色混入 55% 白：三个主题实测对比度均 ≥5.5:1（深色底 #1b1f31）。
+     保留色相意味着用户选的「深空棱镜」在深色下仍是紫色，不会一律变成红。 */
+  --holo-red: color-mix(in srgb, var(--holo-red-base) 55%, white);
+  --holo-red-bright: color-mix(in srgb, var(--holo-red-base) 42%, white);
+  --holo-secondary: color-mix(in srgb, var(--holo-red-base) 48%, white);
 
   --holo-text-strong: #eef0f8;
   --holo-text-muted: #a9adc0;      /* 在 #101321 上 7.50:1 */
-  --holo-text-subtle: #7b8199;
+  /* 占位/提示文字也承载信息（「还没有歌单，点击上方创建」），
+     所以同样按 4.5:1 取色：在 surface / hover / sunken 三种深底上均 ≥4.6。 */
+  --holo-text-subtle: #8b91a8;
 
   --holo-surface: #1b1f31;
   --holo-surface-sunken: #161a2a;
@@ -126,6 +144,16 @@
   --holo-tint-9: color-mix(in srgb, var(--holo-red) 20%, transparent);
   --holo-tint-10: color-mix(in srgb, var(--holo-red) 22%, transparent);
   --holo-tint-12: color-mix(in srgb, var(--holo-red) 26%, transparent);
+
+  /* 平台品牌色在深色底上提亮：原色当文字只有 2.2~2.6:1。
+     统一混入 45% 白色，保持色相可辨、对比度达标（均 ≥4.5:1）。 */
+  --holo-plat-netease: color-mix(in srgb, #c20c0c 55%, white);
+  --holo-plat-qq: color-mix(in srgb, #31c27c 78%, white);
+  --holo-plat-kugou: color-mix(in srgb, #2f80ed 78%, white);
+  --holo-plat-kuwo: color-mix(in srgb, #e8a317 82%, white);
+  --holo-plat-migu: color-mix(in srgb, #ff6a00 74%, white);
+  --holo-plat-bilibili: color-mix(in srgb, #fb7299 80%, white);
+  --holo-plat-qs: color-mix(in srgb, #8a2be2 72%, white);
 
   --holo-glass: rgba(22, 26, 42, 0.82);
   --holo-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);

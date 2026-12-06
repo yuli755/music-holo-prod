@@ -165,19 +165,47 @@ console.log("深色模式 · 令牌对比度");
   const textStrong = grab("holo-text-strong");
   const textMuted = grab("holo-text-muted");
   const textSubtle = grab("holo-text-subtle");
-  const red = grab("holo-red");
 
   ok("深色块已定义 surface", !!surface, String(surface));
   ok("正文 ≥ 4.5:1", contrast(textStrong, surface) >= 4.5, `${contrast(textStrong, surface).toFixed(2)}:1`);
   ok("次要文字 ≥ 4.5:1", contrast(textMuted, surface) >= 4.5, `${contrast(textMuted, surface).toFixed(2)}:1`);
-  ok("占位文字 ≥ 3:1（非正文）", contrast(textSubtle, surface) >= 3, `${contrast(textSubtle, surface).toFixed(2)}:1`);
-  // 主色在黑底上的可读性：这是亮色 #c20c0c 必须提亮的原因
-  ok("主色在深色底 ≥ 4.5:1", contrast(red, surface) >= 4.5, `${contrast(red, surface).toFixed(2)}:1`);
+  // 占位文字也承载信息（空态提示），同样按 4.5 要求；
+  // 只在三种深底里最亮的 surface-hover 上验证，确保最坏情况也达标。
+  const hover = grab("holo-surface-hover");
+  ok("占位文字 ≥ 4.5:1（最亮的悬停底）", hover && contrast(textSubtle, hover) >= 4.5, `${hover ? contrast(textSubtle, hover).toFixed(2) : "?"}:1`);
   ok(
     "亮色主色 #c20c0c 在深色底确实不达标（说明必须提亮）",
     contrast("#c20c0c", surface) < 4.5,
     `${contrast("#c20c0c", surface).toFixed(2)}:1`
   );
+}
+
+console.log("深色模式 · 主题色在深色下提亮");
+{
+  const css = read("src/app/globals.css");
+  const darkBlock = css.slice(css.indexOf('[data-holo-scheme="dark"] {'));
+  const surface = darkBlock.match(/--holo-surface\s*:\s*(#[0-9a-fA-F]{6})/)[1];
+
+  // 深色主色 = color-mix(in srgb, var(--holo-red-base) 55%, white)
+  // 这里把 55% 的混色在 JS 里复算一遍，对三个主题逐个验证 —— 只验 crimson
+  // 会漏掉「用户选了棱镜/极光，深色下主题色不可读」的情况。
+  const mixWithWhite = (hex, pct) => {
+    const n = parseInt(hex.slice(1), 16);
+    const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) =>
+      Math.round(v * pct + 255 * (1 - pct)).toString(16).padStart(2, "0")
+    );
+    return `#${ch.join("")}`;
+  };
+
+  const themeBases = [...css.matchAll(/:root\[data-holo-theme="(\w+)"\]\s*{\s*--holo-red-base:\s*(#[0-9a-fA-F]{6})/g)]
+    .map(([, id, hex]) => ({ id, hex }));
+  ok("找到三个主题的基础色", themeBases.length === 3, themeBases.map((t) => t.id).join("/"));
+
+  for (const { id, hex } of themeBases) {
+    const lit = mixWithWhite(hex, 0.55);
+    const ratio = contrast(lit, surface);
+    ok(`主题「${id}」深色下主色 ≥ 4.5:1`, ratio >= 4.5, `${lit} → ${ratio.toFixed(2)}:1`);
+  }
 }
 
 console.log("深色模式 · 开关接线");

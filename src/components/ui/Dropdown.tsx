@@ -68,7 +68,7 @@ export default function Dropdown<T extends string | number>({
         aria-label={ariaLabel ?? title}
         aria-expanded={open}
         aria-haspopup="listbox"
-        className={`flex w-full items-center justify-between gap-1 rounded-lg border border-[var(--holo-border)] bg-white/80 px-2 font-medium text-[var(--holo-text-muted)] outline-none transition hover:border-[var(--holo-red)]/40 hover:text-[var(--holo-text-strong)] focus-visible:ring-2 focus-visible:ring-[var(--holo-red)]/25 ${h}`}
+        className={`flex w-full items-center justify-between gap-1 rounded-lg border border-[var(--holo-border)] bg-[var(--holo-surface)]/80 px-2 font-medium text-[var(--holo-text-muted)] outline-none transition hover:border-[var(--holo-red)]/40 hover:text-[var(--holo-text-strong)] focus-visible:ring-2 focus-visible:ring-[var(--holo-red)]/25 ${h}`}
       >
         <span className="truncate">{selected?.label ?? "请选择"}</span>
         <ChevronDown

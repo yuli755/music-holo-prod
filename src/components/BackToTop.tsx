@@ -26,7 +26,7 @@ export default function BackToTop() {
       onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
       aria-label="返回顶部"
       title="返回顶部"
-      className={`fixed bottom-24 right-4 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-white/70 bg-white/90 text-[var(--holo-text-muted)] shadow-[0_8px_24px_rgba(31,35,66,.18)] backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:text-[var(--holo-red)] sm:right-6 ${
+      className={`fixed bottom-24 right-4 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-[var(--holo-border)] bg-[var(--holo-surface)]/90 text-[var(--holo-text-muted)] shadow-[0_8px_24px_rgba(31,35,66,.18)] backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:text-[var(--holo-red)] sm:right-6 ${
         visible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0"
       }`}
     >

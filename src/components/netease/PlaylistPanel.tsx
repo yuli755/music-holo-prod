@@ -286,7 +286,7 @@ export function PlaylistDetail({ playlistId, onBack, onPlay, onAddToQueue }: Pla
               </div>
               <button
                 onClick={onBack}
-                className="flex shrink-0 items-center gap-1 rounded-full border border-[var(--holo-border)] bg-white/70 px-3 py-1.5 text-[11px] text-[var(--holo-text-muted)] transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)]"
+                className="flex shrink-0 items-center gap-1 rounded-full border border-[var(--holo-border)] bg-[var(--holo-surface)]/70 px-3 py-1.5 text-[11px] text-[var(--holo-text-muted)] transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)]"
               >
                 <ArrowLeft className="h-3 w-3" />
                 返回
@@ -324,7 +324,7 @@ export function PlaylistDetail({ playlistId, onBack, onPlay, onAddToQueue }: Pla
               <button
                 onClick={() => tracks.forEach(onAddToQueue)}
                 disabled={tracks.length === 0}
-                className="flex items-center gap-1.5 rounded-full border border-[var(--holo-border)] bg-white/70 px-3.5 py-2 text-[11px] text-[var(--holo-text-muted)] transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)] disabled:opacity-40"
+                className="flex items-center gap-1.5 rounded-full border border-[var(--holo-border)] bg-[var(--holo-surface)]/70 px-3.5 py-2 text-[11px] text-[var(--holo-text-muted)] transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)] disabled:opacity-40"
               >
                 <Plus className="h-3.5 w-3.5" />
                 加入队列

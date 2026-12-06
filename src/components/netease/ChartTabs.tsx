@@ -19,7 +19,7 @@ interface ChartTabsProps {
 }
 
 /** 官方排行榜：响应式网格铺满整行，避免卡片过宽留下右侧空白 */
-export default function ChartTabs({ charts, activeId, onSelect, accent = "#c20c0c" }: ChartTabsProps) {
+export default function ChartTabs({ charts, activeId, onSelect, accent = "var(--holo-plat-netease, #c20c0c)" }: ChartTabsProps) {
   if (!charts.length) return null;
   const active = charts.find((c) => c.id === activeId);
 
@@ -29,7 +29,7 @@ export default function ChartTabs({ charts, activeId, onSelect, accent = "#c20c0
         <div className="flex items-center gap-2">
           <span
             className="flex h-7 w-7 items-center justify-center rounded-lg"
-            style={{ background: `${accent}14`, color: accent }}
+            style={{ background: `color-mix(in srgb, ${accent} 8%, transparent)`, color: accent }}
           >
             <TrendingUp className="h-3.5 w-3.5" />
           </span>
@@ -60,7 +60,7 @@ export default function ChartTabs({ charts, activeId, onSelect, accent = "#c20c0
                   ? "border-transparent bg-violet-50 dark:bg-violet-500/15"
                   : "border-[var(--holo-border)] bg-[var(--holo-surface)]/70 hover:border-[var(--holo-border)] hover:bg-[var(--holo-surface)] hover:shadow-sm"
               }`}
-              style={selected ? { boxShadow: `inset 0 0 0 1px ${accent}45` } : undefined}
+              style={selected ? { boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${accent} 30%, transparent)` } : undefined}
             >
               <span className="relative h-8 w-8 shrink-0 overflow-hidden rounded-md bg-gradient-to-br from-[#211d38] to-[#696090]">
                 {c.cover ? (

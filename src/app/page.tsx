@@ -692,7 +692,7 @@ export default function MusicHoloApp() {
       <SectionHeader
         title={sectionTitle}
         hint={sectionHint}
-        accent={pMeta.color}
+        accent={pMeta.cssColor}
         className="mb-3 border-b border-[var(--holo-border)] pb-2.5"
         actions={
           <>
@@ -1274,14 +1274,11 @@ export default function MusicHoloApp() {
     <div
       /* 底部留白 = 播放条(约 68px) + 移动端导航(56px + 安全区)：最后一行内容永不被浮层遮住 */
       className="holo-page-shell min-h-screen text-[var(--holo-text-strong)] transition-colors duration-500 pb-[calc(7.6rem+env(safe-area-inset-bottom))] sm:pb-28"
+      /* 主题只通过 data-holo-theme 交给 CSS 变量处理。
+         这里**不能**再写内联 --holo-red：内联声明会遮蔽
+         :root[data-holo-scheme="dark"] 里的提亮色，导致深色下主题色
+         在深底上只有 2.9:1 的对比度（实测缺陷）。 */
       data-holo-theme={visualTheme}
-      style={
-        {
-          "--holo-red": activeTheme.primary,
-          "--holo-secondary": activeTheme.secondary,
-          "--holo-glow": activeTheme.glow,
-        } as React.CSSProperties
-      }
     >
       <PullRefreshIndicator pull={pullDistance} refreshing={pullRefreshing} />
       <NeteaseHeader
@@ -1375,7 +1372,7 @@ export default function MusicHoloApp() {
                       charts={catalog.charts}
                       activeId={catalog.activeChartId}
                       onSelect={catalog.selectChart}
-                      accent={pMeta.color}
+                      accent={pMeta.cssColor}
                     />
                   </div>
                 )}

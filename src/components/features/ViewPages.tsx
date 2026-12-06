@@ -270,7 +270,7 @@ export function MeView({
 
       {/* 页签：手机端短文本轻快，桌面端完整文本 */}
       <div
-        className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-full border border-[var(--holo-border)] bg-white/80 p-1 shadow-sm backdrop-blur"
+        className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-full border border-[var(--holo-border)] bg-[var(--holo-surface)]/80 p-1 shadow-sm backdrop-blur"
         role="tablist"
         aria-label="个人中心页签"
       >

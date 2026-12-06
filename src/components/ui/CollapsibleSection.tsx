@@ -30,7 +30,7 @@ export default function CollapsibleSection({
 
   return (
     <div
-      className={`overflow-hidden rounded-2xl border border-white/80 bg-white/90 shadow-sm backdrop-blur-xl ${className ?? ""}`}
+      className={`overflow-hidden rounded-2xl border border-[var(--holo-border)] bg-[var(--holo-surface)]/90 shadow-sm backdrop-blur-xl ${className ?? ""}`}
     >
       <button
         onClick={() => setOpen((v) => !v)}

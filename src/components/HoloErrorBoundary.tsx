@@ -51,7 +51,7 @@ export default class HoloErrorBoundary extends Component<BoundaryProps, Boundary
 
     const kind = classifyTransportError(error);
     return (
-      <div className="flex min-h-[120px] flex-col items-center justify-center gap-3 rounded-2xl border border-[var(--holo-border)] bg-white/70 p-5 text-center">
+      <div className="flex min-h-[120px] flex-col items-center justify-center gap-3 rounded-2xl border border-[var(--holo-border)] bg-[var(--holo-surface)]/70 p-5 text-center">
         <div className="text-2xl" aria-hidden>
           {kind === "network" ? "📡" : kind === "timeout" ? "⏳" : "🧩"}
         </div>

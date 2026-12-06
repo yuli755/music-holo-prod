@@ -31,7 +31,7 @@ export default function PlatformTabs({
   const totalCount = Object.values(searchCounts).reduce((sum, n) => sum + n, 0);
 
   return (
-    <div className="border-t border-white/12 bg-[rgba(250,251,255,0.94)] shadow-[0_5px_20px_rgba(31,35,66,.06)] backdrop-blur-xl">
+    <div className="border-t border-[var(--holo-border)] bg-[var(--holo-surface-blur)] shadow-[0_5px_20px_rgba(31,35,66,.06)] backdrop-blur-xl">
       <div
         className="mx-auto flex h-10 sm:h-12 max-w-[1180px] items-center gap-0.5 overflow-x-auto px-2 sm:px-5 no-scrollbar"
         role="tablist"
@@ -42,7 +42,7 @@ export default function PlatformTabs({
             role="tab"
             aria-selected={searchScope === "all"}
             onClick={() => onSelectScope("all")}
-            className={`relative flex h-10 sm:h-12 shrink-0 items-center gap-1 sm:gap-1.5 rounded-t-lg px-2.5 sm:px-3.5 text-[11px] sm:text-[13px] transition-all duration-200 hover:bg-white/60 ${
+            className={`relative flex h-10 sm:h-12 shrink-0 items-center gap-1 sm:gap-1.5 rounded-t-lg px-2.5 sm:px-3.5 text-[11px] sm:text-[13px] transition-all duration-200 hover:bg-[var(--holo-surface)]/60 ${
               searchScope === "all" ? "font-bold text-[var(--holo-red)]" : "text-[var(--holo-text-muted)] hover:text-[var(--holo-text-strong)]"
             }`}
           >
@@ -63,7 +63,7 @@ export default function PlatformTabs({
               role="tab"
               aria-selected={active}
               onClick={() => (isSearchView ? onSelectScope(p.id) : onSelectPlatform(p.id))}
-              className={`relative flex h-10 sm:h-12 shrink-0 items-center gap-1 sm:gap-1.5 rounded-t-lg px-2 sm:px-3.5 text-[11px] sm:text-[13px] transition-all duration-200 hover:bg-white/60 ${
+              className={`relative flex h-10 sm:h-12 shrink-0 items-center gap-1 sm:gap-1.5 rounded-t-lg px-2 sm:px-3.5 text-[11px] sm:text-[13px] transition-all duration-200 hover:bg-[var(--holo-surface)]/60 ${
                 active ? "font-bold" : "text-[var(--holo-text-muted)] hover:text-[var(--holo-text-strong)]"
               }`}
               style={active ? { color: p.color } : undefined}

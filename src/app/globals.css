@@ -244,9 +244,16 @@ body {
   background-attachment: fixed;
 }
 
+/* 选区跟随主题色；深色下不能沿用浅色的「红底深红字」——
+   rgba(194,12,12,.18) 叠在 #1b1f31 上是 (57,28,42)，配 #771015 只有 1.36:1，
+   选中后文字反而消失。深色改为「提亮主题色半透明底 + 正文色」。 */
 ::selection {
-  background: rgba(194, 12, 12, 0.18);
+  background: color-mix(in srgb, var(--holo-red) 18%, transparent);
   color: #771015;
+}
+:root[data-holo-scheme="dark"] ::selection {
+  background: color-mix(in srgb, var(--holo-red) 35%, transparent);
+  color: var(--holo-text-strong);
 }
 
 :focus-visible {

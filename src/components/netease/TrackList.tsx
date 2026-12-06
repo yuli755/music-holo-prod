@@ -26,12 +26,10 @@ interface TrackListProps {
   onAddPlaylist?: (track: RawPlatformTrack) => void;
   onArtistClick?: (name: string) => void;
   /**
-   * 点击失败标记时查看诊断。
-   * 列表几十行里，用户需要一眼看出哪首坏了，并能就地查明原因，
-   * 而不是逐首点播放去试。
+   * 每行「更多」：打开统一歌曲操作面板（收藏/分享/音质音源），对标网易云与 QQ 列表行的 ⋮ 入口。
+   * 失败曲目的诊断入口也收在这个面板第一行：行内 14px 三角的热区不到 26px，
+   * 手指点不中；面板行则是 44px，见 TrackActionSheet 的 failure 行。
    */
-  onShowFailure?: (track: RawPlatformTrack) => void;
-  /** 每行「更多」：打开统一歌曲操作面板（收藏/分享/音质音源），对标网易云与 QQ 列表行的 ⋮ 入口 */
   onMore?: (track: RawPlatformTrack) => void;
 }
 
@@ -54,7 +52,7 @@ function LoadingSkeleton() {
   );
 }
 
-export default function TrackList({ tracks, currentKey, isPlaying, favKeys, failedKeys, isLoading, emptyText="暂无曲目", showRank=false, showPlayCount=false, onPlay, onToggleFav, onAddQueue, onAddPlaylist, onArtistClick, onShowFailure, onMore }: TrackListProps) {
+export default function TrackList({ tracks, currentKey, isPlaying, favKeys, failedKeys, isLoading, emptyText="暂无曲目", showRank=false, showPlayCount=false, onPlay, onToggleFav, onAddQueue, onAddPlaylist, onArtistClick, onMore }: TrackListProps) {
   if (isLoading) return <LoadingSkeleton />;
   if (!tracks.length) return <div className="holo-card flex min-h-[210px] flex-col items-center justify-center rounded-2xl px-6 text-center"><Disc3 className="mb-3 h-7 w-7 text-[var(--holo-text-subtle)]"/><p className="text-sm font-semibold text-[var(--holo-text-strong)]">{emptyText}</p><p className="mt-1 text-xs text-[var(--holo-text-muted)]">目录与解析相互独立；系统只播放已校验的平台原生 ID。</p></div>;
 
@@ -117,7 +115,7 @@ export default function TrackList({ tracks, currentKey, isPlaying, favKeys, fail
         <div className={`group flex min-h-[58px] cursor-pointer items-center gap-2.5 px-3 py-1.5 ${active ? "bg-[var(--holo-surface-active)]" : "bg-[var(--holo-surface)]"}`}>
         <span className="w-6 shrink-0 text-center font-mono text-[11px] text-[var(--holo-text-muted)]">{active&&isPlaying?<EqBars/>:<b className={showRank&&i<3?"text-[var(--holo-red)]":"font-normal"}>{String(i+1).padStart(2,"0")}</b>}</span>
         <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-md"><TrackCover src={t.picUrl||t.album?.picUrl} alt={t.name} className="h-full w-full"/><span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100"><Play className="h-4 w-4 fill-white text-white"/></span></span>
-        <span className="min-w-0 flex-1"><span className={`flex items-center gap-1 truncate text-[14px] leading-tight ${active?"font-semibold text-[var(--holo-red)]":"font-normal text-[var(--holo-text-strong)]"}`}><b className="shrink-0 rounded-[3px] px-1 py-px font-mono text-[8px] not-italic leading-none text-white" style={{background:p?.color}}>{p?.short}</b><span className="truncate">{t.name}</span>{countBadge(t)}{failed&&<button onClick={e=>{e.stopPropagation();onShowFailure?.(t)}} aria-label={`查看失败原因：${t.name}`} title="解析失败，点击查看原因" className="-m-1.5 flex shrink-0 items-center justify-center rounded-full p-1.5 text-rose-500 transition hover:bg-rose-50"><AlertTriangle className="h-3.5 w-3.5"/></button>}</span><span className="mt-1 block truncate text-[11px] leading-tight text-[var(--holo-text-muted)]"><span className="font-mono">{formatTime(t.duration||0)}</span> · {artists} · {t.album?.name||"未知专辑"}</span></span>
+        <span className="min-w-0 flex-1"><span className={`flex items-center gap-1 truncate text-[14px] leading-tight ${active?"font-semibold text-[var(--holo-red)]":"font-normal text-[var(--holo-text-strong)]"}`}><b className="shrink-0 rounded-[3px] px-1 py-px font-mono text-[8px] not-italic leading-none text-white" style={{background:p?.color}}>{p?.short}</b><span className="truncate">{t.name}</span>{countBadge(t)}{failed&&<span role="img" aria-label="解析失败" title="解析失败 · 在「更多」里查看原因" className="flex shrink-0 items-center justify-center text-rose-500"><AlertTriangle className="h-3.5 w-3.5"/></span>}</span><span className="mt-1 block truncate text-[11px] leading-tight text-[var(--holo-text-muted)]"><span className="font-mono">{formatTime(t.duration||0)}</span> · {artists} · {t.album?.name||"未知专辑"}</span></span>
           {/* 行内操作 44×44（原 30×30）：触屏最小可达面积。
               收藏与「下一首 / 歌单」在左滑动作条里，这里只留最高频的两个不重复。
               时长并入副行开头：单独占一列要吃掉 36px，标题会从 184px 掉到 148px；
@@ -129,7 +127,7 @@ export default function TrackList({ tracks, currentKey, isPlaying, favKeys, fail
     return (
       <li key={`${key}-${i}`} onClick={()=>onPlay(t,i)} tabIndex={0} className={`group grid min-h-[62px] cursor-pointer grid-cols-[34px_minmax(210px,2.4fr)_minmax(100px,1fr)_52px_82px] items-center gap-3 border-b border-[var(--holo-divider)] px-3 last:border-0 xl:grid-cols-[34px_minmax(220px,2.3fr)_minmax(110px,.9fr)_minmax(110px,1fr)_52px_82px] ${active?"bg-[var(--holo-surface-active)]":"bg-[var(--holo-surface)] hover:bg-[var(--holo-surface-hover)]"}`}>
         <span className="text-center font-mono text-[11px] text-[var(--holo-text-muted)]">{active&&isPlaying?<EqBars/>:<b className={showRank&&i<3?"text-[var(--holo-red)]":"font-normal"}>{String(i+1).padStart(2,"0")}</b>}</span>
-        <span className="flex min-w-0 items-center gap-3"><span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg"><TrackCover src={t.picUrl||t.album?.picUrl} alt={t.name} className="h-full w-full"/></span><span className="min-w-0"><span className={`flex items-center gap-1 truncate text-[13px] font-semibold ${active?"text-[var(--holo-red)]":"text-[var(--holo-text-strong)]"}`}><span className="truncate">{t.name}</span>{countBadge(t)}{failed&&<button onClick={e=>{e.stopPropagation();onShowFailure?.(t)}} aria-label={`查看失败原因：${t.name}`} title="解析失败，点击查看原因" className="-m-1.5 flex shrink-0 items-center justify-center rounded-full p-1.5 text-rose-500 transition hover:bg-rose-50"><AlertTriangle className="h-3.5 w-3.5"/></button>}</span>
+        <span className="flex min-w-0 items-center gap-3"><span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg"><TrackCover src={t.picUrl||t.album?.picUrl} alt={t.name} className="h-full w-full"/></span><span className="min-w-0"><span className={`flex items-center gap-1 truncate text-[13px] font-semibold ${active?"text-[var(--holo-red)]":"text-[var(--holo-text-strong)]"}`}><span className="truncate">{t.name}</span>{countBadge(t)}{failed&&<span role="img" aria-label="解析失败" title="解析失败 · 在「更多」里查看原因" className="flex shrink-0 items-center justify-center text-rose-500"><AlertTriangle className="h-3.5 w-3.5"/></span>}</span>
           {/* 原生 ID 不再占用视觉位（9px 低对比度且只有排障价值），
               改挂在 title 上：需要时悬停即可读到，列表本身回到「歌名 + 平台」。 */}
           <span className="mt-1 flex gap-1.5" title={`平台原生 ID：${t.id}`}><b className="rounded px-1 py-0.5 text-[9px] text-white" style={{background:p?.color}}>{p?.short}</b></span></span></span>

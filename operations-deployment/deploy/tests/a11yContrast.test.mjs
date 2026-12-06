@@ -104,5 +104,29 @@ console.log("可访问性 · 底部导航高度变量作用域");
   );
 }
 
+console.log("可访问性 · 失败曲目的诊断入口");
+{
+  const sheet = readFileSync(src("src/components/netease/TrackActionSheet.tsx"), "utf8");
+  // 行内 14px 三角曾经是按钮：p-1.5 + 3.5 图标 = 26px 热区，手指点不中。
+  // 现在行内只做视觉标记，入口收进「更多」面板第一行（44px）。
+  ok("TrackList 的失败标记不再是按钮", !trackList.includes("onShowFailure"), "14px 图标不能当点击目标");
+  ok(
+    "TrackList 的失败标记仍可被读屏识别",
+    /role="img"\s+aria-label="解析失败"/.test(trackList),
+    "视觉提示保留，语义也保留"
+  );
+  ok("操作面板接入了失败行", sheet.includes("onShowFailure") && sheet.includes('id: "failure"'), "");
+  ok(
+    "操作面板每行高度 ≥44px",
+    sheet.includes("min-h-11 w-full"),
+    "Android 48dp / iOS 44pt"
+  );
+  ok(
+    "失败行用深色可读的 rose-700",
+    sheet.includes("text-rose-700"),
+    "rose-500/600 在深色底不足 4.5:1；rose-700 有集中覆盖"
+  );
+}
+
 console.log(`\n可访问性: ${pass} 通过, ${fail} 失败`);
 if (fail > 0) process.exit(1);

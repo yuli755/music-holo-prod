@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import {
+  AlertTriangle,
   Check,
   ChevronRight,
   Clock,
@@ -46,6 +47,10 @@ interface TrackActionSheetProps {
   onOpenComments?: () => void;
   /** 生成歌词海报（歌词页窄屏下顶栏放不下，收进本面板） */
   onOpenPoster?: () => void;
+  /** 当前曲目解析失败：面板第一行给「查看原因」的 44px 入口
+   *  （列表里那个 14px 小三角只有 26px 热区，手指点不中） */
+  failed?: boolean;
+  onShowFailure?: () => void;
   commentCount?: number | null;
   onArtistClick?: (name: string) => void;
   /** 定时关闭当前剩余分钟（0 = 关闭）；传入即渲染快捷档（对标 QQ 面板的定时快捷行） */
@@ -67,6 +72,8 @@ export default function TrackActionSheet(props: TrackActionSheetProps) {
     commentCount,
     onArtistClick,
     onOpenPoster,
+    failed,
+    onShowFailure,
     sleepMinutes,
     onSleepMinutes,
     onClose,
@@ -94,7 +101,19 @@ export default function TrackActionSheet(props: TrackActionSheetProps) {
     { id: "quality", label: "音质音源", Icon: Signal, onClick: onOpenQualitySource },
   ];
 
-  const rows: Array<{ id: string; icon: React.ElementType; label: string; value?: string; onClick?: () => void; hint?: string }> = [
+  const rows: Array<{ id: string; icon: React.ElementType; label: string; value?: string; onClick?: () => void; hint?: string; danger?: boolean }> = [];
+  if (failed && onShowFailure) {
+    rows.push({
+      id: "failure",
+      icon: AlertTriangle,
+      label: "解析失败",
+      value: "查看原因",
+      onClick: onShowFailure,
+      hint: "诊断",
+      danger: true,
+    });
+  }
+  rows.push(
     {
       id: "artist",
       icon: ChevronRight,
@@ -102,8 +121,8 @@ export default function TrackActionSheet(props: TrackActionSheetProps) {
       value: track.artist,
       onClick: onArtistClick ? () => onArtistClick(track.artist) : undefined,
     },
-    { id: "album", icon: ChevronRight, label: "专辑", value: track.album || "未知专辑" },
-  ];
+    { id: "album", icon: ChevronRight, label: "专辑", value: track.album || "未知专辑" }
+  );
   if (onOpenComments) {
     rows.push({
       id: "comments",
@@ -232,7 +251,7 @@ export default function TrackActionSheet(props: TrackActionSheetProps) {
             </div>
           )}
 
-          {/* 列表行 */}
+          {/* 列表行：每行 ≥44px（Android 48dp / iOS 44pt 的最小热区） */}
           <div className="px-4 pt-1">
             {rows.map((r) => (
               <button
@@ -240,18 +259,19 @@ export default function TrackActionSheet(props: TrackActionSheetProps) {
                 type="button"
                 onClick={r.onClick}
                 disabled={!r.onClick}
+                data-testid={`track-action-row-${r.id}`}
                 className={cx(
-                  "flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left transition",
+                  "flex min-h-11 w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left transition",
                   r.onClick ? "hover:bg-[var(--holo-surface-hover)]" : "cursor-default"
                 )}
               >
-                <r.icon className="h-4 w-4 shrink-0 text-[var(--holo-text-subtle)]" />
-                <span className="w-14 shrink-0 text-[13px] font-semibold text-[var(--holo-text-muted)]">{r.label}</span>
-                <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--holo-text-strong)]">{r.value ?? ""}</span>
+                <r.icon className={cx("h-4 w-4 shrink-0", r.danger ? "text-rose-700" : "text-[var(--holo-text-subtle)]")} />
+                <span className={cx("w-14 shrink-0 text-[13px] font-semibold", r.danger ? "text-rose-700" : "text-[var(--holo-text-muted)]")}>{r.label}</span>
+                <span className={cx("min-w-0 flex-1 truncate text-[13px]", r.danger ? "font-semibold text-rose-700" : "text-[var(--holo-text-strong)]")}>{r.value ?? ""}</span>
                 {r.hint && r.id !== "comments" && (
-                  <span className="shrink-0 text-[10px] text-[var(--holo-text-subtle)]">{r.hint}</span>
+                  <span className={cx("shrink-0 text-[10px]", r.danger ? "text-rose-700" : "text-[var(--holo-text-subtle)]")}>{r.hint}</span>
                 )}
-                {r.onClick && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--holo-text-subtle)]" />}
+                {r.onClick && <ChevronRight className={cx("h-3.5 w-3.5 shrink-0", r.danger ? "text-rose-700" : "text-[var(--holo-text-subtle)]")} />}
               </button>
             ))}
           </div>

@@ -173,6 +173,11 @@
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
 }
 
+/* 深色下大面积浅色封面会"发光"，统一压暗 14%；只压图片，不压占位渐变 */
+:root[data-holo-scheme="dark"] .holo-cover > img {
+  filter: brightness(0.86);
+}
+
 :root[data-holo-scheme="dark"] html,
 :root[data-holo-scheme="dark"] body {
   background: #0c0e1a;

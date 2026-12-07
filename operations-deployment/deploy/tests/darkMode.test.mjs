@@ -250,6 +250,12 @@ console.log("深色模式 · 开关接线");
     !css.includes("prefers-color-scheme: dark"),
     "明暗只由 data-holo-scheme 决定，来源在 JS 里统一裁决"
   );
+  // 深色下大面积浅色封面会"发光"，必须压暗；只压 img，不压占位渐变
+  ok(
+    "深色下封面图片降亮",
+    /\[data-holo-scheme="dark"\]\s+\.holo-cover\s*>\s*img\s*\{[^}]*brightness\(0\.86\)/.test(css),
+    "缺少 .holo-cover > img 的 brightness 规则"
+  );
 }
 
 console.log(`\n深色模式令牌: ${pass} 通过, ${fail} 失败`);

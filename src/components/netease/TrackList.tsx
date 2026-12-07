@@ -33,6 +33,21 @@ interface TrackListProps {
   onMore?: (track: RawPlatformTrack) => void;
 }
 
+/**
+ * 平台目录返回的「最高可用音质」旁注。
+ * 只有酷狗目录携带可用性信号（320hash / sqhash 非空 = 该档位确实可取），
+ * 其余平台没有等价字段，宁缺毋滥——不猜、不编，没信号就不显示。
+ */
+function qualityHint(t: RawPlatformTrack): string | null {
+  const np = t.nativeParams as Record<string, unknown> | undefined;
+  if (!np) return null;
+  const flac = typeof np.hashFlac === "string" && np.hashFlac.trim().length > 0;
+  const h320 = typeof np.hash320 === "string" && np.hash320.trim().length > 0;
+  if (flac) return "SQ";
+  if (h320) return "320k";
+  return null;
+}
+
 function EqBars() {
   return (
     <span className="inline-flex h-4 items-end gap-[2px]" aria-label="正在播放">
@@ -138,8 +153,9 @@ export default function TrackList({ tracks, currentKey, isPlaying, favKeys, fail
         <span className="text-center font-mono text-[11px] text-[var(--holo-text-muted)]">{active&&isPlaying?<EqBars/>:<b className={showRank&&i<3?"text-[var(--holo-red)]":"font-normal"}>{String(i+1).padStart(2,"0")}</b>}</span>
         <span className="flex min-w-0 items-center gap-3"><span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg"><TrackCover src={t.picUrl||t.album?.picUrl} alt={t.name} className="h-full w-full"/></span><span className="min-w-0"><span className={`flex items-center gap-1 truncate text-[13px] font-semibold ${active?"text-[var(--holo-red)]":"text-[var(--holo-text-strong)]"}`}><span className="truncate">{t.name}</span>{countBadge(t)}{failed&&<span role="img" aria-label="解析失败" title="解析失败 · 在「更多」里查看原因" className="flex shrink-0 items-center justify-center text-rose-500"><AlertTriangle className="h-3.5 w-3.5"/></span>}</span>
           {/* 原生 ID 不再占用视觉位（9px 低对比度且只有排障价值），
-              改挂在 title 上：需要时悬停即可读到，列表本身回到「歌名 + 平台」。 */}
-          <span className="mt-1 flex gap-1.5" title={`平台原生 ID：${t.id}`}><b className="rounded px-1 py-0.5 text-[9px] text-white" style={{background:p?.color}}>{p?.short}</b></span></span></span>
+              改挂在 title 上：需要时悬停即可读到，列表本身回到「歌名 + 平台」。
+              有真实信号时给一个音质旁注（酷狗 SQ/320k），取代被删掉的 ID 占位。 */}
+          <span className="mt-1 flex items-center gap-1.5" title={`平台原生 ID：${t.id}`}><b className="rounded px-1 py-0.5 text-[9px] text-white" style={{background:p?.color}}>{p?.short}</b>{qualityHint(t)&&<em className="rounded border border-[var(--holo-border)] px-1 py-0.5 font-mono text-[9px] not-italic leading-none text-[var(--holo-text-muted)]">{qualityHint(t)}</em>}</span></span></span>
         <span className="truncate text-[12px] text-[var(--holo-text-muted)]">{onArtistClick?<button onClick={e=>{e.stopPropagation();onArtistClick(t.artists[0]?.name||"")}} className="truncate hover:text-[var(--holo-red)] hover:underline">{artists}</button>:artists}</span>
         <span className="hidden truncate text-[11px] text-[var(--holo-text-muted)] xl:block">{t.album?.name||"—"}</span>
         <span className="text-right font-mono text-[11px] text-[var(--holo-text-muted)]">{formatTime(t.duration||0)}</span>

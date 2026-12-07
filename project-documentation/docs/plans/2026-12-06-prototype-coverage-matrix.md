@@ -98,7 +98,7 @@
 | P0 | 行内图标对比度 | `#b6b9c6` 1.95:1 → `#6b7085` 4.90:1 | WCAG 非文本 3:1 | ✅ 已实施 |
 | P0 | 底部安全区 | 导航贴底 → 叠 `env(safe-area-inset-bottom)` | `MobileBottomNav.tsx` 已实现，其它屏未同步 | ✅ 已实施 |
 | P1 | 行内热区 | `p-1.5 + 18px` = 30×30 → 44×44 | Android 48dp / iOS 44pt | ✅ 已实施 |
-| P1 | 曲目 ID 占位 | 9px `#b0b3c0` 2.09:1 → 退出视觉层，改挂 `title` | 排障信息不该占用户视野 | ✅ 已实施（音质标签受 `RawPlatformTrack` 无音质字段限制，未做） |
+| P1 | 曲目 ID 占位 | 9px `#b0b3c0` 2.09:1 → 退出视觉层，改挂 `title` | 排障信息不该占用户视野 | ✅ 已实施（原位置改放平台可证实的音质旁注：酷狗目录携带 `hashFlac`/`hash320` 时显示 `SQ`/`320k`；其余平台无该字段，不显示） |
 | P1 | 深色模式 | 无原型 → `#1b1f31` 底 / 主题色提亮 | 纯黑拖影、`#c20c0c` 在黑底 2.2:1 | ✅ 已实施（设置三态 + 首屏预置 + verify:dark） |
 | P2 | 未激活导航图标 | `#7a7e93` 4.01:1 → `--holo-text-muted` 4.90:1 | 非文本 3:1，正文 4.5:1 | ✅ 已实施 |
 | P2 | 失败标记热区 | `p-1.5 + 14px` = 26px 按钮 → 「更多」面板第一行 44px | 手指落点误差 ±8px | ✅ 已实施（行内仅留 `role="img"` 视觉提示） |
@@ -112,7 +112,7 @@
 | 空态 | `src/components/ui/index.tsx` | `hint` 改用令牌，图标 `#a4a7b8` → `#8b8fa1` |
 | 主题卡说明 | `src/components/netease/HoloThemeSwitch.tsx` | `#a0a3b2` → 令牌 |
 | 安全区变量作用域 | `MobileBottomNav.tsx` | 删掉内联声明（兄弟节点读不到），改由 `:root` 提供 |
-| 播放条 | `PlayerBar.tsx` | 手机端去掉二次 `pb-[env(safe-area-inset-bottom)]`（导航已含），`sm:` 改为高度增长承接 |
+| 播放条 | `PlayerBar.tsx` | 手机端去掉二次 `pb-[env(safe-area-inset-bottom)]`（导航已含），`sm:` 改为高度增长承接；内层限宽 `max-w-[1440px]` → `1180px`，与主内容区对齐（2026-12-06 补） |
 | 回归测试 | `operations-deployment/deploy/tests/a11yContrast.test.mjs` | 22 项：三种行底色的对比度、禁用旧字面量、变量作用域、失败入口的 44px 面板行 |
 | 失败入口 | `TrackActionSheet.tsx` · `TrackList.tsx` · `page.tsx` | 行内 26px 按钮 → 面板第一行 44px「解析失败 · 查看原因」；行内标记改 `role="img"` 视觉提示 |
 
@@ -128,7 +128,7 @@
 
 | 项 | 说明 | 建议 |
 |---|---|---|
-| 折叠屏 / 横屏 | 全部原型按 390×844 竖屏设计 | 实现在 `max-w-[1180px]` 居中，播放条需同步限宽 |
+| 折叠屏 / 横屏 | 全部原型按 390×844 竖屏设计 | 实现在 `max-w-[1180px]` 居中，播放条已同步限宽（`PlayerBar.tsx`） |
 | 无障碍焦点态 | 原型只画静态，未体现键盘/读屏焦点框 | 全局 `:focus-visible` 已存在（3px 青色描边）；键盘路径见下方实施记录，读屏仍需真机 TalkBack 实测 |
 | 动效时序 | 逐字点亮、入场、下拉刷新只画了静态帧 | 动效参数在 `globals.css` 的 `data-form` 里，按代码为准 |
 

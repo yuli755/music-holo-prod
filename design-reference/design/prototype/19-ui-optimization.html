@@ -186,7 +186,9 @@
     <code>--holo-mobile-nav-h</code> 提到 <code>:root</code>、播放条去掉二次安全区内边距；
     行内热区 30×30 → 44×44、原生 ID 退出视觉层；深色模式已完整接入（语义令牌 + 设置三态 + 首屏预置）；
     失败标记不再当作 26px 按钮，诊断入口并入「更多」面板第一行（44px）。
-    回归测试 <code>a11yContrast.test.mjs</code>（22 项）与 <code>darkMode.test.mjs</code>（26 项）守住这些改动。
+    播放条内层限宽与主内容区对齐（<code>max-w-[1180px]</code>）；深色下封面图片统一 <code>brightness(.86)</code>；
+    曲目 ID 的视觉位改放<b>可证实的</b>音质旁注（酷狗目录带 <code>sqhash</code>/<code>320hash</code> 时显示 SQ / 320k，其余平台无该字段则不显示）。
+    回归测试 <code>a11yContrast.test.mjs</code>（34 项）与 <code>darkMode.test.mjs</code>（27 项）守住这些改动。
   </p>
 
   <!-- ============ 1 曲目行可读性 ============ -->

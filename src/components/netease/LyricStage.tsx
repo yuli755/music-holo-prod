@@ -434,8 +434,12 @@ export default function LyricStage(props: LyricStageProps) {
         else onClose();
         return;
       }
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (e.code === "Space" && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+      const el = e.target as HTMLElement | null;
+      const tag = el?.tagName;
+      // 与 page.tsx 同一规则：焦点在控件上时，Space 是「激活按钮」，
+      // 舞台的「空格 = 播放/暂停」不能把它吞掉（否则舞台里的收藏、关闭等按钮键盘按不动）。
+      const inControl = !!el?.closest('button, a[href], [role="button"], [contenteditable="true"]');
+      if (e.code === "Space" && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT" && !inControl) {
         e.preventDefault();
         // 阻止外层全局快捷键同时触发导致两次 toggle（播放变暂停又瞬间恢复播放）
         e.stopImmediatePropagation();

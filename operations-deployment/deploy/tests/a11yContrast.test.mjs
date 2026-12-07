@@ -177,6 +177,21 @@ console.log("可访问性 · 桌面列表行可用键盘播放");
     "否则在收藏按钮上按 Space 会同时播放"
   );
   ok("行有读屏名称", /aria-label=\{`播放 \$\{t\.name\}`\}/.test(trackList), "");
+
+  // 同一个坑在歌词舞台也存在：舞台的「空格 = 播放/暂停」曾无条件接管，
+  // 舞台里的收藏 / 关闭按钮用键盘激活不了。两处都要让位给控件。
+  const pageSrc = readFileSync(src("src/app/page.tsx"), "utf8");
+  const stage = readFileSync(src("src/components/netease/LyricStage.tsx"), "utf8");
+  ok(
+    "全局空格快捷键让位给焦点控件",
+    pageSrc.includes("inControl") && pageSrc.includes('e.key.startsWith("Arrow")'),
+    "page.tsx"
+  );
+  ok(
+    "歌词舞台的空格同样让位给控件",
+    stage.includes("inControl") && /!inControl/.test(stage),
+    "LyricStage.tsx"
+  );
 }
 
 console.log(`\n可访问性: ${pass} 通过, ${fail} 失败`);

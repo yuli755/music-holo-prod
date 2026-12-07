@@ -57,3 +57,6 @@ platform-android/android/device-*.jpg
 
 # 原型页面的 three.js 副本（由 design-reference/design/prototype/setup-vendor.mjs 从依赖目录生成）
 design-reference/design/prototype/vendor/
+
+# Windows 诊断日志（探针/ADB 会话产物）
+tools-windows/scripts/logs/

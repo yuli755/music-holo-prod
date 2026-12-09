@@ -26,10 +26,76 @@ CREATE TABLE IF NOT EXISTS "users" (
 	"display_name" text,
 	"avatar" text,
 	"is_admin" boolean DEFAULT false NOT NULL,
+	"token_version" integer DEFAULT 1 NOT NULL,
+	"security_question" text,
+	"security_answer_hash" text,
+	"status" text DEFAULT 'active' NOT NULL,
+	"disabled_reason" text,
+	"disabled_until" timestamp,
+	"last_login_at" timestamp,
+	"updated_at" timestamp DEFAULT now() NOT NULL,
 	"created_at" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
 ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "avatar" text;
+--> statement-breakpoint
+ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "token_version" integer DEFAULT 1 NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "security_question" text;
+--> statement-breakpoint
+ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "security_answer_hash" text;
+--> statement-breakpoint
+ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "status" text DEFAULT 'active' NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "disabled_reason" text;
+--> statement-breakpoint
+ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "disabled_until" timestamp;
+--> statement-breakpoint
+ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "last_login_at" timestamp;
+--> statement-breakpoint
+ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "updated_at" timestamp DEFAULT now() NOT NULL;
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS "health_events" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"endpoint_id" text NOT NULL,
+	"scope" text NOT NULL,
+	"platform" text,
+	"quality" text,
+	"ok" boolean NOT NULL,
+	"latency_ms" integer DEFAULT 0 NOT NULL,
+	"status" integer,
+	"error" text,
+	"created_at" timestamp DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+ALTER TABLE "health_events" ADD COLUMN IF NOT EXISTS "platform" text;
+--> statement-breakpoint
+ALTER TABLE "health_events" ADD COLUMN IF NOT EXISTS "quality" text;
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS "system_settings" (
+	"key" text PRIMARY KEY NOT NULL,
+	"value" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"updated_at" timestamp DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS "admin_audit_logs" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"admin_user_id" integer,
+	"action" text NOT NULL,
+	"target_user_id" integer,
+	"detail" jsonb DEFAULT '{}'::jsonb,
+	"created_at" timestamp DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS "password_reset_tokens" (
+	"id" serial PRIMARY KEY NOT NULL,
+	"user_id" integer NOT NULL,
+	"token_hash" text NOT NULL,
+	"token_type" text NOT NULL,
+	"expires_at" timestamp,
+	"used_at" timestamp,
+	"created_at" timestamp DEFAULT now() NOT NULL
+);
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "custom_sources" (
 	"id" serial PRIMARY KEY NOT NULL,
@@ -108,6 +174,16 @@ CREATE TABLE IF NOT EXISTS "favorite_playlists" (
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "users_username_idx" ON "users" USING btree ("username");
 --> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "health_events_created_idx" ON "health_events" USING btree ("created_at");
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "health_events_endpoint_idx" ON "health_events" USING btree ("endpoint_id","created_at");
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "admin_audit_logs_created_idx" ON "admin_audit_logs" USING btree ("created_at");
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "password_reset_tokens_user_type_idx" ON "password_reset_tokens" USING btree ("user_id","token_type");
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "password_reset_tokens_token_hash_idx" ON "password_reset_tokens" USING btree ("token_hash");
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "favorite_playlists_user_platform_source_idx" ON "favorite_playlists" USING btree ("user_id","platform","source_id");
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "favorites_user_platform_track_idx" ON "favorites" USING btree ("user_id","platform","track_id");
@@ -154,5 +230,17 @@ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'user_playlists_user_id_users_id_fk') THEN
     ALTER TABLE "user_playlists" ADD CONSTRAINT "user_playlists_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
+  END IF;
+--> statement-breakpoint
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'password_reset_tokens_user_id_users_id_fk') THEN
+    ALTER TABLE "password_reset_tokens" ADD CONSTRAINT "password_reset_tokens_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;
+  END IF;
+--> statement-breakpoint
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'admin_audit_logs_admin_user_id_users_id_fk') THEN
+    ALTER TABLE "admin_audit_logs" ADD CONSTRAINT "admin_audit_logs_admin_user_id_users_id_fk" FOREIGN KEY ("admin_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;
   END IF;
 END $$;

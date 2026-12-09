@@ -10,11 +10,11 @@ export const dynamic = "force-dynamic";
  *   - 客户端初始化时兜底拉取；
  *   - 文档与排障时快速确认出厂状态。
  *
- * 安全边界：**不回传任何实际生效的密钥**。服务端默认值里的
- * adminPassword / adminToken 是「内置回退值」而非部署实例的真实取值 ——
- * 部署实例应以环境变量覆盖它们。把内置回退值暴露给前端没有额外风险
- * （它们本来就写在开源代码里），但绝不读取 process.env，避免把
- * 运维改过的真实口令泄露到浏览器。
+ * 安全边界：**不回传任何实际生效的密钥**。清单里已不含管理员口令
+ * （src/lib/defaultConfig.ts 的 adminPassword 字段已移除，口令只来自
+ * 环境变量或首次建号时随机生成），adminToken 同样是「内置回退值」而非
+ * 部署实例的真实取值。绝不读取 process.env，避免把运维改过的真实
+ * 口令泄露到浏览器。
  */
 export async function GET() {
   return Response.json({

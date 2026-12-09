@@ -48,12 +48,22 @@ function sign(payload: string): string {
   return createHmac("sha256", sessionSecret()).update(payload).digest("base64url");
 }
 
-export function createSessionToken(userId: number): string {
-  const body = b64url(JSON.stringify({ uid: userId, exp: Date.now() + SESSION_TTL_MS }));
+export interface SessionClaims {
+  userId: number;
+  tokenVersion: number;
+}
+
+export function createSessionToken(userId: number, tokenVersion = 1): string {
+  const body = b64url(JSON.stringify({ uid: userId, ver: tokenVersion, exp: Date.now() + SESSION_TTL_MS }));
   return `${body}.${sign(body)}`;
 }
 
-export function verifySessionToken(token: string | undefined | null): number | null {
+/**
+ * 解析并校验会话 token。
+ * ver 是账号会话版本：密码重置/改密后递增，旧 token 即刻失效。
+ * 不带 ver 的旧 token 视为无效，用户需重新登录一次。
+ */
+export function parseSessionToken(token: string | undefined | null): SessionClaims | null {
   if (!token) return null;
   const dot = token.lastIndexOf(".");
   if (dot <= 0) return null;
@@ -63,29 +73,43 @@ export function verifySessionToken(token: string | undefined | null): number | n
   if (sig.length !== expected.length) return null;
   if (!timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
   try {
-    const parsed = JSON.parse(Buffer.from(body, "base64url").toString()) as { uid?: number; exp?: number };
-    if (typeof parsed.uid !== "number" || typeof parsed.exp !== "number") return null;
+    const parsed = JSON.parse(Buffer.from(body, "base64url").toString()) as {
+      uid?: number;
+      ver?: number;
+      exp?: number;
+    };
+    if (typeof parsed.uid !== "number" || typeof parsed.ver !== "number" || typeof parsed.exp !== "number") {
+      return null;
+    }
     if (parsed.exp < Date.now()) return null;
-    return parsed.uid;
+    return { userId: parsed.uid, tokenVersion: parsed.ver };
   } catch {
     return null;
   }
 }
 
+export function verifySessionToken(token: string | undefined | null): number | null {
+  return parseSessionToken(token)?.userId ?? null;
+}
+
 /* ---------------- 请求侧 ---------------- */
 
-export function sessionCookieHeader(userId: number): string {
-  return `${SESSION_COOKIE}=${createSessionToken(userId)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}`;
+export function sessionCookieHeader(userId: number, tokenVersion = 1): string {
+  return `${SESSION_COOKIE}=${createSessionToken(userId, tokenVersion)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}`;
 }
 
 export function clearSessionCookieHeader(): string {
   return `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
 }
 
-export function readSessionUserId(request: Request): number | null {
+export function readSessionClaims(request: Request): SessionClaims | null {
   const cookie = request.headers.get("cookie") || "";
   const m = cookie.match(new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]+)`));
-  return verifySessionToken(m?.[1]);
+  return parseSessionToken(m?.[1]);
+}
+
+export function readSessionUserId(request: Request): number | null {
+  return readSessionClaims(request)?.userId ?? null;
 }
 
 export interface SessionUser {
@@ -94,20 +118,37 @@ export interface SessionUser {
   displayName: string | null;
   avatar?: string | null;
   isAdmin: boolean;
+  /**
+   * 账号状态：active / disabled
+   *
+   * 可选而非必填：本机（APK）模式下由客户端自行构造会话对象，
+   * 不经过服务端 getSessionUser()，那里没有账号状态概念。
+   * 服务端返回时始终带这两个字段。
+   */
+  status?: string;
+  /** 是否处于禁用状态（禁用账号不保留任何有效会话） */
+  isDisabled?: boolean;
 }
 
-/** 从请求解析当前登录用户（未登录返回 null） */
+/** 从请求解析当前登录用户（未登录、账号被禁用均返回 null） */
 export async function getSessionUser(request: Request): Promise<SessionUser | null> {
-  const uid = readSessionUserId(request);
-  if (!uid) return null;
-  const [row] = await db.select().from(users).where(eq(users.id, uid)).limit(1);
+  const claims = readSessionClaims(request);
+  if (!claims) return null;
+  const [row] = await db.select().from(users).where(eq(users.id, claims.userId)).limit(1);
   if (!row) return null;
+  // 密码重置/改密后 tokenVersion 递增；版本不一致的旧会话立即失效。
+  if (row.tokenVersion !== claims.tokenVersion) return null;
+  const status = row.status || "active";
+  // 被禁用的账号即使持有旧 Cookie 也不得继续使用。
+  if (status !== "active") return null;
   return {
     id: row.id,
     username: row.username,
     displayName: row.displayName,
     avatar: row.avatar,
     isAdmin: row.isAdmin,
+    status,
+    isDisabled: false,
   };
 }
 

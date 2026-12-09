@@ -18,6 +18,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Shield,
   X,
 } from "lucide-react";
 import HoloLogo from "./HoloLogo";
@@ -434,6 +435,18 @@ export default function NeteaseHeader({
 
         {/* 功能按钮：手机上收为简洁纯图标按钮，避免挤占搜索框宽度 */}
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+          {user?.isAdmin && (
+            <button
+              type="button"
+              data-testid="admin-console-quick-entry"
+              onClick={() => { window.location.href = "/admin"; }}
+              className="holo-button flex h-8 items-center gap-1 rounded-full border border-amber-200/60 bg-amber-100/90 px-2 text-[10px] font-bold text-amber-900 shadow-sm transition hover:bg-amber-200 sm:h-9 sm:px-2.5"
+              title="打开管理控制台"
+            >
+              <Shield className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">管理控制台</span>
+            </button>
+          )}
           <button
             onClick={onOpenBench}
             className="holo-button flex h-8 w-8 items-center justify-center rounded-full border border-white/30 bg-white/10 p-0 text-xs text-white/95 transition hover:bg-white/20 sm:h-9 sm:w-auto sm:gap-1.5 sm:px-2.5"
@@ -571,6 +584,21 @@ export default function NeteaseHeader({
                       <Settings className="h-3.5 w-3.5 text-[var(--holo-text-muted)]" />
                       <span>设置中心</span>
                     </button>
+                    {user.isAdmin && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="admin-console-entry"
+                        onClick={() => {
+                          setUserMenuOpen(false);
+                          window.location.href = "/admin";
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[var(--holo-text-strong)] transition hover:bg-[var(--holo-surface-hover)] hover:text-[var(--holo-text-strong)]"
+                      >
+                        <Shield className="h-3.5 w-3.5 text-amber-600" />
+                        <span>管理控制台</span>
+                      </button>
+                    )}
                   </div>
 
                   {/* 退出登录 */}

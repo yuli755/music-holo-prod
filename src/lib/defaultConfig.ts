@@ -40,8 +40,19 @@ export interface ServerDefaults {
   databaseName: string;
   /** 超级管理员账号（同名账号已存在时不会被覆盖） */
   adminUsername: string;
-  /** 超级管理员初始口令（仅在首次建号时生效） */
-  adminPassword: string;
+  /**
+   * 超级管理员初始口令 —— **刻意不存在**。
+   *
+   * 为什么清单里不留口令字段：
+   *   1) 本清单会被 serializeDefaultConfig() 导出成 JSON 文件下发到浏览器，
+   *      任何写死的口令都会随文件公开；
+   *   2) 内置口令一旦公开，管理员账号被误删重建时，任何人都能用它登录。
+   *
+   * 现在的约定：口令只来自环境变量 ADMIN_PASSWORD；未配置时由
+   * src/lib/seedAdmin.ts 在**首次建号那一刻随机生成**并打印到容器日志，
+   * 永不出现在代码、清单或导出文件里。
+   */
+  adminPassword?: string;
   /** 超级管理员显示名 */
   adminDisplayName: string;
   /** 音源脚本写接口令牌（留空 = 开发模式放行） */
@@ -82,7 +93,6 @@ export const DEFAULT_SERVER_CONFIG: ServerDefaults = {
   port: 3001,
   databaseName: "music_holo",
   adminUsername: "admin",
-  adminPassword: "Admin_Holo_Music_2025!",
   adminDisplayName: "超级管理员",
   adminToken: "Holo_Admin_Secret_Token_98a76d54fe3210",
   egressRelay: "host.docker.internal:8890",

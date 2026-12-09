@@ -28,12 +28,18 @@ async function claimLegacyRows(userId: number): Promise<void> {
 }
 
 import { seedAdminUserIfConfigured } from "@/lib/seedAdmin";
+import { evaluateUserStatus } from "@/lib/userStatus";
+import { isPublicRegistrationEnabled } from "@/lib/systemSettings";
+import {
+  changePassword,
+  createUserWithRecoveryCodes,
+} from "@/lib/accountRecoveryStore";
 
 export async function GET(request: Request) {
   try {
     await seedAdminUserIfConfigured().catch(() => {});
     const user = await getSessionUser(request);
-    return NextResponse.json({ success: true, data: user });
+    return NextResponse.json({ success: true, data: user, publicRegisterEnabled: await isPublicRegistrationEnabled() });
   } catch {
     return NextResponse.json({ success: true, data: null });
   }
@@ -65,8 +71,8 @@ export async function POST(request: Request) {
       const existing = await hasAnyUser();
       // 开放注册模式：首个用户自动获得管理员权限 (isAdmin: true)，后续用户注册为普通用户 (isAdmin: false)
       // 可通过环境变量 DISABLE_PUBLIC_REGISTER=true 强制关闭开放注册
-      const disablePublic = process.env.DISABLE_PUBLIC_REGISTER === "true";
-      if (existing && disablePublic) {
+      const registrationEnabled = await isPublicRegistrationEnabled();
+      if (!registrationEnabled) {
         const current = await getSessionUser(request);
         if (!current?.isAdmin) {
           return NextResponse.json(
@@ -79,15 +85,12 @@ export async function POST(request: Request) {
       const [dupe] = await db.select({ id: users.id }).from(users).where(eq(users.username, username)).limit(1);
       if (dupe) return NextResponse.json({ success: false, error: "用户名已被占用" }, { status: 409 });
 
-      const [row] = await db
-        .insert(users)
-        .values({
-          username,
-          passwordHash: hashPassword(password),
-          displayName: String(body.displayName || username).slice(0, 24),
-          isAdmin: !existing,
-        })
-        .returning();
+      const { row, recoveryCodes } = await createUserWithRecoveryCodes({
+        username,
+        passwordHash: hashPassword(password),
+        displayName: String(body.displayName || username).slice(0, 24),
+        isAdmin: !existing,
+      });
 
       // 首位用户自动认领存量无主数据（歌单、历史、收藏）
       if (!existing) {
@@ -95,8 +98,18 @@ export async function POST(request: Request) {
       }
 
       return new NextResponse(
-        JSON.stringify({ success: true, data: { id: row.id, username: row.username, isAdmin: row.isAdmin } }),
-        { status: 200, headers: { "content-type": "application/json", "set-cookie": sessionCookieHeader(row.id) } }
+        JSON.stringify({
+          success: true,
+          data: { id: row.id, username: row.username, isAdmin: row.isAdmin },
+          recoveryCodes,
+        }),
+        {
+          status: 200,
+          headers: {
+            "content-type": "application/json",
+            "set-cookie": sessionCookieHeader(row.id, row.tokenVersion),
+          },
+        }
       );
     }
 
@@ -119,14 +132,32 @@ export async function POST(request: Request) {
         rateLimit(rlKey, 20, 15 * 60_000); // 失败计数
         return NextResponse.json({ success: false, error: "用户名或密码不正确" }, { status: 401 });
       }
-      // 一次性认领存量数据（user_id 为 null 的旧行）
-      await claimLegacyRows(row.id);
+      // 账号状态：被禁用直接拒绝；临时禁用到期则自动恢复后放行。
+      const statusDecision = evaluateUserStatus(row.status, row.disabledUntil);
+      if (statusDecision.blocked) {
+        return NextResponse.json(
+          { success: false, error: statusDecision.reason || "账号已被禁用" },
+          { status: 403 }
+        );
+      }
+      if (statusDecision.shouldRestore) {
+        await db
+          .update(users)
+          .set({ status: "active", disabledReason: null, disabledUntil: null, updatedAt: new Date() })
+          .where(eq(users.id, row.id));
+      }
+      // 仅管理员可认领开放模式留下的无主数据，普通账号不能通过登录取得这些数据。
+      if (row.isAdmin) await claimLegacyRows(row.id);
+      await db
+        .update(users)
+        .set({ lastLoginAt: new Date(), updatedAt: new Date() })
+        .where(eq(users.id, row.id));
       return new NextResponse(
         JSON.stringify({
           success: true,
           data: { id: row.id, username: row.username, displayName: row.displayName, isAdmin: row.isAdmin },
         }),
-        { status: 200, headers: { "content-type": "application/json", "set-cookie": sessionCookieHeader(row.id) } }
+        { status: 200, headers: { "content-type": "application/json", "set-cookie": sessionCookieHeader(row.id, row.tokenVersion) } }
       );
     }
 
@@ -153,11 +184,20 @@ export async function POST(request: Request) {
       if (!row || !verifyPassword(oldPassword, row.passwordHash)) {
         return NextResponse.json({ success: false, error: "旧密码不正确" }, { status: 400 });
       }
-      await db
-        .update(users)
-        .set({ passwordHash: hashPassword(newPassword) })
-        .where(eq(users.id, current.id));
-      return NextResponse.json({ success: true, message: "密码修改成功，请使用新密码保持登录" });
+      const newTokenVersion = await changePassword(current.id, newPassword);
+      if (newTokenVersion === null) {
+        return NextResponse.json({ success: false, error: "账号不存在或密码未更新" }, { status: 400 });
+      }
+      return new NextResponse(
+        JSON.stringify({ success: true, message: "密码修改成功，其他设备已退出登录" }),
+        {
+          status: 200,
+          headers: {
+            "content-type": "application/json",
+            "set-cookie": sessionCookieHeader(current.id, newTokenVersion),
+          },
+        },
+      );
     }
 
     /* ================= 更新头像 ================= */

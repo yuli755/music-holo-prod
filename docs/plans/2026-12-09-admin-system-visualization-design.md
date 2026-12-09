@@ -171,3 +171,48 @@ unknown · - · system          100% · 1 次 · P95 12ms
 - 不做端点下钻详情页；
 - 不改后端 API 与数据库结构；
 - 不做数据自动刷新轮询（当前是进入页面加载一次，保持一致）。
+
+---
+
+## 10. 实施结果（2026-12-10）
+
+### 已实现
+
+- `src/components/admin/HealthVisuals.tsx`：四个纯展示组件
+  （`HealthDistributionBars` / `HealthTrendChart` / `CircuitBadges` / `EndpointHealthRows`），
+  零图表库，用 flex + 百分比高度手绘。
+- `src/app/globals.css`：新增 `--holo-ok` / `--holo-warn` / `--holo-bad` 及 `-soft` 变体；
+  亮色取 -700 档、暗色取 -400 档，两主题均 ≥4.5:1。
+  同时补齐存量 `text-emerald-600` / `text-amber-600` / `text-rose-600` 的暗色映射。
+- `src/app/admin/system/page.tsx`：四个文本区块替换为组件，保留全部原标题文案；
+  顶部卡片状态色改走语义 token。
+- 页面类型改为复用组件导出的接口，消除重复定义。
+
+### 过程中发现并修复的两个缺陷
+
+1. **空态容器消失**：初版 `CircuitBadges` 在无熔断时直接 `return` 空态文案，
+   导致 `data-testid` 容器不存在 —— 探针在「无活动熔断」的生产环境下误判为缺失。
+   已统一改为「容器恒渲染，空态在容器内」，并加不变式测试守护。
+2. **存量语义色对比度**：见 §4。这不是新组件的问题，而是原面板硬编码的
+   `text-*-600` 在两个主题下各有不合格项；补齐暗色映射后存量用法一并受益。
+
+### 验收数据
+
+| 验证 | 结果 |
+|---|---|
+| `healthSemantics.test.mjs`（新增，WCAG 对比度实测） | 5/5 通过 |
+| `healthVisuals.test.mjs`（新增，组件契约 + 空态容器不变式） | 9/9 通过 |
+| 全量 `npm test`（53 个注册测试） | 零失败 |
+| `tsc --noEmit` + ESLint | 通过 |
+| `probe-admin-panels.mjs`（扩展至 19 项） | 19/19 通过 |
+| 浏览器实测对比度 | 亮色 5.30–6.29:1、暗色 6.06–8.99:1，全部 AA |
+| 比例映射实测 | 0% → 分段 `[0, 100]`；100% → `[100]`；50% 成功率 → 柱高 `50%` |
+| 明暗主题 | 两主题下可视化均正常渲染，无 JS 异常、无失败请求 |
+| 依赖 | `package.json` 的 `dependencies` **零新增** |
+
+### 未做（留待后续）
+
+- 趋势图未叠加 P95 折线（按 §9 的 YAGNI 决策）；
+- 无自动刷新轮询；
+- 未做端点下钻。
+

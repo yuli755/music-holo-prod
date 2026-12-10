@@ -104,6 +104,8 @@ export interface LyricChar {
   end: number;
 }
 
+export type LyricLoadState = "idle" | "loading" | "ready" | "empty" | "error";
+
 export interface LyricLine {
   time: number; // in seconds
   text: string;

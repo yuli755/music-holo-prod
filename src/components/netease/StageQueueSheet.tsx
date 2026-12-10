@@ -57,7 +57,7 @@ export default function StageQueueSheet({
     <>
       {/* 点空白关闭 */}
       <div className="fixed inset-0 z-[65]" onClick={onClose} />
-      <div className="animate-slide-up fixed bottom-[126px] right-3 z-[70] flex max-h-[55vh] w-[min(380px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#12131f]/95 text-white shadow-2xl backdrop-blur-xl sm:bottom-20 sm:right-6 sm:max-h-[60vh]">
+      <div className="animate-slide-up fixed bottom-[calc(var(--holo-mobile-nav-h)+4.25rem+0.5rem)] right-3 z-[70] flex max-h-[55vh] w-[min(380px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#12131f]/95 text-white shadow-2xl backdrop-blur-xl sm:bottom-20 sm:right-6 sm:max-h-[60vh]">
         <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
           <div className="flex items-center gap-2 text-sm font-semibold">
             <ListMusic className="h-4 w-4 text-[var(--holo-red)]" />

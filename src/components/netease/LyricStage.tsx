@@ -34,7 +34,7 @@ import Holo3DVisualizer from "@/components/Holo3DVisualizer";
 import Galaxy3DVisualizer from "@/components/Galaxy3DVisualizer";
 import SceneCoreVisual from "./SceneCoreVisual";
 import LyricPosterModal from "./LyricPosterModal";
-import { LyricLine, MusicInfo, RawPlatformTrack } from "@/types/music";
+import { LyricLine, LyricLoadState, MusicInfo, RawPlatformTrack } from "@/types/music";
 import type { PlayMode } from "@/lib/platforms";
 import { QUALITY_OPTIONS } from "@/lib/platforms";
 import { formatTime } from "@/lib/lrcParser";
@@ -82,6 +82,8 @@ interface LyricStageProps {
   onClose: () => void;
   track: MusicInfo | null;
   lyrics: LyricLine[];
+  lyricLoadState: LyricLoadState;
+  onRetryLyrics: () => void;
   currentTime: number;
   duration: number;
   isPlaying: boolean;
@@ -159,6 +161,8 @@ export default function LyricStage(props: LyricStageProps) {
     onClose,
     track,
     lyrics,
+    lyricLoadState,
+    onRetryLyrics,
     currentTime,
     duration,
     isPlaying,
@@ -802,7 +806,7 @@ export default function LyricStage(props: LyricStageProps) {
                   >
                     <p.Icon className="h-3.5 w-3.5" />
                     {badge && (
-                      <span className="absolute -right-1 -top-1 min-w-[15px] rounded-full bg-[var(--holo-red)] px-1 text-center text-[8px] font-bold leading-[14px] text-white shadow ring-1 ring-black/25">
+                      <span className="absolute -right-1 -top-1 min-w-[15px] rounded-full bg-[var(--holo-fill)] px-1 text-center text-[8px] font-bold leading-[14px] text-white shadow ring-1 ring-black/25">
                         {commentCount > 9999 ? `${Math.floor(commentCount / 10000)}w+` : commentCount > 999 ? "999+" : commentCount}
                       </span>
                     )}
@@ -1091,22 +1095,45 @@ export default function LyricStage(props: LyricStageProps) {
                   data-wave={waveOn ? "on" : "off"}
                   /* 歌词直接浮在场景里：不再用毛玻璃卡片，避免在歌词与舞台之间
                      隔出一层"模糊纸"。可读性交给文字自身的描边/光晕（见 .holo-stage-line），
-                     场景的星轨/星云因此能连续穿过歌词区，保留 3D 纵深。 */
+                     场景的星轨/星云因此能连续穿过歌词区，保留 3D 纵深。
+                     无障碍：歌词区是 region（读屏可进入），每行是 button（键盘可逐句定位）。 */
+                  role="region"
+                  aria-label={`歌词${track ? `：${track.name} - ${track.artist}` : ""}`}
                   className="holo-stage-lyric no-scrollbar relative z-10 mx-auto min-h-0 w-full max-w-[640px] flex-1 overflow-y-auto px-1 py-[22vh] sm:py-[34vh]"
                   style={{ maskImage: "linear-gradient(to bottom, transparent, black 12%, black 88%, transparent)" }}
               >
                 {lyrics.length === 0 ? (
-                  <div className="flex flex-col items-center gap-3 pt-24 text-white/50">
-                    {isResolving ? <Loader2 className="h-8 w-8 animate-spin" /> : <Disc3 className="h-10 w-10 text-white/25" />}
-                    {isResolving ? (
-                      <p className="text-sm">正在获取歌词…</p>
-                    ) : (
+                  <div className="flex flex-col items-center gap-3 pt-24 text-white/60" role="status" aria-live="polite">
+                    {lyricLoadState === "loading" ? (
                       <>
-                        <p className="text-sm">这首是纯音乐</p>
-                        <p className="max-w-[240px] text-center text-[11px] leading-relaxed text-white/35">
-                          平台未提供歌词文本，先安心听这首吧
+                        <Loader2 className="h-8 w-8 animate-spin" />
+                        <p className="text-sm">正在获取歌词…</p>
+                      </>
+                    ) : lyricLoadState === "error" ? (
+                      <>
+                        <Disc3 className="h-10 w-10 text-white/35" />
+                        <p className="text-sm">歌词获取失败</p>
+                        <p className="max-w-[260px] text-center text-[11px] leading-relaxed text-white/45">
+                          歌曲仍可继续播放。请检查网络后重试。
+                        </p>
+                        <button
+                          type="button"
+                          onClick={onRetryLyrics}
+                          className="min-h-11 rounded-full border border-white/20 bg-white/10 px-5 text-xs font-semibold text-white transition hover:bg-white/15"
+                        >
+                          重试获取歌词
+                        </button>
+                      </>
+                    ) : lyricLoadState === "empty" ? (
+                      <>
+                        <Disc3 className="h-10 w-10 text-white/25" />
+                        <p className="text-sm">暂时没有可用歌词</p>
+                        <p className="max-w-[260px] text-center text-[11px] leading-relaxed text-white/40">
+                          已尝试可用歌词来源；这不一定表示歌曲是纯音乐。
                         </p>
                       </>
+                    ) : (
+                      <p className="text-sm">歌词尚未就绪</p>
                     )}
                   </div>
                 ) : (
@@ -1123,7 +1150,19 @@ export default function LyricStage(props: LyricStageProps) {
                         key={`${line.time}-${idx}`}
                         ref={active ? activeRef : undefined}
                         onClick={() => onSeek(line.time)}
-                        className={`relative cursor-pointer px-4 py-3 text-center transition-all duration-300 sm:px-4 ${
+                        onKeyDown={(e) => {
+                          // 键盘逐句定位：Enter / Space 与点击同义（seek 到该行时间）
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            onSeek(line.time);
+                          }
+                        }}
+                        tabIndex={0}
+                        role="button"
+                        aria-current={active ? "true" : undefined}
+                        aria-label={`${formatTime(line.time)} ${line.text}`}
+                        className={`relative cursor-pointer rounded-lg px-4 py-3 text-center transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:px-4 ${
                           active ? "holo-lyric-active" : ""
                         }`}
                       >
@@ -1304,7 +1343,7 @@ export default function LyricStage(props: LyricStageProps) {
           >
             <ListMusic className="h-5 w-5" />
             {queue.length > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--holo-red)] px-1 text-[9px] font-bold leading-none text-white ring-1 ring-black/25">
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--holo-fill)] px-1 text-[9px] font-bold leading-none text-white ring-1 ring-black/25">
                 {queue.length > 99 ? "99+" : queue.length}
               </span>
             )}

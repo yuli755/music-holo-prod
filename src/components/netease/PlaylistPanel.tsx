@@ -32,6 +32,8 @@ export function PlaylistListPanel({ onOpenPlaylist, onRefresh }: PlaylistPanelPr
   const [importValue, setImportValue] = useState("");
   const [importing, setImporting] = useState(false);
   const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   /**
    * 加载歌单列表。setState 全部放进 .then 回调（与 CommentsPanel 同一范式）：
@@ -53,18 +55,22 @@ export function PlaylistListPanel({ onOpenPlaylist, onRefresh }: PlaylistPanelPr
 
   const create = async () => {
     const n = name.trim();
-    if (!n) return;
-    await libraryService.createPlaylist(n, "Music Holo 歌单");
-    setName("");
-    setCreating(false);
-    await load();
-    onRefresh();
+    if (!n || saving) return;
+    setSaving(true); setError("");
+    try {
+      const result = await libraryService.createPlaylist(n, "Music Holo 歌单");
+      if (!result.ok) { setError(result.error?.detail || "创建歌单失败"); return; }
+      setName(""); setCreating(false);
+      await load(); onRefresh();
+    } finally { setSaving(false); }
   };
 
   const remove = async (e: React.MouseEvent, id: number) => {
     e.stopPropagation();
     if (!confirm("确认删除该歌单及其所有曲目？")) return;
-    await libraryService.deletePlaylist(id);
+    const result = await libraryService.deletePlaylist(id);
+    if (!result.ok) { setError(result.error?.detail || "删除歌单失败"); return; }
+    setError("");
     await load();
     onRefresh();
   };
@@ -95,6 +101,7 @@ export function PlaylistListPanel({ onOpenPlaylist, onRefresh }: PlaylistPanelPr
       icon={<ListMusic className="h-4 w-4 text-[var(--holo-red)]" />}
       badge={<span className="text-[10px] text-[var(--holo-text-subtle)]">{playlists.length}</span>}
     >
+      {error && <p role="alert" className="mb-2 text-xs text-rose-600">{error}</p>}
       {creating ? (
         <div className="flex gap-1.5">
           <input
@@ -110,6 +117,7 @@ export function PlaylistListPanel({ onOpenPlaylist, onRefresh }: PlaylistPanelPr
           />
           <button
             onClick={() => void create()}
+            disabled={saving}
             className="rounded-lg bg-[var(--holo-red)] px-2.5 text-[11px] font-semibold text-white"
           >
             创建
@@ -216,6 +224,7 @@ export function PlaylistDetail({ playlistId, onBack, onPlay, onAddToQueue }: Pla
     tracks: RawPlatformTrack[];
   } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -233,9 +242,11 @@ export function PlaylistDetail({ playlistId, onBack, onPlay, onAddToQueue }: Pla
     };
   }, [playlistId]);
 
-  const removeTrack = async (trackId: string) => {
-    await libraryService.removeFromPlaylist(playlistId, trackId);
-    setData((d) => (d ? { ...d, tracks: d.tracks.filter((t) => t.id !== trackId) } : d));
+  const removeTrack = async (trackId: string, platform: string) => {
+    const result = await libraryService.removeFromPlaylist(playlistId, trackId, platform);
+    if (!result.ok) { setError(result.error?.detail || "移除曲目失败，请重试"); return; }
+    setError("");
+    setData(d => d ? { ...d, tracks: d.tracks.filter(t => String(t.id) !== trackId || t.platformId !== platform) } : d);
   };
 
   if (loading) {
@@ -253,6 +264,7 @@ export function PlaylistDetail({ playlistId, onBack, onPlay, onAddToQueue }: Pla
 
   return (
     <div className="space-y-4">
+      {error && <p role="alert" className="text-xs text-rose-600">{error}</p>}
       {/* 歌单头部（与歌手主页统一的设计语言） */}
       <div className="holo-card relative overflow-hidden rounded-2xl">
         <div className="absolute inset-0 bg-gradient-to-br from-[var(--holo-surface)]/92 via-white/78 to-[#f3f2fb]" />
@@ -370,7 +382,7 @@ export function PlaylistDetail({ playlistId, onBack, onPlay, onAddToQueue }: Pla
                 <Plus className="h-3.5 w-3.5" />
               </button>
               <button
-                onClick={() => void removeTrack(t.id)}
+                onClick={() => void removeTrack(String(t.id), t.platformId)}
                 className="rounded-full p-1.5 text-[var(--holo-text-subtle)] transition hover:bg-rose-50 hover:text-rose-500 active:scale-90"
                 title="从歌单移除"
                 aria-label={`移除：${t.name}`}

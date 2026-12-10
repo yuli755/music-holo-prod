@@ -31,7 +31,15 @@ export function adminHeaders(): Record<string, string> {
   return t ? { "x-admin-token": t } : {};
 }
 
-/** 识别服务端 401 管理员鉴权错误，用于触发令牌输入 UI */
+/**
+ * 识别服务端 401 管理员鉴权错误，用于触发令牌输入 UI。
+ *
+ * ⚠️ 匹配口径必须覆盖服务端 adminAuth.ts 的**实际**文案：
+ *   「需要管理员权限：请以管理员账号登录，或在请求头携带 x-admin-token」
+ * 早期只匹配「管理员令牌」四个字，导致 guard 认不出 401，
+ * 令牌输入框永不弹出 —— 用户只看到一句技术报错，表现为「音源无法增删改」。
+ */
 export function isAdminAuthError(message: string | undefined | null): boolean {
-  return !!message && /管理员令牌/.test(message);
+  if (!message) return false;
+  return /管理员(令牌|权限)|x-admin-token|HTTP\s*401|\b401\b/.test(message);
 }

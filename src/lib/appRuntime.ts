@@ -2,18 +2,9 @@ import { Capacitor } from "@capacitor/core";
 
 export const isAppRuntime = Capacitor.isNativePlatform();
 
-const AUTH_KEY = "music-holo-app-auth";
-export interface LocalAuth { authenticated: boolean; user: { id: number; username: string; displayName: string; isAdmin: boolean } | null; passwordHash?: string; }
-export function localPasswordHash(password: string): string { let hash = 2166136261; for (let i = 0; i < password.length; i++) hash = Math.imul(hash ^ password.charCodeAt(i), 16777619); return (hash >>> 0).toString(16); }
-
-export function readLocalAuth(): LocalAuth {
-  try { return JSON.parse(localStorage.getItem(AUTH_KEY) || "null") || { authenticated: false, user: null }; } catch { return { authenticated: false, user: null }; }
-}
-export function writeLocalAuth(value: LocalAuth): void { try { localStorage.setItem(AUTH_KEY, JSON.stringify(value)); } catch {} }
-export function clearLocalAuth(): void { try { localStorage.removeItem(AUTH_KEY); } catch {} }
-const AVATAR_KEY = "music-holo-app-avatar";
-export function readLocalAvatar(): string { try { return localStorage.getItem(AVATAR_KEY) || ""; } catch { return ""; } }
-export function writeLocalAvatar(value: string): void { try { localStorage.setItem(AVATAR_KEY, value); } catch {} }
+import { localAuthRequest } from "./localAuth";
+export { readLocalAuth, writeLocalAuth, clearLocalAuth, localPasswordHash, readLocalAvatar, writeLocalAvatar } from "./localAuth";
+export type { LocalAuth } from "./localAuth";
 export function appImageUrl(url: string): string {
   if (!url) return "";
   return isAppRuntime ? url : `/api/img?u=${encodeURIComponent(url)}`;
@@ -108,8 +99,7 @@ export async function appFetch(input: RequestInfo | URL, init?: RequestInit): Pr
   const url = String(input);
   if (!isAppRuntime || !url.startsWith("/api/")) return fetch(input, init);
   const body = init?.body ? JSON.parse(String(init.body)) : undefined;
-  if (url === "/api/auth" && (!init?.method || init.method === "GET")) return Response.json({ success: true, data: readLocalAuth().user });
-  if (url === "/api/auth" && body?.action === "logout") { clearLocalAuth(); return Response.json({ success: true }); }
+  if (url === "/api/auth") return localAuthRequest(!init?.method || init.method === "GET" ? undefined : body);
   if (url === "/api/music/playlist-import") {
     const { playlistImportService } = await import("@/lib/services");
     const result = await playlistImportService.import(body?.playlistId ?? body?.id ?? "");

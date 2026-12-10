@@ -59,6 +59,34 @@
   border-radius:6px;padding:1px 5px;margin-left:6px;vertical-align:middle;
 }
 
+/* 评论运行态：骨架 / 空态 / 失败 */
+.cm-skeleton{display:flex;gap:10px;padding:13px 0;border-bottom:1px solid #f8f9fc}
+.cm-sk{
+  border-radius:6px;background:linear-gradient(90deg,#f0f2f7 25%,#f7f8fc 37%,#f0f2f7 63%);
+  background-size:400% 100%;animation:cmShimmer 1.4s ease infinite;
+}
+@keyframes cmShimmer{0%{background-position:100% 0}100%{background-position:0 0}}
+.cm-sk-ava{width:34px;height:34px;border-radius:50%;flex-shrink:0}
+.cm-sk-body{flex:1}
+.cm-sk-line{height:9px;margin-bottom:7px}
+.cm-state{
+  display:flex;flex-direction:column;align-items:center;text-align:center;
+  padding:44px 26px;color:#707487;
+}
+.cm-state .ic{
+  width:56px;height:56px;border-radius:18px;margin-bottom:14px;
+  background:#f2f4f9;display:grid;place-items:center;color:#b6b9c8;
+}
+.cm-state .ic svg{width:24px;height:24px}
+.cm-state b{font-size:13px;color:#3d4053;margin-bottom:6px}
+.cm-state p{font-size:11px;line-height:1.6;margin:0 0 16px;max-width:230px}
+.cm-state .retry{
+  border:0;border-radius:999px;padding:9px 20px;cursor:pointer;font-family:inherit;
+  background:#ec4141;color:#fff;font-size:11.5px;font-weight:700;
+}
+.cm-state.err .ic{background:#fff1f3;color:#e11d48}
+.cm-state.err b{color:#a32b46}
+
 /* 空状态 */
 .empty-wrap{
   flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -199,7 +227,80 @@
           </div>
         </div>
       </div></div>
-      <div class="ph-label">评论面板</div>
+      <div class="ph-label">评论面板 · 有内容</div>
+    </div>
+
+    <!-- 评论加载中 -->
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▲ 5G ▮▮▮ 82%</span></div>
+        <div class="body">
+          <div class="topbar">
+            <div class="searchrow">
+              <button class="iconbtn" style="background:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg></button>
+              <div style="flex:1;font-size:14px;font-weight:800;text-align:center">评论</div>
+              <button class="iconbtn" style="background:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h16M4 6h16M4 18h16"/></svg></button>
+            </div>
+          </div>
+
+          <div class="cm-wrap">
+            <div class="cm-head"><span class="t">晴天</span><span class="n">加载中…</span></div>
+            <div class="cm-tabs"><span class="on">推荐</span><span>最热</span><span>最新</span></div>
+            <div class="cm-skeleton">
+              <div class="cm-sk cm-sk-ava"></div>
+              <div class="cm-sk-body"><div class="cm-sk cm-sk-line" style="width:32%"></div><div class="cm-sk cm-sk-line" style="width:92%"></div><div class="cm-sk cm-sk-line" style="width:64%"></div></div>
+            </div>
+            <div class="cm-skeleton">
+              <div class="cm-sk cm-sk-ava"></div>
+              <div class="cm-sk-body"><div class="cm-sk cm-sk-line" style="width:26%"></div><div class="cm-sk cm-sk-line" style="width:86%"></div></div>
+            </div>
+            <div class="cm-skeleton">
+              <div class="cm-sk cm-sk-ava"></div>
+              <div class="cm-sk-body"><div class="cm-sk cm-sk-line" style="width:38%"></div><div class="cm-sk cm-sk-line" style="width:70%"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="player">
+          <div class="pbar"><span class="cov"></span><span class="pm"><div class="pt">晴天</div><div class="ps">网易云 · 320k</div></span>
+            <span class="pctrl"><button class="pp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button></span>
+          </div>
+        </div>
+      </div></div>
+      <div class="ph-label">评论面板 · 加载中（骨架）</div>
+      <div class="ph-note">切歌立刻回骨架态，旧请求结果丢弃</div>
+    </div>
+
+    <!-- 评论失败 -->
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>✕ 无网络 ▮▮▮ 62%</span></div>
+        <div class="body">
+          <div class="topbar">
+            <div class="searchrow">
+              <button class="iconbtn" style="background:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg></button>
+              <div style="flex:1;font-size:14px;font-weight:800;text-align:center">评论</div>
+              <button class="iconbtn" style="background:0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h16M4 6h16M4 18h16"/></svg></button>
+            </div>
+          </div>
+
+          <div class="cm-wrap">
+            <div class="cm-head"><span class="t">晴天</span><span class="n">—</span></div>
+            <div class="cm-state err">
+              <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg></span>
+              <b>评论加载失败</b>
+              <p>网络恢复后可重新加载。评论加载失败不影响歌曲继续播放。</p>
+              <button class="retry">重新加载</button>
+            </div>
+          </div>
+        </div>
+        <div class="player">
+          <div class="pbar"><span class="cov"></span><span class="pm"><div class="pt">晴天</div><div class="ps">网易云 · 320k</div></span>
+            <span class="pctrl"><button class="pp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button></span>
+          </div>
+        </div>
+      </div></div>
+      <div class="ph-label">评论面板 · 加载失败</div>
+      <div class="ph-note">失败态给原因与重试；无评论时用「暂无评论」空态而非报错</div>
     </div>
 
     <!-- 搜索建议 -->
@@ -306,7 +407,10 @@
     </div>
   </div>
 
-  <div class="section-title">首次启动引导</div>
+  <div class="section-title">首次启动引导（已实现）</div>
+  <p class="section-note">
+    对应 <code>src/components/FirstRunGuide.tsx</code>：三步价值主张只展示一次，可跳过，不承诺 VR 或在线曲目自动离线；与 PWA 安装浮条通过 <code>holo-guide-open</code> 事件互斥，避免连续打断。
+  </p>
   <div class="grid">
     <div>
       <div class="phone"><div class="notch"></div><div class="screen dark2">
@@ -336,7 +440,7 @@
             radial-gradient(circle at 68% 40%,#6aa8ff 0%,transparent 50%),
             radial-gradient(circle at 46% 78%,#7b6bd6 0%,transparent 54%),
             linear-gradient(150deg,#5bd6ff,#3a7fd6 54%,#2a3a6a);"></div>
-          <h2>歌词悬浮在空间里<br>像 VR 一样</h2>
+          <h2>沉浸式歌词<br>也可切换为纯文字</h2>
           <p>透明动态背景 + 悬浮歌词层。背景会随音乐缓慢流动，歌词在你面前展开。</p>
           <div class="guide-dots">
             <i></i><i class="on"></i><i></i>
@@ -360,7 +464,7 @@
             radial-gradient(circle at 44% 80%,#2a9d8f 0%,transparent 54%),
             linear-gradient(150deg,#9de86b,#3aa77f 54%,#1a5a4a);"></div>
           <h2>没有服务器<br>也能听歌</h2>
-          <p>联网时用在线音源，断网时自动切换到设备里的本地音乐。收藏与歌单都存在本机。</p>
+          <p>授予本地音乐访问权限后，可播放已扫描的设备音频文件；在线目录缓存不等于已下载音频。</p>
           <div class="guide-dots">
             <i></i><i></i><i class="on"></i>
           </div>
@@ -391,7 +495,7 @@
       </div>
       <div class="annot-item">
         <div class="k">首次引导：决定留存的第一分钟</div>
-        <div class="v">三个核心卖点（聚合搜索 / VR 歌词 / 离线可用），一屏一个，可跳过。不是教程，是价值主张。</div>
+        <div class="v">三个核心卖点（聚合搜索 / 沉浸式歌词 / 本地音乐），一屏一个，可跳过。不是教程，是价值主张。</div>
       </div>
     </div>
   </div>

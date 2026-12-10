@@ -135,7 +135,8 @@ export function toLxMusicInfo(m: MusicInfo, qualitys: string[] = []) {
     songId: canonicalId,
     songmid: canonicalId,
     mid: canonicalId,
-    hash,
+    // 可选原生字段缺失时用 undefined：空字符串会遮住音源脚本的 ?? songmid 回退。
+    hash: hash || undefined,
     copyrightId,
     name: m.name,
     singer: m.artist,

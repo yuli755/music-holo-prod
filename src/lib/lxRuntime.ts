@@ -1,6 +1,7 @@
 import * as vm from "node:vm";
 import * as nodeCrypto from "node:crypto";
 import * as zlib from "node:zlib";
+import { types as utilTypes } from "node:util";
 import { parseScriptMeta, type LxScriptMeta } from "./scriptMeta";
 
 /**
@@ -320,7 +321,7 @@ function doLoad(code: string, hash: string): Promise<LxLoadedScript> {
             .then(() => handler({ source, action, info }))
             .catch((err: unknown) => {
               const base =
-                err instanceof Error && err.message ? err.message : "音源返回错误（无详细信息）";
+                utilTypes.isNativeError(err) && err.message ? err.message : "音源返回错误（无详细信息）";
               const http = lastHttp
                 ? `（上游 HTTP ${lastHttp.status}：${lastHttp.url.slice(0, 160)}）`
                 : "";

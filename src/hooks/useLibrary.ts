@@ -85,6 +85,7 @@ export function useLibrary(
   const loadFavorites = useCallback(async () => {
     const res = await libraryService.favorites();
     if (res.ok) setFavorites(rowsToTracks(res.data));
+    else if (res.error?.code === ERROR_CODE.AUTH_REQUIRED) setFavorites([]);
   }, []);
 
   /** 拉取最近播放 / 听歌排行。
@@ -103,7 +104,12 @@ export function useLibrary(
         mode === HISTORY_MODE.top
           ? await libraryService.historyTop(LIMIT.topTracksLimit, win)
           : await libraryService.history(targetPage, LIMIT.mePageSize, win);
-      if (!res.ok) return;
+      if (!res.ok) {
+        if (res.error?.code === ERROR_CODE.AUTH_REQUIRED) {
+          setHistory([]); setTopTracks([]); setHistoryTotal(0); setHistoryTotalPlays(0); setHistoryTotalPages(1); setHistoryPage(1);
+        }
+        return;
+      }
       const rowsWithMeta = res.data.rows as Array<{ playCount?: number }>;
 
       // 把窗口内的播放次数挂到曲目对象上，TrackList 复用同一份数据即可展示徽标。
@@ -237,7 +243,8 @@ export function useLibrary(
   );
 
   const clearHistory = useCallback(async () => {
-    await libraryService.clearHistory();
+    const result = await libraryService.clearHistory();
+    if (!result.ok) { handleAuthAware(result.error, "清空历史失败"); return; }
     setHistory([]);
     setTopTracks([]);
     setHistoryPage(1);
@@ -245,7 +252,7 @@ export function useLibrary(
     setHistoryTotalPages(1);
     setHistoryTotalPlays(0);
     notify("ok", MESSAGE.historyCleared);
-  }, [notify]);
+  }, [notify, handleAuthAware]);
 
   /** 返回歌单数量，供侧栏计数展示 */
   const loadPlaylists = useCallback(async (): Promise<number> => {
@@ -258,6 +265,7 @@ export function useLibrary(
   const loadFavoritePlaylists = useCallback(async () => {
     const res = await libraryService.favoritePlaylists();
     if (res.ok) setFavPlaylists(res.data);
+    else if (res.error?.code === ERROR_CODE.AUTH_REQUIRED) setFavPlaylists([]);
   }, []);
 
   const favPlaylistIds = useMemo(

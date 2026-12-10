@@ -82,6 +82,7 @@ const ALLOWED = {
   ],
   "src/components/dev/StageProbe.tsx": ["bg-[#0b0c16]"], // 舞台探针面板，跟随舞台
   "src/components/LocalPlayerApp.tsx": ["bg-[#0b0d1a]"], // 本地播放器独立页，全屏深色
+  "src/components/FirstRunGuide.tsx": ["bg-[#0b0d1a]"], // 首次引导沉浸遮罩，全屏深色
   "src/components/PwaPrompts.tsx": [
     "bg-[#1b1d2b]", // 安装/更新浮条：深底白字，两种主题都清晰
     "text-[#1b1d2b]", // 上述浮条里「刷新」按钮的文字（白底）

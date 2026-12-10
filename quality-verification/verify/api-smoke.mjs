@@ -79,7 +79,8 @@ if (sample) {
   await hit("alternates POST", "POST", "/api/music/alternates", { musicInfo: sample, exclude: [] });
   await hit("resolve POST（正式音源解析）", "POST", "/api/sources/resolve", { musicInfo: sample, quality: "128k" });
 }
-await hit("playlist-import POST 缺参应 400", "POST", "/api/music/playlist-import", {}, [400, 502]);
+// 未登录时歌单导入先做鉴权（401），避免用户干等一次完整的上游抓取；已登录才校验参数（400）
+await hit("playlist-import POST 未登录应 401（先鉴权）", "POST", "/api/music/playlist-import", {}, [401]);
 await hit("comments POST 缺参应 400", "POST", "/api/music/comments", {}, [400]);
 
 /* ---------- 管理员写接口：未授权必须被拒 ---------- */

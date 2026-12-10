@@ -32,6 +32,7 @@ import { safeJsonFetch } from "@/lib/apiClient";
 import { resolveService, sourceService } from "@/lib/services";
 import { isAppRuntime, appFetch } from "@/lib/appRuntime";
 import { adminHeaders, getAdminToken, isAdminAuthError, setAdminToken } from "@/lib/adminToken";
+import { assertSourceOk } from "@/lib/sourceAdminGuard";
 
 interface SourceHubDrawerProps {
   isOpen: boolean;
@@ -40,6 +41,7 @@ interface SourceHubDrawerProps {
   onSelectActiveSource: (source: CustomSourceScript) => void;
   sources: CustomSourceScript[];
   onSourcesChanged: () => void;
+  onOpenAuth: () => void;
   /** 打开「兼容测试 · 隔离试听台」 */
   onOpenBench: () => void;
 }
@@ -138,6 +140,7 @@ export default function SourceHubDrawer({
   onSelectActiveSource,
   sources,
   onSourcesChanged,
+  onOpenAuth,
   onOpenBench,
 }: SourceHubDrawerProps) {
   const [selectedScriptId, setSelectedScriptId] = useState<number | null>(null);
@@ -191,21 +194,26 @@ export default function SourceHubDrawer({
     setTimeout(() => setNotice(null), 4000);
   };
 
-  /* ---------- 管理员令牌（公网 ADMIN_TOKEN 模式） ---------- */
+  /* ---------- 管理员鉴权：账号会话或管理员令牌 ---------- */
   const [adminTokenInput, setAdminTokenInput] = useState("");
   const [showTokenInput, setShowTokenInput] = useState(false);
-  // 任一管理写接口返回 401 时自动展开令牌输入；保存后重试即可
-  const guard = (e: unknown): never => {
-    const msg = e instanceof Error ? e.message : String(e);
-    if (isAdminAuthError(msg)) {
-      setShowTokenInput(true);
-      throw new Error("服务端已启用管理员令牌，请在下方输入 ADMIN_TOKEN 后重试");
+  const selectedScript = sources.find((s) => s.id === selectedScriptId);
+
+  const sourceRequest = async <T,>(url: string, init: RequestInit = {}): Promise<T> => {
+    try {
+      const headers = new Headers(init.headers);
+      for (const [key, value] of Object.entries(adminHeaders())) headers.set(key, value);
+      const res = isAppRuntime
+        ? await appFetch(url, { ...init, headers })
+        : await fetch(url, { ...init, headers });
+      const data = await assertSourceOk<T>(res);
+      setShowTokenInput(false);
+      return data;
+    } catch (e) {
+      if (isAdminAuthError(e instanceof Error ? e.message : String(e))) setShowTokenInput(true);
+      throw e;
     }
-    throw e instanceof Error ? e : new Error(msg);
   };
-  /** 带管理员令牌的 fetch：合并 x-admin-token 头 */
-  const authedFetch = (url: string, init: RequestInit = {}) =>
-    isAppRuntime ? appFetch(url, init) : fetch(url, { ...init, headers: { ...(init.headers ?? {}), ...adminHeaders() } });
   const appSaveSource = async (code: string, name: string, description: string) => sourceService.importScript(code, name, description);
   const handleSaveToken = () => {
     setAdminToken(adminTokenInput);
@@ -242,31 +250,26 @@ export default function SourceHubDrawer({
         flash("ok", `已导入并自动授权生效：${result.data.name}`);
         setImportUrl(""); setSections((p) => ({ ...p, import: false })); await onSourcesChanged(); selectScript(result.data); return;
       }
-      const res = await authedFetch("/api/sources/import", {
+      const remote = await sourceRequest<{ code: string; fileName: string; meta?: { name?: string; description?: string }; size: number }>("/api/sources/import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url }),
-      }).catch(guard);
-      const json = await res.json();
-      if (!json.success) throw new Error(json.error || "远程拉取失败");
-
-      const createRes = await authedFetch("/api/sources", {
+      });
+      const created = await sourceRequest<CustomSourceScript>("/api/sources", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          code: json.code,
-          name: json.meta?.name || json.fileName,
-          description: json.meta?.description || `从 URL 导入（${(json.size / 1024).toFixed(1)}KB）`,
+          code: remote.code,
+          name: remote.meta?.name || remote.fileName,
+          description: remote.meta?.description || `从 URL 导入（${(remote.size / 1024).toFixed(1)}KB）`,
         }),
-      }).catch(guard);
-      const createJson = await createRes.json();
-      if (!createJson.success) throw new Error(createJson.error || "入库失败");
+      });
 
-      flash("ok", `已导入并自动授权生效：${createJson.data.name}`);
+      flash("ok", `已导入并自动授权生效：${created.name}`);
       setImportUrl("");
       setSections((p) => ({ ...p, import: false }));
       await onSourcesChanged();
-      selectScript(createJson.data);
+      selectScript(created);
     } catch (e: any) {
       flash("err", e?.message || "导入失败");
     } finally {
@@ -284,7 +287,7 @@ export default function SourceHubDrawer({
     try {
       const code = await file.text();
       if (isAppRuntime) { const result = await appSaveSource(code, file.name.replace(/\.(js|mjs|cjs|txt)$/i, ""), `从本地文件 ${file.name} 导入`); if (!result.ok || !result.data) throw new Error(result.error?.detail || "文件导入失败"); flash("ok", `已导入并自动授权生效：${result.data.name}`); await onSourcesChanged(); selectScript(result.data); return; }
-      const res = await authedFetch("/api/sources", {
+      const created = await sourceRequest<CustomSourceScript>("/api/sources", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -292,12 +295,10 @@ export default function SourceHubDrawer({
           name: file.name.replace(/\.(js|mjs|cjs|txt)$/i, ""),
           description: `从本地文件 ${file.name} 导入`,
         }),
-      }).catch(guard);
-      const json = await res.json();
-      if (!json.success) throw new Error(json.error || "文件导入失败");
-      flash("ok", `已导入并自动授权生效：${json.data.name}`);
+      });
+      flash("ok", `已导入并自动授权生效：${created.name}`);
       await onSourcesChanged();
-      selectScript(json.data);
+      selectScript(created);
     } catch (err: any) {
       flash("err", err?.message || "读取文件失败");
     }
@@ -307,17 +308,15 @@ export default function SourceHubDrawer({
   const handleCreateNew = async () => {
     try {
       if (isAppRuntime) { const result = await appSaveSource(NEW_SCRIPT_TEMPLATE, `新建音源 ${new Date().toLocaleTimeString("zh-CN", { hour12: false })}`, "App 内置自定义音源"); if (!result.ok || !result.data) throw new Error(result.error?.detail || "创建失败"); setSections((p) => ({ ...p, editor: true })); await onSourcesChanged(); selectScript(result.data); return; }
-      const res = await authedFetch("/api/sources", {
+      const created = await sourceRequest<CustomSourceScript>("/api/sources", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code: NEW_SCRIPT_TEMPLATE, name: `新建音源 ${new Date().toLocaleTimeString("zh-CN", { hour12: false })}` }),
-      }).catch(guard);
-      const json = await res.json();
-      if (!json.success) throw new Error(json.error || "创建失败");
+      });
       flash("ok", "已创建并自动授权，请在编辑器中完善");
       setSections((p) => ({ ...p, editor: true }));
       await onSourcesChanged();
-      selectScript(json.data);
+      selectScript(created);
     } catch (e: any) {
       flash("err", e?.message || "创建失败");
     }
@@ -327,14 +326,12 @@ export default function SourceHubDrawer({
   const handleActivate = async (s: CustomSourceScript) => {
     try {
       if (isAppRuntime) { const result = await sourceService.enable(s.id); if (!result.ok) throw new Error(result.error?.detail || "启用失败"); onSelectActiveSource({ ...s, enabled: true }); flash("ok", `已授权生效：${s.name}`); await onSourcesChanged(); return; }
-      const res = await authedFetch("/api/sources", {
+      const updated = await sourceRequest<CustomSourceScript>("/api/sources", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: s.id, enabled: true }),
-      }).catch(guard);
-      const json = await res.json();
-      if (!json.success) throw new Error(json.error || "启用失败");
-      onSelectActiveSource({ ...s, ...json.data, enabled: true });
+      });
+      onSelectActiveSource({ ...s, ...updated, enabled: true });
       flash("ok", `已授权生效：${s.name}`);
       await onSourcesChanged();
     } catch (e: any) {
@@ -348,8 +345,20 @@ export default function SourceHubDrawer({
     if (isAppRuntime) { if (!confirm(`确认删除音源「${s.name}」？`)) return; const result = await sourceService.remove(s.id); if (!result.ok) return flash("err", result.error?.detail || "删除失败"); flash("ok", "已删除"); await onSourcesChanged(); return; }
     if (!confirm(`确认删除音源「${s.name}」？`)) return;
     try {
-      await authedFetch(`/api/sources?id=${s.id}`, { method: "DELETE" }).catch(guard);
+      await sourceRequest(`/api/sources?id=${s.id}`, { method: "DELETE" });
       flash("ok", "已删除");
+      if (selectedScriptId === s.id) {
+        const remaining = sources.find((item) => item.id !== s.id && item.enabled)
+          ?? sources.find((item) => item.id !== s.id && item.isBuiltin)
+          ?? sources.find((item) => item.id !== s.id);
+        if (remaining) selectScript(remaining);
+        else {
+          setSelectedScriptId(null);
+          setEditingCode("");
+          setScriptName("");
+          setScriptDesc("");
+        }
+      }
       await onSourcesChanged();
     } catch (e: any) {
       flash("err", e?.message || "删除失败");
@@ -358,19 +367,24 @@ export default function SourceHubDrawer({
 
   // ---------- 保存 ----------
   const handleSave = async () => {
-    if (!selectedScriptId) return;
+    if (selectedScriptId === null) return;
     setIsSaving(true);
     try {
       if (isAppRuntime) { const result = await sourceService.update(selectedScriptId, editingCode, scriptName, scriptDesc); if (!result.ok) throw new Error(result.error?.detail || "保存失败"); flash("ok", "已保存"); await onSourcesChanged(); return; }
-      const res = await authedFetch("/api/sources", {
-        method: "PUT",
+      const copyBuiltin = !!selectedScript?.isBuiltin;
+      const saved = await sourceRequest<CustomSourceScript>("/api/sources", {
+        method: copyBuiltin ? "POST" : "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: selectedScriptId, code: editingCode, name: scriptName, description: scriptDesc }),
-      }).catch(guard);
-      const json = await res.json();
-      if (!json.success) throw new Error(json.error || "保存失败");
-      flash("ok", "已保存并通过 LX 初始化校验");
+        body: JSON.stringify({
+          ...(copyBuiltin ? {} : { id: selectedScriptId }),
+          code: editingCode,
+          name: copyBuiltin ? `${scriptName}（副本）` : scriptName,
+          description: scriptDesc,
+        }),
+      });
+      flash("ok", copyBuiltin ? "已另存为自定义音源并启用" : "已保存并通过 LX 初始化校验");
       await onSourcesChanged();
+      selectScript(saved);
     } catch (e: any) {
       flash("err", e?.message || "保存失败");
     } finally {
@@ -428,15 +442,12 @@ export default function SourceHubDrawer({
             </h2>
             <p className="text-[11px] text-white/75">添加脚本即授权 · 能力自动识别 · 与播放器实时联动</p>
           </div>
-          {notice && (
-            <span
-              className={`hidden max-w-[220px] truncate rounded-full px-2.5 py-1 text-[11px] sm:block ${
-                notice.type === "ok" ? "bg-emerald-500/90 text-white" : "bg-rose-600/90 text-white"
-              }`}
-            >
-              {notice.text}
-            </span>
-          )}
+          <button
+            onClick={() => setShowTokenInput((value) => !value)}
+            className="rounded-lg px-2 py-1.5 text-xs hover:bg-white/15"
+          >
+            管理权限
+          </button>
           <button onClick={onClose} className="rounded-full p-2 hover:bg-white/15" title="关闭">
             <X className="h-5 w-5" />
           </button>
@@ -444,7 +455,8 @@ export default function SourceHubDrawer({
 
         {notice && (
           <div
-            className={`shrink-0 px-5 py-2 text-xs sm:hidden ${
+            role="status"
+            className={`shrink-0 px-5 py-2 text-xs ${
               notice.type === "ok" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
             }`}
           >
@@ -460,15 +472,22 @@ export default function SourceHubDrawer({
           onChange={handleFileChange}
         />
 
-        {/* 管理员令牌（公网 ADMIN_TOKEN 模式：401 后自动展开） */}
+        {/* 管理员账号与令牌均可授权；401 后自动展开。 */}
         {showTokenInput && (
           <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-2.5">
             <p className="mb-1.5 text-[11px] font-semibold text-amber-800">
-              服务器已启用 ADMIN_TOKEN，请输入管理员令牌（保存于本机浏览器）
+              脚本管理需要管理员权限，请登录管理员账号，或输入管理员令牌后重试。
             </p>
+            <button
+              onClick={onOpenAuth}
+              className="mb-2 rounded-lg border border-amber-400 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+            >
+              登录管理员账号
+            </button>
             <div className="flex gap-2">
               <input
                 type="password"
+                aria-label="管理员令牌"
                 value={adminTokenInput}
                 onChange={(e) => setAdminTokenInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleSaveToken()}
@@ -559,7 +578,7 @@ export default function SourceHubDrawer({
                 <button
                   onClick={handleUrlImport}
                   disabled={isImporting}
-                  className="flex items-center gap-1.5 rounded-lg bg-[var(--holo-red)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--holo-red)] disabled:opacity-50"
+                  className="flex items-center gap-1.5 rounded-lg bg-[var(--holo-fill)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--holo-fill)] disabled:opacity-50"
                 >
                   {isImporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />}
                   拉取
@@ -636,7 +655,7 @@ export default function SourceHubDrawer({
                       {!isActive && (
                         <button
                           onClick={() => handleActivate(s)}
-                          className="rounded-md bg-[var(--holo-red)] px-2.5 py-1 text-[11px] font-medium text-white transition hover:bg-[var(--holo-red)]"
+                          className="rounded-md bg-[var(--holo-fill)] px-2.5 py-1 text-[11px] font-medium text-white transition hover:bg-[var(--holo-fill)]"
                         >
                           授权启用
                         </button>
@@ -722,10 +741,10 @@ export default function SourceHubDrawer({
                 </button>
                 <button
                   onClick={handleSave}
-                  disabled={isSaving}
-                  className="rounded-lg bg-[var(--holo-red)] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[var(--holo-red)] disabled:opacity-50"
+                  disabled={isSaving || selectedScriptId === null}
+                  className="rounded-lg bg-[var(--holo-fill)] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[var(--holo-fill)] disabled:opacity-50"
                 >
-                  {isSaving ? "保存中" : "保存"}
+                  {isSaving ? "保存中" : selectedScript?.isBuiltin && !isAppRuntime ? "另存为新音源" : "保存"}
                 </button>
                 <button
                   onClick={handleExport}
@@ -736,6 +755,11 @@ export default function SourceHubDrawer({
                 </button>
               </div>
 
+              {selectedScript?.isBuiltin && !isAppRuntime && (
+                <p className="text-[11px] text-[var(--holo-text-muted)]">
+                  内置脚本随应用更新；修改后将另存为自定义音源并启用。
+                </p>
+              )}
               <div className="overflow-hidden rounded-lg border border-[#292929] bg-[#171717]">
                 <div className="flex items-center justify-between border-b border-white/10 px-3 py-2 text-[10px] text-white/50">
                   <span className="flex items-center gap-1.5">
@@ -745,6 +769,7 @@ export default function SourceHubDrawer({
                   <span>on(EVENT_NAMES.request) → Promise&lt;url&gt;</span>
                 </div>
                 <textarea
+                  aria-label="音源脚本代码"
                   value={editingCode}
                   onChange={(e) => setEditingCode(e.target.value)}
                   spellCheck={false}
@@ -813,7 +838,7 @@ export default function SourceHubDrawer({
             </p>
             <button
               onClick={onOpenBench}
-              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--holo-red)] bg-[var(--holo-surface)] px-3 py-2 text-xs font-semibold text-[var(--holo-red)] transition hover:bg-[var(--holo-red)] hover:text-white"
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--holo-red)] bg-[var(--holo-surface)] px-3 py-2 text-xs font-semibold text-[var(--holo-red)] transition hover:bg-[var(--holo-fill)] hover:text-white"
             >
               <Radio className="h-3.5 w-3.5" />
               打开试听台

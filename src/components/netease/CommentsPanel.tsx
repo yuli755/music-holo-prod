@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Flame, Loader2, MessageSquare, ThumbsUp } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { AlertCircle, Flame, MessageSquare, RefreshCw, ThumbsUp } from "lucide-react";
 import type { MusicInfo } from "@/types/music";
 import { catalogService } from "@/lib/services";
 
@@ -39,25 +39,37 @@ export default function CommentsPanel({
   const [liked, setLiked] = useState<string[]>([]);
 
   /**
-   * loading 由「已完成的曲目 key ≠ 当前曲目 key」在渲染期派生
+   * loading 由「已完成的请求 key ≠ 当前请求 key」在渲染期派生
    * （React 官方的 props 变化调整模式）：effect 内零同步 setState，
    * 切歌立刻回到骨架态，陈旧请求结果丢弃。
+   *
+   * requestKey = 曲目 key + 重试序号：重试时 key 变化 → 派生出的 loading
+   * 自动回到 true，旧错误文案也随之失效（errorKey 对不上就不显示），
+   * 因此不需要在 effect 里同步清状态（那会触发级联渲染）。
    */
+  const [retryNonce, setRetryNonce] = useState(0);
   const trackKey = track ? `${track.platform}:${track.id}` : "";
+  const requestKey = `${trackKey}#${retryNonce}`;
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
-  const loading = !!track && loadedKey !== trackKey;
+  const loading = !!track && loadedKey !== requestKey;
   const [error, setError] = useState<string | null>(null);
+  /** 错误归属的请求 key：换歌 / 重试后旧错误不再显示 */
+  const [errorKey, setErrorKey] = useState<string | null>(null);
+  const visibleError = errorKey === requestKey ? error : null;
   const [total, setTotal] = useState(0);
   const [hot, setHot] = useState<CommentItem[]>([]);
   const [latest, setLatest] = useState<CommentItem[]>([]);
   const [matched, setMatched] = useState<string | null>(null);
 
+  const requestIdRef = React.useRef(0);
+
   useEffect(() => {
     if (!track) return;
     let cancelled = false;
+    const requestId = ++requestIdRef.current;
     catalogService.comments(track, 20)
       .then((result) => {
-        if (cancelled) return;
+        if (cancelled || requestId !== requestIdRef.current) return;
         if (!result.ok) throw new Error(result.error?.detail || "评论加载失败");
         setTotal(result.data.total || 0);
         onTotalChange?.(result.data.total || 0);
@@ -65,18 +77,30 @@ export default function CommentsPanel({
         setLatest(result.data.latest as CommentItem[]);
         setMatched(null);
         setError(null);
+        setErrorKey(null);
       })
-      .catch((e) => !cancelled && setError(e?.message || "评论加载失败"))
+      .catch((e) => {
+        if (cancelled || requestId !== requestIdRef.current) return;
+        setError(e?.message || "评论加载失败");
+        setErrorKey(requestKey);
+      })
       .finally(() => {
-        if (cancelled) return;
+        if (cancelled || requestId !== requestIdRef.current) return;
         setLiked([]); // 换歌：旧评论的本地点赞态作废，只认新列表
-        setLoadedKey(trackKey);
+        setLoadedKey(requestKey);
       });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trackKey]);
+  }, [trackKey, retryNonce]);
+
+  /** 重试：在事件处理器里清错误并自增序号（effect 内不做同步 setState） */
+  const retry = useCallback(() => {
+    setError(null);
+    setErrorKey(null);
+    setRetryNonce((n) => n + 1);
+  }, []);
 
   /** 本地点赞（平台未提供免登录点赞接口）：保存为数组，避免 Set 的可变写法 */
   const toggleLike = (c: CommentItem) => {
@@ -134,12 +158,37 @@ export default function CommentsPanel({
       )}
 
       {loading && (
-        <div className="flex items-center justify-center gap-2 py-16 text-sm text-white/50">
-          <Loader2 className="h-4 w-4 animate-spin" /> 正在加载评论…
+        <div aria-label="正在加载评论" role="status" className="space-y-4 pt-1">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="flex gap-3">
+              <span className="h-8 w-8 shrink-0 animate-pulse rounded-full bg-white/10" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="h-2.5 w-24 animate-pulse rounded bg-white/10" />
+                <div className="h-2.5 w-full animate-pulse rounded bg-white/[0.07]" />
+                <div className="h-2.5 w-2/3 animate-pulse rounded bg-white/[0.07]" />
+              </div>
+            </div>
+          ))}
         </div>
       )}
-      {error && <p className="py-16 text-center text-sm text-white/50">{error}</p>}
-      {!loading && !error && hot.length === 0 && latest.length === 0 && (
+      {visibleError && (
+        <div role="alert" className="flex flex-col items-center py-14 text-center">
+          <AlertCircle className="mb-3 h-7 w-7 text-rose-400" />
+          <p className="text-sm font-semibold text-white/85">评论加载失败</p>
+          <p className="mt-1 max-w-[220px] text-[11px] leading-relaxed text-white/45">
+            {visibleError}。评论加载失败不影响歌曲继续播放。
+          </p>
+          <button
+            type="button"
+            onClick={retry}
+            className="mt-4 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-4 text-xs font-semibold text-white/85 transition hover:bg-white/15"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            重新加载
+          </button>
+        </div>
+      )}
+      {!loading && !visibleError && hot.length === 0 && latest.length === 0 && (
         <p className="py-16 text-center text-sm text-white/40">暂无评论</p>
       )}
 

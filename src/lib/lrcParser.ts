@@ -1,4 +1,32 @@
-import { LyricChar, LyricLine } from "@/types/music";
+import type { LyricChar, LyricLine } from "@/types/music";
+
+/**
+ * 制作信息行识别。
+ *
+ * 真机发现（网易云 ID 2668397359《晴天 (原唱 周杰伦)》）：LRC 开头有长达
+ * 约 30 秒的「制作信息块」——作词 / 作曲 / 曲 / 编曲 / 制作人 / 吉他 /
+ * 录音 / 混曲 … 旧实现把它们当歌词逐行显示，结果播放刚开始时：
+ *   · 全屏歌词页显示「曲：周杰伦」
+ *   · 锁屏 / 通知栏副标题也显示「曲：周杰伦」
+ * 用户第一眼看到的不是歌词而是制作名单。
+ *
+ * 判定口径刻意保守：必须命中「角色词 + 冒号」的结构，
+ * 且只过滤**开头连续**的那一段，避免误伤正文里偶然出现的同类文本。
+ */
+const CREDIT_LINE_RE =
+  /^(作词|作曲|编曲|编曲人|制作人|制作|出品人|出品|发行人|发行|统筹|策划|监制|录音|录音师|录音助理|录音工程|混音|混音师|母带|母带后期|吉他|贝斯|鼓|和声|和音|和声编导|演唱|歌手|词|曲|歌词|配唱|合声|音乐制作|音乐制作人|键盘|弦乐|打击乐|OP|SP|Lyricist|Lyrics|Writer|Composer|Composed|Arranger|Arrangement|Producer|Production|Mixer|Mixing|Mastering|Master|Recording|Recorded|Recording\s+Studio|Recording\s+Engineer|Mixing\s+Engineer|Mastering\s+Engineer|Guitar|Bass|Drums|Vocals|Vocal|Session|Sessions|Studio)\s*[:：]/i;
+
+/** 去掉时间戳后的正文是否属于制作信息行 */
+function isCreditLine(text: string): boolean {
+  const body = text.replace(/\[[^\]]*\]/g, "").trim();
+  if (!body) return false;
+  // 「晴天 - 周杰伦 (Jay Chou)」这类标题行同样不是歌词，但它没有冒号，
+  // 交给下面的「制作块」整体判定处理。
+  return CREDIT_LINE_RE.test(body);
+}
+
+/** 标题行：不含冒号，但形如「歌名 - 歌手」或纯「歌名 - 歌手 (English)」 */
+const TITLE_LINE_RE = /^[^:：]{1,40}\s+[-–—]\s+[^:：]{1,40}(?:\s*\([^)]{1,40}\))?$/;
 
 export function parseLrc(lrcText: string): LyricLine[] {
   if (!lrcText) return [];
@@ -19,7 +47,31 @@ export function parseLrc(lrcText: string): LyricLine[] {
       result.push({ time: min * 60 + sec + ms / 1000, text });
     }
   }
-  return result.sort((a, b) => a.time - b.time);
+  result.sort((a, b) => a.time - b.time);
+
+  /**
+   * 过滤开头的「制作信息块」。
+   *
+   * 规则：从第一行开始，连续命中「制作信息行」或「标题行」的行一律丢掉；
+   * 一旦遇到第一行既不是制作信息、也不是标题的文本，就认为制作块结束，
+   * 后面的内容全部原样保留。
+   *
+   * 为什么只处理开头：制作名单几乎总在歌头，而正文中间出现「曲：…」
+   * 这种文本时，更可能是歌词本身（例如对白歌词），不该被误杀。
+   */
+  const out: LyricLine[] = [];
+  let inCreditBlock = true;
+  for (const line of result) {
+    if (inCreditBlock) {
+      const body = line.text.replace(/\[[^\]]*\]/g, "").trim();
+      const credit = isCreditLine(body);
+      const title = TITLE_LINE_RE.test(body) && body.includes(" - ");
+      if (credit || title) continue; // 丢弃制作信息 / 标题行
+      inCreditBlock = false; // 第一行真实歌词 → 制作块结束
+    }
+    out.push(line);
+  }
+  return out;
 }
 
 /** 合并原文与翻译歌词（按时间戳对齐，容差 0.3s） */

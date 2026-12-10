@@ -20,11 +20,16 @@ import { DOUBLE_TAP_MS, classifyTap } from "@/lib/stageLayers";
 export function useTapLayer(onSingle: () => void, onDouble: () => void) {
   const lastTapRef = useRef<number | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // 回调放进 ref，避免调用方每次渲染都生成新 handler
+  // 回调放进 ref，避免调用方每次渲染都生成新 handler。
+  // 在 effect 里同步而不是渲染期赋值：React 不允许渲染期间写 ref
+  // （并发模式下被丢弃的渲染会污染 ref）。effect 在提交后运行，
+  // 用户事件必然晚于它，语义与原来一致。
   const singleRef = useRef(onSingle);
   const doubleRef = useRef(onDouble);
-  singleRef.current = onSingle;
-  doubleRef.current = onDouble;
+  useEffect(() => {
+    singleRef.current = onSingle;
+    doubleRef.current = onDouble;
+  });
 
   // 组件卸载时清掉待执行的单击，防止在已卸载的树上触发状态更新
   useEffect(

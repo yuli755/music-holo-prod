@@ -98,21 +98,21 @@ export function SimilarDiscover({ seed, pool, isPlaying, currentKey, onPlay, onA
       {/* 相似歌曲 */}
       {similarTracks.length > 0 && (
         <div className="holo-card overflow-hidden rounded-2xl">
-          <div className="flex items-center justify-between border-b border-[#eef0f5] px-4 py-2.5 sm:px-5">
+          <div className="flex items-center justify-between border-b border-[var(--holo-border)] px-4 py-2.5 sm:px-5">
             <div className="flex min-w-0 items-center gap-2">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-rose-100 text-rose-600">
                 <Music2 className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
               </span>
-              <h3 className={compact ? "truncate text-xs font-bold text-[#2a2c3e]" : "truncate text-sm font-bold text-[#2a2c3e]"}>
+              <h3 className={compact ? "truncate text-xs font-bold text-[var(--holo-text-strong)]" : "truncate text-sm font-bold text-[var(--holo-text-strong)]"}>
                 相似歌曲
-                <span className="ml-1.5 max-w-[120px] truncate align-baseline text-[10px] font-normal text-[#a0a3b1]">
+                <span className="ml-1.5 max-w-[120px] truncate align-baseline text-[10px] font-normal text-[var(--holo-text-subtle)]">
                   源于「{seed.name}」
                 </span>
               </h3>
             </div>
             <button
               onClick={() => onPlay(similarTracks[0], similarTracks)}
-              className="flex shrink-0 items-center gap-1 rounded-full bg-[#f0f1f6] px-3 py-1 text-[11px] font-semibold text-[#55596c] transition hover:bg-[var(--holo-red)] hover:text-white"
+              className="flex shrink-0 items-center gap-1 rounded-full bg-[var(--holo-surface-hover)] px-3 py-1 text-[11px] font-semibold text-[var(--holo-text-muted)] transition hover:bg-[var(--holo-red)] hover:text-white"
             >
               <Play className="h-3 w-3 fill-current" />
               连续播放
@@ -126,8 +126,8 @@ export function SimilarDiscover({ seed, pool, isPlaying, currentKey, onPlay, onA
                 <li key={key}>
                   <button
                     onClick={() => onPlay(t, similarTracks)}
-                    className={`group flex w-full items-center gap-2.5 px-3 py-2 text-left transition hover:bg-[#f8f9fc] ${
-                      active ? "bg-[#fff5f6]" : ""
+                    className={`group flex w-full items-center gap-2.5 px-3 py-2 text-left transition hover:bg-[var(--holo-surface-hover)] ${
+                      active ? "bg-[var(--holo-surface-active)]" : ""
                     }`}
                   >
                     <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg">
@@ -144,10 +144,10 @@ export function SimilarDiscover({ seed, pool, isPlaying, currentKey, onPlay, onA
                       )}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[12px] font-semibold text-[#33354a] group-hover:text-[var(--holo-red)]">{t.name}</span>
-                      <span className="block truncate text-[10px] text-[#9a9dad]">{artistNames(t).join(" / ")}</span>
+                      <span className="block truncate text-[12px] font-semibold text-[var(--holo-text-strong)] group-hover:text-[var(--holo-red)]">{t.name}</span>
+                      <span className="block truncate text-[10px] text-[var(--holo-text-subtle)]">{artistNames(t).join(" / ")}</span>
                     </span>
-                    <span className="shrink-0 text-[9px] text-[#c3c6d4]">#{i + 1}</span>
+                    <span className="shrink-0 text-[9px] text-[var(--holo-text-subtle)]">#{i + 1}</span>
                   </button>
                 </li>
               );
@@ -159,24 +159,24 @@ export function SimilarDiscover({ seed, pool, isPlaying, currentKey, onPlay, onA
       {/* 相似艺人 */}
       {similarArtists.length > 0 && (
         <div className="holo-card overflow-hidden rounded-2xl">
-          <div className="flex items-center gap-2 border-b border-[#eef0f5] px-4 py-2.5 sm:px-5">
+          <div className="flex items-center gap-2 border-b border-[var(--holo-border)] px-4 py-2.5 sm:px-5">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-600">
               <UserRound className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
             </span>
-            <h3 className={compact ? "text-xs font-bold text-[#2a2c3e]" : "text-sm font-bold text-[#2a2c3e]"}>相似艺人</h3>
-            {!compact && <span className="ml-auto text-[10px] text-[#a0a3b1]">点击查看歌手主页</span>}
+            <h3 className={compact ? "text-xs font-bold text-[var(--holo-text-strong)]" : "text-sm font-bold text-[var(--holo-text-strong)]"}>相似艺人</h3>
+            {!compact && <span className="ml-auto text-[10px] text-[var(--holo-text-subtle)]">点击查看歌手主页</span>}
           </div>
           <div className={compact ? "space-y-1 p-2" : "grid grid-cols-2 gap-1.5 p-3"}>
             {similarArtists.map((name) => (
               <button
                 key={name}
                 onClick={() => onArtistClick(name)}
-                className="group flex w-full items-center gap-2 rounded-xl border border-[#eef0f6] bg-white/70 px-2 py-1.5 text-left transition hover:-translate-y-0.5 hover:border-[var(--holo-red)]/40 hover:shadow-sm"
+                className="group flex w-full items-center gap-2 rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)]/70 px-2 py-1.5 text-left transition hover:-translate-y-0.5 hover:border-[var(--holo-red)]/40 hover:shadow-sm"
               >
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ff9d9d] to-[var(--holo-red)] text-[12px] font-black text-white shadow-sm">
                   {name.slice(0, 1)}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-[#3d4053] group-hover:text-[var(--holo-red)]">{name}</span>
+                <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-[var(--holo-text-strong)] group-hover:text-[var(--holo-red)]">{name}</span>
               </button>
             ))}
           </div>
@@ -208,14 +208,14 @@ export function StyleGuess({ styles, topArtistLabel, onSelectStyle, compact = fa
 
   return (
     <div className="holo-card overflow-hidden rounded-2xl p-4 sm:p-5">
-      <div className="mb-3 flex items-center justify-between border-b border-[#edf0f5] pb-2.5">
+      <div className="mb-3 flex items-center justify-between border-b border-[var(--holo-border)] pb-2.5">
         <div className="flex items-center gap-2">
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-100 text-violet-600">
             <Sparkles className="h-4 w-4" />
           </span>
           <div>
-            <h3 className="text-sm font-bold text-[#2a2c3e]">猜你喜欢的「风格」歌曲</h3>
-            <p className="text-[10px] text-[#a0a3b1]">
+            <h3 className="text-sm font-bold text-[var(--holo-text-strong)]">猜你喜欢的「风格」歌曲</h3>
+            <p className="text-[10px] text-[var(--holo-text-subtle)]">
               {topArtistLabel ? `因你常听 ${topArtistLabel} · 口味相近的曲风` : "今日口味探测 · 每天为你轮换"}
             </p>
           </div>
@@ -273,20 +273,20 @@ export function RecommendedPlaylistRail({ charts, nickname, accent = "var(--holo
     // 榜单加载中：渲染骨架占位，保证右栏双卡结构从首帧起完整可见
     return (
         <div className="holo-card overflow-hidden rounded-2xl">
-          <div className="flex items-center gap-2 border-b border-[#eef0f5] px-3.5 py-2.5">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#e8eaf2] text-[#b6b9c8]">
+          <div className="flex items-center gap-2 border-b border-[var(--holo-border)] px-3.5 py-2.5">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[var(--holo-surface-hover)] text-[var(--holo-text-subtle)]">
               <Radio className="h-3.5 w-3.5" />
             </span>
-            <h3 className="text-xs font-bold text-[#9b9eae]">推荐歌单</h3>
-            <span className="ml-auto h-2.5 w-10 animate-pulse rounded bg-[#eef0f5]" />
+            <h3 className="text-xs font-bold text-[var(--holo-text-subtle)]">推荐歌单</h3>
+            <span className="ml-auto h-2.5 w-10 animate-pulse rounded bg-[var(--holo-surface-hover)]" />
           </div>
           <div className="space-y-1 p-2">
             {Array.from({ length: 6 }).map((_, i) => (
               <div key={i} className="flex items-center gap-2.5 rounded-xl p-1.5">
-                <span className="h-11 w-11 shrink-0 animate-pulse rounded-lg bg-[#eef0f5]" />
+                <span className="h-11 w-11 shrink-0 animate-pulse rounded-lg bg-[var(--holo-surface-hover)]" />
                 <span className="flex-1 space-y-1.5">
-                  <span className="block h-2.5 w-3/4 animate-pulse rounded bg-[#eef0f5]" />
-                  <span className="block h-2 w-1/2 animate-pulse rounded bg-[#f2f3f8]" />
+                  <span className="block h-2.5 w-3/4 animate-pulse rounded bg-[var(--holo-surface-hover)]" />
+                  <span className="block h-2 w-1/2 animate-pulse rounded bg-[var(--holo-surface-hover)]" />
                 </span>
               </div>
             ))}
@@ -298,15 +298,15 @@ export function RecommendedPlaylistRail({ charts, nickname, accent = "var(--holo
   if (compact) {
     return (
       <div className="holo-card overflow-hidden rounded-2xl">
-        <div className="flex items-center gap-2 border-b border-[#eef0f5] px-3.5 py-2.5">
+        <div className="flex items-center gap-2 border-b border-[var(--holo-border)] px-3.5 py-2.5">
           <span
             className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-white shadow-sm"
             style={{ background: `linear-gradient(135deg, ${accent}, #7b67ad)` }}
           >
             <Radio className="h-3.5 w-3.5" />
           </span>
-          <h3 className="text-xs font-bold text-[#2a2c3e]">推荐歌单</h3>
-          <span className="ml-auto text-[9px] text-[#9b9eae]">每日更新</span>
+          <h3 className="text-xs font-bold text-[var(--holo-text-strong)]">推荐歌单</h3>
+          <span className="ml-auto text-[9px] text-[var(--holo-text-subtle)]">每日更新</span>
         </div>
         <div className="space-y-1 p-2">
           {cards.map((c) => (
@@ -316,7 +316,7 @@ export function RecommendedPlaylistRail({ charts, nickname, accent = "var(--holo
               tabIndex={0}
               onClick={() => onOpenChart(c.id)}
               onKeyDown={(e) => { if (e.key === "Enter") { onOpenChart(c.id); } }}
-              className="group flex w-full cursor-pointer items-center gap-2.5 rounded-xl p-1.5 text-left transition hover:bg-[#f4f5fa]"
+              className="group flex w-full cursor-pointer items-center gap-2.5 rounded-xl p-1.5 text-left transition hover:bg-[var(--holo-surface-hover)]"
               aria-label={`打开歌单 ${c.name}`}
             >
               <span className="relative block h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-[#e8eaf2] to-[#d5d8e6] shadow-sm">
@@ -329,16 +329,16 @@ export function RecommendedPlaylistRail({ charts, nickname, accent = "var(--holo
                 )}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[11px] font-semibold text-[#33354a] transition group-hover:text-[var(--holo-red)]">{c.name}</span>
-                <span className="block truncate text-[9px] text-[#9a9dad]">{c.updateFrequency ?? "实时更新"}</span>
+                <span className="block truncate text-[11px] font-semibold text-[var(--holo-text-strong)] transition group-hover:text-[var(--holo-red)]">{c.name}</span>
+                <span className="block truncate text-[9px] text-[var(--holo-text-subtle)]">{c.updateFrequency ?? "实时更新"}</span>
               </span>
-              <Play className="h-3 w-3 shrink-0 fill-current text-[#c3c6d4] transition group-hover:text-[var(--holo-red)]" />
+              <Play className="h-3 w-3 shrink-0 fill-current text-[var(--holo-text-subtle)] transition group-hover:text-[var(--holo-red)]" />
               {onToggleFavChart && (
                 <button
                   onClick={(e) => { e.stopPropagation(); onToggleFavChart(c); }}
                   aria-label={favChartIds?.has(c.id) ? "取消收藏歌单" : "收藏歌单"}
                   title={favChartIds?.has(c.id) ? "取消收藏" : "收藏歌单"}
-                  className={`shrink-0 rounded-full p-1 transition hover:scale-110 ${favChartIds?.has(c.id) ? "text-[var(--holo-red)]" : "text-[#c3c6d4] hover:text-[var(--holo-red)]"}`}
+                  className={`shrink-0 rounded-full p-1 transition hover:scale-110 ${favChartIds?.has(c.id) ? "text-[var(--holo-red)]" : "text-[var(--holo-text-subtle)] hover:text-[var(--holo-red)]"}`}
                 >
                   <Heart className={`h-3.5 w-3.5 ${favChartIds?.has(c.id) ? "fill-current" : ""}`} />
                 </button>
@@ -351,7 +351,7 @@ export function RecommendedPlaylistRail({ charts, nickname, accent = "var(--holo
   }
   return (
     <div className="holo-card overflow-hidden rounded-2xl">
-      <div className="flex items-center justify-between border-b border-[#eef0f5] px-4 py-3 sm:px-5">
+      <div className="flex items-center justify-between border-b border-[var(--holo-border)] px-4 py-3 sm:px-5">
         <div className="flex items-center gap-2.5">
           <span
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"
@@ -360,11 +360,11 @@ export function RecommendedPlaylistRail({ charts, nickname, accent = "var(--holo
             <Radio className="h-4 w-4" />
           </span>
           <div>
-            <h3 className="text-sm font-bold text-[#2a2c3e]">推荐歌单</h3>
-            <p className="text-[10px] text-[#a0a3b1]">{nickname} · 每日更新的精选曲目合集</p>
+            <h3 className="text-sm font-bold text-[var(--holo-text-strong)]">推荐歌单</h3>
+            <p className="text-[10px] text-[var(--holo-text-subtle)]">{nickname} · 每日更新的精选曲目合集</p>
           </div>
         </div>
-        <span className="text-[10px] text-[#9b9eae]">点击载入完整歌单</span>
+        <span className="text-[10px] text-[var(--holo-text-subtle)]">点击载入完整歌单</span>
       </div>
       <div className="grid grid-cols-3 gap-2.5 p-3 sm:grid-cols-6 sm:gap-3">
         {cards.map((c) => (
@@ -385,8 +385,8 @@ export function RecommendedPlaylistRail({ charts, nickname, accent = "var(--holo
                 <Play className="h-3 w-3 fill-current" />
               </span>
             </div>
-            <p className="mt-1.5 truncate text-[11px] font-semibold text-[#33354a] transition group-hover:text-[var(--holo-red)]">{c.name}</p>
-            <p className="truncate text-[10px] text-[#9a9dad]">{c.updateFrequency ?? "实时更新"}</p>
+            <p className="mt-1.5 truncate text-[11px] font-semibold text-[var(--holo-text-strong)] transition group-hover:text-[var(--holo-red)]">{c.name}</p>
+            <p className="truncate text-[10px] text-[var(--holo-text-subtle)]">{c.updateFrequency ?? "实时更新"}</p>
           </button>
         ))}
       </div>

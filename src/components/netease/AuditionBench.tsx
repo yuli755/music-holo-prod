@@ -155,7 +155,7 @@ export default function AuditionBench({
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-      <div className="animate-fade-in flex max-h-[92vh] w-full max-w-[980px] flex-col overflow-hidden rounded-2xl bg-[#f7f7f7] shadow-2xl">
+      <div className="animate-fade-in flex max-h-[92vh] w-full max-w-[980px] flex-col overflow-hidden rounded-2xl bg-[var(--holo-surface-hover)] shadow-2xl">
         {/* 头部 */}
         <header className="flex shrink-0 items-center gap-3 bg-gradient-to-r from-[#c20c0c] to-[#a00a0a] px-5 py-3.5 text-white">
           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15">
@@ -175,9 +175,9 @@ export default function AuditionBench({
         <div className="no-scrollbar grid flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           {/* 左：平台搜索与选歌 */}
           <div className="space-y-3">
-            <div className="rounded-xl border border-[#e5e5e5] bg-white p-3">
-              <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[#555]">
-                <Music2 className="h-3.5 w-3.5 text-[#c20c0c]" />
+            <div className="rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)] p-3">
+              <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[var(--holo-text-muted)]">
+                <Music2 className="h-3.5 w-3.5 text-[var(--holo-red)]" />
                 ① 选择平台目录（宿主适配器，与音源脚本解耦）
               </div>
               <div className="mb-2 flex flex-wrap gap-1">
@@ -188,7 +188,7 @@ export default function AuditionBench({
                     className={`rounded-md px-2 py-1 text-[11px] transition ${
                       platform === p.id
                         ? "text-white"
-                        : "bg-[#f3f3f3] text-[#777] hover:bg-[#eaeaea]"
+                        : "bg-[var(--holo-surface-hover)] text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface-hover)]"
                     }`}
                     style={platform === p.id ? { background: p.color } : undefined}
                   >
@@ -204,27 +204,27 @@ export default function AuditionBench({
                 className="flex gap-2"
               >
                 <div className="relative flex-1">
-                  <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#bbb]" />
+                  <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--holo-text-subtle)]" />
                   <input
                     value={keyword}
                     onChange={(e) => setKeyword(e.target.value)}
                     placeholder="歌名 / 歌手，例如：甲乙丙丁"
-                    className="h-9 w-full rounded-lg border border-[#ddd] pl-8 pr-2 text-xs outline-none focus:border-[#c20c0c]"
+                    className="h-9 w-full rounded-lg border border-[var(--holo-border)] pl-8 pr-2 text-xs outline-none focus:border-[var(--holo-red)]"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={searching}
-                  className="rounded-lg bg-[#c20c0c] px-3 text-xs font-semibold text-white hover:bg-[#d51717] disabled:opacity-50"
+                  className="rounded-lg bg-[var(--holo-red)] px-3 text-xs font-semibold text-white hover:bg-[var(--holo-red)] disabled:opacity-50"
                 >
                   {searching ? "检索中" : "搜索"}
                 </button>
               </form>
             </div>
 
-            <div className="max-h-[300px] overflow-y-auto rounded-xl border border-[#e5e5e5] bg-white no-scrollbar">
+            <div className="max-h-[300px] overflow-y-auto rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)] no-scrollbar">
               {results.length === 0 ? (
-                <p className="p-6 text-center text-xs text-[#999]">
+                <p className="p-6 text-center text-xs text-[var(--holo-text-subtle)]">
                   {searching ? "正在请求平台公开接口…" : "搜索后点击任意曲目，自动填入真实平台原生 ID"}
                 </p>
               ) : (
@@ -239,8 +239,8 @@ export default function AuditionBench({
                           setOutcome(null);
                           setBenchError(null);
                         }}
-                        className={`flex cursor-pointer items-center gap-2.5 border-b border-[#f2f2f2] px-3 py-2 text-xs transition ${
-                          active ? "bg-[#fff3f3]" : "hover:bg-[#fafafa]"
+                        className={`flex cursor-pointer items-center gap-2.5 border-b border-[var(--holo-border)] px-3 py-2 text-xs transition ${
+                          active ? "bg-[var(--holo-surface-active)]" : "hover:bg-[var(--holo-surface-sunken)]"
                         }`}
                       >
                         <HoloImage
@@ -250,14 +250,14 @@ export default function AuditionBench({
                           sizes="36px"
                         />
                         <div className="min-w-0 flex-1">
-                          <p className={`truncate ${active ? "font-semibold text-[#c20c0c]" : "text-[#333]"}`}>
+                          <p className={`truncate ${active ? "font-semibold text-[var(--holo-red)]" : "text-[var(--holo-text-strong)]"}`}>
                             {t.name}
                           </p>
-                          <p className="truncate text-[10px] text-[#999]">
+                          <p className="truncate text-[10px] text-[var(--holo-text-subtle)]">
                             {t.artists.map((a) => a.name).join(" / ")} · ID {t.id}
                           </p>
                         </div>
-                        {active && <CheckCircle2 className="h-4 w-4 shrink-0 text-[#c20c0c]" />}
+                        {active && <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--holo-red)]" />}
                       </li>
                     );
                   })}
@@ -268,9 +268,9 @@ export default function AuditionBench({
 
           {/* 右：解析配置 + musicInfo + 试听 */}
           <div className="space-y-3">
-            <div className="rounded-xl border border-[#e5e5e5] bg-white p-3">
-              <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[#555]">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#c20c0c]" />
+            <div className="rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)] p-3">
+              <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[var(--holo-text-muted)]">
+                <ShieldCheck className="h-3.5 w-3.5 text-[var(--holo-red)]" />
                 ② 授权音源与音质（默认自动信任，无需逐次确认）
               </div>
               <div className="space-y-2">
@@ -301,8 +301,8 @@ export default function AuditionBench({
                       onClick={() => setQuality(q.value)}
                       className={`rounded-md px-2 py-1 text-[11px] transition ${
                         quality === q.value
-                          ? "bg-[#c20c0c] text-white"
-                          : "bg-[#f3f3f3] text-[#777] hover:bg-[#eaeaea]"
+                          ? "bg-[var(--holo-red)] text-white"
+                          : "bg-[var(--holo-surface-hover)] text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface-hover)]"
                       }`}
                     >
                       {q.label}
@@ -310,7 +310,7 @@ export default function AuditionBench({
                   ))}
                 </div>
 
-                <label className="flex cursor-pointer items-center gap-2 text-[11px] text-[#666]">
+                <label className="flex cursor-pointer items-center gap-2 text-[11px] text-[var(--holo-text-muted)]">
                   <input
                     type="checkbox"
                     checked={publicFallback}
@@ -328,22 +328,22 @@ export default function AuditionBench({
                 <Braces className="h-3 w-3 text-[#ff6b6b]" />
                 ③ 实际传给音源脚本的 musicInfo（自动生成，可核对）
               </div>
-              <pre className="no-scrollbar max-h-[150px] overflow-auto p-3 text-[10px] leading-relaxed text-[#d7e6f5]">
+              <pre className="no-scrollbar max-h-[150px] overflow-auto p-3 text-[10px] leading-relaxed text-sky-200">
                 {lxJson ? JSON.stringify(lxJson, null, 2) : "// 请先在左侧选择一首曲目"}
               </pre>
             </div>
 
             {/* 解析与试听 */}
-            <div className="rounded-xl border border-[#e5e5e5] bg-white p-3">
-              <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[#555]">
-                <Zap className="h-3.5 w-3.5 text-[#c20c0c]" />
+            <div className="rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)] p-3">
+              <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[var(--holo-text-muted)]">
+                <Zap className="h-3.5 w-3.5 text-[var(--holo-red)]" />
                 ④ 解析并试听
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => void runResolve()}
                   disabled={!musicInfo || resolving}
-                  className="flex items-center gap-1.5 rounded-lg bg-[#c20c0c] px-4 py-2 text-xs font-semibold text-white hover:bg-[#d51717] disabled:opacity-40"
+                  className="flex items-center gap-1.5 rounded-lg bg-[var(--holo-red)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--holo-red)] disabled:opacity-40"
                 >
                   {resolving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
                   {resolving ? "解析中…" : "解析并试听"}
@@ -352,7 +352,7 @@ export default function AuditionBench({
                   <>
                     <button
                       onClick={toggleBenchPlay}
-                      className="flex items-center gap-1.5 rounded-lg border border-[#ddd] px-3 py-2 text-xs text-[#555] hover:border-[#c20c0c] hover:text-[#c20c0c]"
+                      className="flex items-center gap-1.5 rounded-lg border border-[var(--holo-border)] px-3 py-2 text-xs text-[var(--holo-text-muted)] hover:border-[var(--holo-red)] hover:text-[var(--holo-red)]"
                     >
                       {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                       {playing ? "暂停" : "播放"}
@@ -396,14 +396,14 @@ export default function AuditionBench({
               )}
 
               {!!outcome?.attempts?.length && (
-                <details className="mt-2 rounded-lg border border-[#eee] bg-[#fafafa] p-2 text-[11px]">
-                  <summary className="cursor-pointer font-semibold text-[#555]">
+                <details className="mt-2 rounded-lg border border-[var(--holo-border)] bg-[var(--holo-surface-sunken)] p-2 text-[11px]">
+                  <summary className="cursor-pointer font-semibold text-[var(--holo-text-muted)]">
                     解析尝试轨迹（{outcome.attempts.length}）
                   </summary>
                   <ul className="mt-1.5 space-y-1">
                     {outcome.attempts.map((a: any, i: number) => (
-                      <li key={i} className="flex items-start gap-1.5 text-[#777]">
-                        <span className={a.success ? "text-emerald-600" : "text-[#c20c0c]"}>
+                      <li key={i} className="flex items-start gap-1.5 text-[var(--holo-text-muted)]">
+                        <span className={a.success ? "text-emerald-600" : "text-[var(--holo-red)]"}>
                           {a.success ? "✓" : "✗"}
                         </span>
                         <span className="min-w-0 break-words">

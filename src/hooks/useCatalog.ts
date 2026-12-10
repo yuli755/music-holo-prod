@@ -31,6 +31,10 @@ export function useCatalog(notify: (tone: ToastTone, text: string) => void) {
   const [searchScope, setSearchScope] = useState<SearchScope>("all");
   const [searchCounts, setSearchCounts] = useState<Record<string, number>>({});
   const [searchErrors, setSearchErrors] = useState<Record<string, string>>({});
+  /** 本次搜索结果中由本机缓存提供的平台（断网/弱网时用户需要知道数据不是实时的） */
+  const [cachedPlatforms, setCachedPlatforms] = useState<string[]>([]);
+  /** 当前榜单是否来自缓存 */
+  const [chartCached, setChartCached] = useState(false);
 
   const [artist, setArtist] = useState<(ArtistView & { hotSongs: RawPlatformTrack[] }) | null>(null);
   /** 歌手页页签：热门歌曲 / 专辑曲目（albumId 非空表示正在看某张专辑） */
@@ -44,6 +48,7 @@ export function useCatalog(notify: (tone: ToastTone, text: string) => void) {
     setError(null);
     const res = await catalogService.chartTracks(p, chartId);
     setListTracks(res.data);
+    setChartCached(!!res.cached);
     if (!res.ok) setError(res.error ?? null);
     setIsLoading(false);
   }, []);
@@ -96,6 +101,7 @@ export function useCatalog(notify: (tone: ToastTone, text: string) => void) {
         setListTracks(res.data.tracks);
         setSearchCounts(res.data.counts);
         setSearchErrors(res.data.errors);
+        setCachedPlatforms(res.data.cachedPlatforms ?? []);
       } else {
         notify("err", res.error?.title ?? "搜索失败");
       }
@@ -194,6 +200,8 @@ export function useCatalog(notify: (tone: ToastTone, text: string) => void) {
     searchScope,
     searchCounts,
     searchErrors,
+    cachedPlatforms,
+    chartCached,
     artist,
     artistTab,
     albumTracks,

@@ -7,6 +7,9 @@
  *    与曲目时长比对。可拦截音源返回了另一首歌的直链。
  */
 
+// 相对导入：本模块会被 Node 单测直接加载，@/ 别名在 Node 下无法解析
+import { fetchRetry } from "./httpRetry.ts";
+
 export interface RealSongInfo {
   id: string;
   name: string;
@@ -42,14 +45,27 @@ export function titlesMatch(a: string, b: string): boolean {
 export async function fetchNeteaseSongInfo(id: string): Promise<RealSongInfo | null> {
   if (cache.has(id)) return cache.get(id) ?? null;
   try {
-    const res = await fetch(`https://music.163.com/api/song/detail?ids=%5B${encodeURIComponent(id)}%5D`, {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
-        Referer: "https://music.163.com/",
+    /**
+     * 必须走 fetchRetry 而不是原生 fetch。
+     *
+     * 原因：App 内页面运行在 WebView 里，直接 fetch music.163.com 会被 CORS 拦截，
+     * 请求静默失败 → 返回 null。而元数据补全（trackNormalize）依赖这里的回查，
+     * 一旦失败，缺时长/缺歌手的曲目在 App 内永远补不上。
+     * fetchRetry 在原生环境会自动切 CapacitorHttp 发请求，绕过 CORS 与防盗链。
+     */
+    const res = await fetchRetry(
+      `https://music.163.com/api/song/detail?ids=%5B${encodeURIComponent(id)}%5D`,
+      {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+          Referer: "https://music.163.com/",
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
       },
-      cache: "no-store",
-      signal: AbortSignal.timeout(5000),
-    });
+      { attempts: 2, baseDelayMs: 200, label: "identity" }
+    );
+    if (!res.ok) return null;
     const json = await res.json();
     const s = json?.songs?.[0];
     const info: RealSongInfo | null = s

@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Holo · 系统级页面</title>
+<link rel="stylesheet" href="proto.css">
+<style>
+/* ---------- 音质选择 ---------- */
+.q-list{padding:2px 0}
+.q-item{
+  display:flex;align-items:center;gap:11px;padding:13px 16px;
+  border-bottom:1px solid #f6f7fb;cursor:pointer;
+}
+.q-item:last-child{border-bottom:0}
+.q-item .info{flex:1;min-width:0}
+.q-item .nm{font-size:13px;font-weight:700;color:#1b1d2b}
+.q-item .sub{font-size:10.5px;color:#9a9dab;margin-top:3px}
+.q-item .tag{
+  font-size:8.5px;font-weight:800;padding:1.5px 6px;border-radius:5px;
+  background:linear-gradient(135deg,#ffd24a,#ff9a3d);color:#fff;margin-left:6px;
+  vertical-align:middle;
+}
+.q-item .tag.free{background:linear-gradient(135deg,#4ed6b8,#2a9d8f)}
+.q-item .tick{color:#ec4141;flex-shrink:0}
+.q-item .tick svg{width:17px;height:17px}
+.q-lock{color:#c8cbd8;flex-shrink:0}
+.q-lock svg{width:15px;height:15px}
+.q-head{
+  padding:14px 16px 10px;border-bottom:1px solid var(--line);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.q-head h4{margin:0;font-size:14.5px;font-weight:800}
+.q-head .src{
+  font-size:10px;color:#9a9dab;display:flex;align-items:center;gap:4px;
+}
+.q-head .src i{width:5px;height:5px;border-radius:50%;background:#10b981;display:block}
+/* 全部免费声明：本产品无会员墙、无试听限制 */
+.q-free-note{
+  display:flex;align-items:center;gap:7px;
+  margin:10px 16px 4px;padding:8px 10px;border-radius:10px;
+  background:#f0fbf7;border:1px solid #cdeee4;
+  font-size:10.5px;font-weight:600;color:#1f7a66;line-height:1.4;
+}
+.q-free-note svg{width:12px;height:12px;flex-shrink:0;color:#10b981}
+.q-tag{font-size:9px;font-weight:700;border-radius:6px;padding:2px 7px;flex-shrink:0}
+.q-tag.dev{background:#f2f4f9;color:#707487}
+.q-tag.none{background:#f6f7fb;color:#b6b9c8}
+
+/* ---------- 桌面歌词悬浮窗 ---------- */
+.app-bg{
+  position:absolute;inset:0;z-index:0;
+  background:linear-gradient(170deg,#f5f6fa,#e9ecf5 60%,#e4e8f2);
+}
+.app-bg .fake-top{
+  height:56px;background:#fff;border-bottom:1px solid #eceef5;
+  display:flex;align-items:center;padding:0 14px;font-size:12px;
+  color:#9a9dab;font-weight:600;
+}
+.app-bg .fake-body{padding:16px 14px;display:flex;flex-direction:column;gap:11px}
+.app-bg .fake-card{
+  height:74px;border-radius:13px;background:#fff;
+  box-shadow:0 1px 5px rgba(20,24,45,.06);
+}
+.app-bg .fake-card.big{height:118px;background:linear-gradient(140deg,#dfe6f7,#eef1fa)}
+
+.floating{
+  position:absolute;left:14px;right:14px;top:46%;
+  background:rgba(16,18,30,.82);
+  backdrop-filter:blur(22px) saturate(1.5);
+  border-radius:16px;padding:14px 16px 12px;
+  box-shadow:0 12px 40px rgba(0,0,0,.36),0 0 0 1px rgba(255,255,255,.10) inset;
+  z-index:5;
+}
+.floating .f-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.floating .f-song{font-size:10px;color:rgba(255,255,255,.42);font-weight:600}
+.floating .f-tools{display:flex;gap:11px;color:rgba(255,255,255,.36)}
+.floating .f-tools svg{width:12px;height:12px}
+.floating .f-line{
+  font-size:17px;font-weight:800;color:#fff;line-height:1.45;
+  text-shadow:0 0 20px rgba(140,180,255,.5);
+}
+.floating .f-next{font-size:12px;color:rgba(255,255,255,.38);margin-top:7px}
+.floating .f-bar{
+  margin-top:11px;height:2px;border-radius:2px;background:rgba(255,255,255,.14);position:relative;
+}
+.floating .f-bar i{
+  position:absolute;left:0;top:0;bottom:0;width:38%;border-radius:2px;
+  background:linear-gradient(90deg,#5b9dff,#a06bff);
+}
+
+/* ---------- 歌词海报 ---------- */
+.poster{
+  flex:1;display:flex;align-items:center;justify-content:center;padding:24px;
+  background:#12131c;
+}
+.poster-card{
+  width:100%;aspect-ratio:3/4.6;border-radius:16px;position:relative;overflow:hidden;
+  background:
+    radial-gradient(circle at 28% 20%,#ffb199 0%,transparent 44%),
+    radial-gradient(circle at 76% 30%,#ff6b9d 0%,transparent 48%),
+    radial-gradient(circle at 42% 82%,#7b6bff 0%,transparent 52%),
+    linear-gradient(158deg,#ff9d76,#c34aa0 52%,#4d5bd6);
+  box-shadow:0 20px 54px rgba(0,0,0,.5);
+  padding:26px 22px;display:flex;flex-direction:column;
+}
+.poster-card::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(150deg,rgba(255,255,255,.2),transparent 52%,rgba(0,0,0,.2));
+  pointer-events:none;
+}
+.poster-q{
+  position:relative;font-size:9.5px;color:rgba(255,255,255,.7);letter-spacing:.14em;
+  text-indent:.14em;margin-bottom:auto;z-index:1;
+}
+.poster-lines{position:relative;z-index:1;margin-bottom:auto}
+.poster-lines p{
+  font-size:15px;font-weight:700;color:#fff;line-height:1.95;
+  text-shadow:0 2px 16px rgba(0,0,0,.3);
+}
+.poster-lines p.dim{color:rgba(255,255,255,.55);font-weight:600}
+.poster-foot{
+  position:relative;z-index:1;display:flex;align-items:flex-end;justify-content:space-between;
+}
+.poster-foot .meta{font-size:10px;color:rgba(255,255,255,.78);line-height:1.6}
+.poster-foot .meta b{display:block;font-size:13px;font-weight:800;color:#fff;margin-bottom:3px}
+.poster-qr{
+  width:40px;height:40px;border-radius:6px;background:rgba(255,255,255,.9);
+  display:grid;place-items:center;flex-shrink:0;
+}
+.poster-qr svg{width:26px;height:26px;color:#1b1d2b}
+
+/* ---------- 通知栏 ---------- */
+.sys-bar{
+  flex-shrink:0;background:rgba(20,22,34,.96);padding:8px 14px;
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:10.5px;color:rgba(255,255,255,.72);font-variant-numeric:tabular-nums;
+}
+.sys-bar .icons{display:flex;gap:7px;align-items:center}
+.sys-bar .icons svg{width:12px;height:12px}
+
+.notif{
+  margin:12px;border-radius:16px;overflow:hidden;
+  background:rgba(30,33,48,.96);backdrop-filter:blur(20px);
+  box-shadow:0 10px 34px rgba(0,0,0,.4),0 0 0 1px rgba(255,255,255,.07) inset;
+}
+.notif-hd{
+  display:flex;align-items:center;gap:7px;padding:11px 14px 7px;
+  font-size:9.5px;color:rgba(255,255,255,.42);font-weight:600;
+}
+.notif-hd .dot{width:5px;height:5px;border-radius:50%;background:#ec4141}
+.notif-hd .time{margin-left:auto;font-weight:400}
+.notif-body{display:flex;align-items:center;gap:11px;padding:0 14px 11px}
+.notif-cov{
+  width:44px;height:44px;border-radius:9px;flex-shrink:0;
+  background:linear-gradient(140deg,#ffb199,#c34aa0);
+}
+.notif-info{flex:1;min-width:0}
+.notif-info .nt{font-size:12.5px;font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.notif-info .na{font-size:10.5px;color:rgba(255,255,255,.45);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.notif-bar{height:2px;background:rgba(255,255,255,.12);margin:0 14px}
+.notif-bar i{display:block;height:100%;width:38%;background:linear-gradient(90deg,#5b9dff,#a06bff)}
+.notif-ctrl{
+  display:flex;align-items:center;justify-content:space-around;
+  padding:9px 14px 12px;
+}
+.notif-ctrl button{
+  border:0;background:0;cursor:pointer;color:rgba(255,255,255,.62);
+  display:grid;place-items:center;padding:4px;
+}
+.notif-ctrl button.main{color:#fff}
+.notif-ctrl svg{width:17px;height:17px}
+.notif-ctrl .main svg{width:22px;height:22px}
+
+/* ---------- 锁屏 ---------- */
+.lock{
+  position:absolute;inset:0;
+  background:
+    radial-gradient(circle at 50% 22%,rgba(90,120,200,.24),transparent 56%),
+    linear-gradient(175deg,#0d1020,#07080f 62%,#040509);
+  display:flex;flex-direction:column;padding:0 18px 22px;
+}
+.lock .l-clock{
+  margin-top:64px;text-align:center;color:#fff;
+}
+.lock .l-clock .t{font-size:52px;font-weight:200;letter-spacing:-.03em;line-height:1}
+.lock .l-clock .d{font-size:11px;color:rgba(255,255,255,.44);margin-top:9px;letter-spacing:.1em}
+.lock .l-spacer{flex:1}
+.lock .l-play{
+  background:rgba(255,255,255,.06);backdrop-filter:blur(24px);
+  border-radius:22px;padding:17px;box-shadow:0 8px 30px rgba(0,0,0,.36);
+  border:1px solid rgba(255,255,255,.08);
+}
+.lock .l-top{display:flex;align-items:center;gap:12px}
+.lock .l-cov{
+  width:50px;height:50px;border-radius:11px;flex-shrink:0;
+  background:linear-gradient(140deg,#ffb199,#c34aa0);
+}
+.lock .l-info{flex:1;min-width:0}
+.lock .l-info .nt{font-size:13.5px;font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lock .l-info .na{font-size:11px;color:rgba(255,255,255,.44);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lock .l-prog{margin-top:14px;height:2.5px;border-radius:2px;background:rgba(255,255,255,.14);position:relative}
+.lock .l-prog i{position:absolute;left:0;top:0;bottom:0;width:38%;border-radius:2px;background:linear-gradient(90deg,#5b9dff,#a06bff)}
+.lock .l-times{display:flex;justify-content:space-between;margin-top:7px;font-size:9.5px;color:rgba(255,255,255,.34);font-variant-numeric:tabular-nums}
+.lock .l-ctrl{display:flex;align-items:center;justify-content:space-around;margin-top:15px}
+.lock .l-ctrl button{border:0;background:0;cursor:pointer;color:rgba(255,255,255,.66);display:grid;place-items:center}
+.lock .l-ctrl .main{
+  width:46px;height:46px;border-radius:50%;
+  background:rgba(255,255,255,.14);color:#fff;
+}
+.lock .l-ctrl svg{width:19px;height:19px}
+.lock .l-ctrl .main svg{width:21px;height:21px}
+.lock .l-bottom{
+  margin-top:16px;text-align:center;font-size:9.5px;color:rgba(255,255,255,.26);
+  letter-spacing:.1em;
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>系统级页面 · 第二批</h1>
+  <p class="lead">音质选择、桌面歌词悬浮窗、歌词海报、通知栏与锁屏控制。这些是「App 离开前台之后」的体验，之前完全没体现。</p>
+
+  <div class="section-title">音质 / 音源选择</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▲ 5G ▮▮▮ 82%</span></div>
+        <div class="body" style="filter:blur(1.5px);opacity:.5">
+          <div class="topbar"><div class="searchrow"><div class="logo">H</div><div class="searchbox"><input placeholder="搜索歌曲、歌手"></div></div></div>
+          <div class="card" style="margin-top:12px"><div class="card-hd"><h3>搜索结果</h3></div>
+            <div class="track"><span class="idx">01</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat wy">网易云</b><span class="name">晴天</span></span><span class="t2"><span class="txt">周杰伦</span></span></span></div>
+          </div>
+        </div>
+        <div class="sheet">
+          <div class="sheet-in" style="max-height:78%">
+            <div class="q-head">
+              <h4>选择音质</h4>
+              <span class="src"><i></i>Holo 多通道源</span>
+            </div>
+            <div class="sheet-bd" style="padding:0">
+              <div class="q-free-note">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m20 6-11 11-5-5"/></svg>
+                全部音质免费 · 不设会员墙 · 无试听限制
+              </div>
+              <div class="q-list">
+                <div class="q-item">
+                  <div class="info"><div class="nm">标准 128k<span class="tag free">省流量</span></div><div class="sub">约 1 MB / 首 · 移动网络推荐</div></div>
+                </div>
+                <div class="q-item">
+                  <div class="info"><div class="nm">高品质 320k</div><div class="sub">约 10 MB / 首 · 当前使用</div></div>
+                  <span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m20 6-11 11-5-5"/></svg></span>
+                </div>
+                <div class="q-item">
+                  <div class="info"><div class="nm">无损 FLAC<span class="tag free">免费</span></div><div class="sub">约 30 MB / 首 · WiFi 下体验最佳</div></div>
+                </div>
+                <div class="q-item">
+                  <div class="info"><div class="nm">Hi-Res 母带<span class="tag free">免费</span></div><div class="sub">约 60 MB / 首 · 需设备与耳机支持</div></div>
+                  <span class="q-tag dev">设备限制</span>
+                </div>
+                <div class="q-item">
+                  <div class="info"><div class="nm">杜比全景声<span class="tag free">免费</span></div><div class="sub">空间音频 · 该曲暂无此版本</div></div>
+                  <span class="q-tag none">该曲暂无</span>
+                </div>
+              </div>
+            </div>
+            <div class="sheet-ft">
+              <button>按网络自动选择：开</button>
+            </div>
+          </div>
+        </div>
+      </div></div>
+      <div class="ph-label">音质选择</div>
+    </div>
+
+    <!-- 桌面歌词悬浮窗 -->
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="app-bg">
+          <div class="fake-top">微信</div>
+          <div class="fake-body">
+            <div class="fake-card big"></div>
+            <div class="fake-card"></div>
+            <div class="fake-card"></div>
+            <div class="fake-card"></div>
+          </div>
+        </div>
+        <div class="floating">
+          <div class="f-top">
+            <span class="f-song">晴天 · 周杰伦</span>
+            <span class="f-tools">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </span>
+          </div>
+          <div class="f-line">故事的小黄花</div>
+          <div class="f-next">从出生那年就飘着</div>
+          <div class="f-bar"><i></i></div>
+        </div>
+      </div></div>
+      <div class="ph-label">桌面歌词悬浮窗（其他应用之上）</div>
+    </div>
+
+    <!-- 歌词海报 -->
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▲ 5G ▮▮▮ 82%</span></div>
+        <div class="poster">
+          <div class="poster-card">
+            <div class="poster-q">MUSIC HOLO</div>
+            <div class="poster-lines">
+              <p class="dim">从前从前 有个人爱你很久</p>
+              <p>故事的小黄花</p>
+              <p class="dim">从出生那年就飘着</p>
+            </div>
+            <div class="poster-foot">
+              <div class="meta">
+                <b>晴天</b>
+                周杰伦 · 叶惠美
+              </div>
+              <div class="poster-qr">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 3h7v7H3zm2 2v3h3V5zM14 3h7v7h-7zm2 2v3h3V5zM3 14h7v7H3zm2 2v3h3v-3z"/><path d="M14 14h2v2h-2zM18 14h3v2h-3zM14 18h2v3h-2zM18 18h3v3h-3z"/></svg>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div style="flex-shrink:0;padding:0 24px calc(env(safe-area-inset-bottom,0px) + 22px);display:flex;justify-content:space-around">
+          <button style="border:0;background:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:7px;color:rgba(255,255,255,.62);font-size:10px;font-family:inherit">
+            <span style="width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.08);display:grid;place-items:center">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4M12 2v13"/></svg>
+            </span>
+            保存图片
+          </button>
+          <button style="border:0;background:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:7px;color:rgba(255,255,255,.62);font-size:10px;font-family:inherit">
+            <span style="width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.08);display:grid;place-items:center">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>
+            </span>
+            分享
+          </button>
+          <button style="border:0;background:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:7px;color:rgba(255,255,255,.62);font-size:10px;font-family:inherit">
+            <span style="width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.08);display:grid;place-items:center">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>
+            </span>
+            换样式
+          </button>
+        </div>
+      </div></div>
+      <div class="ph-label">歌词海报</div>
+    </div>
+  </div>
+
+  <div class="section-title">通知栏 / 锁屏</div>
+  <p class="section-note">这两个是原生层体验，用户离开 App 后唯一能看到产品的地方。</p>
+  <div class="grid">
+    <!-- 通知栏 -->
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen" style="background:linear-gradient(180deg,#1a1d2e,#0d0f1a)">
+        <div class="status dark"><span>9:41</span><span>▲ 5G ▮▮▮ 82%</span></div>
+        <div style="flex:1;padding-top:8px;overflow:hidden">
+          <div class="sys-bar">
+            <span>9:41 周五 12月6日</span>
+            <span class="icons">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 20h3v-8H2zm5 0h3V8H7zm5 0h3V4h-3zm5 0h3v-6h-3z"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8 15.5a6 6 0 0 1 8 0"/><circle cx="12" cy="19" r="1" fill="currentColor"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="8" width="17" height="9" rx="2"/><path d="M21 11v3"/></svg>
+            </span>
+          </div>
+
+          <div class="notif">
+            <div class="notif-hd">
+              <span class="dot"></span>
+              <span>Music Holo</span>
+              <span class="time">正在播放</span>
+            </div>
+            <div class="notif-body">
+              <div class="notif-cov"></div>
+              <div class="notif-info">
+                <div class="nt">晴天</div>
+                <div class="na">周杰伦 · 叶惠美</div>
+              </div>
+            </div>
+            <div class="notif-bar"><i></i></div>
+            <div class="notif-ctrl">
+              <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11Z"/></svg></button>
+              <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 20 9 12l10-8zM6 5h2v14H6z"/></svg></button>
+              <button class="main"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+              <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4v16l10-8zM16 5h2v14h-2z"/></svg></button>
+              <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+            </div>
+          </div>
+
+          <div style="margin:8px 12px;border-radius:16px;background:rgba(30,33,48,.7);padding:13px 15px">
+            <div style="font-size:10px;color:rgba(255,255,255,.34);margin-bottom:6px">微信 · 2 条新消息</div>
+            <div style="font-size:11.5px;color:rgba(255,255,255,.62);line-height:1.55">晚上的聚会改到 8 点了，别忘了</div>
+          </div>
+        </div>
+      </div></div>
+      <div class="ph-label">通知栏播放控制</div>
+    </div>
+
+    <!-- 锁屏 -->
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="lock">
+          <div class="l-clock">
+            <div class="t">9:41</div>
+            <div class="d">12月6日 星期五</div>
+          </div>
+          <div class="l-spacer"></div>
+          <div class="l-play">
+            <div class="l-top">
+              <div class="l-cov"></div>
+              <div class="l-info">
+                <div class="nt">晴天</div>
+                <div class="na">周杰伦 · 叶惠美</div>
+              </div>
+            </div>
+            <div class="l-prog"><i></i></div>
+            <div class="l-times"><span>1:23</span><span>4:29</span></div>
+            <div class="l-ctrl">
+              <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11Z"/></svg></button>
+              <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 20 9 12l10-8zM6 5h2v14H6z"/></svg></button>
+              <button class="main"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+              <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4v16l10-8zM16 5h2v14h-2z"/></svg></button>
+              <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+            </div>
+          </div>
+          <div class="l-bottom">上滑解锁</div>
+        </div>
+      </div></div>
+      <div class="ph-label">锁屏播放控制</div>
+    </div>
+  </div>
+
+  <div class="section-title">这一批补的是什么</div>
+  <div class="grid" style="justify-content:flex-start">
+    <div class="annot" style="width:100%;max-width:1200px;padding-top:0">
+      <div class="annot-item">
+        <div class="k">音质选择：把「为什么放不出来」变成「换个档试试」</div>
+        <div class="v">五档音质带体积估算（1MB / 10MB / 30MB / 60MB），用户按流量和网速自己选。全部免费——面板顶部直接写明「不设会员墙」。不可用只剩两种：设备不支持、该曲没有此版本，用中性标签说明，不使用会员锁。</div>
+      </div>
+      <div class="annot-item">
+        <div class="k">桌面歌词：产品最独特的差异化</div>
+        <div class="v">悬浮在其他 App 之上，半透明毛玻璃，带当前句 + 下一句 + 进度。这比锁屏歌词更实用 —— 用户刷微信时也能看词。</div>
+      </div>
+      <div class="annot-item">
+        <div class="k">歌词海报：天然的传播入口</div>
+        <div class="v">三行歌词 + 曲目信息 + 二维码。保存成图片发朋友圈是真实场景，成本很低但用户很吃这套。</div>
+      </div>
+      <div class="annot-item">
+        <div class="k">通知栏 / 锁屏：离开 App 后的唯一触点</div>
+        <div class="v">两个都按系统规范做：通知栏五个动作（收藏/上一首/播放/下一首/关闭），锁屏四个动作 + 进度。锁屏刻意不用毛玻璃背景，用纯渐变更贴近系统样式。</div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

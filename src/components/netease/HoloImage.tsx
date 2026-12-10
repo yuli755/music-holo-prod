@@ -99,7 +99,7 @@ export default function HoloImage({
   const currentSrc = useDirectFallback ? secureImageUrl(src) : proxiedCover(src);
 
   return (
-    <span className={`block overflow-hidden ${wrapperClassName}`} style={{ background: gradientOf(alt) }}>
+    <span className={`holo-cover block overflow-hidden ${wrapperClassName}`} style={{ background: gradientOf(alt) }}>
       <Image
         key={useDirectFallback ? `direct:${currentSrc}` : `proxied:${currentSrc}`}
         src={currentSrc}

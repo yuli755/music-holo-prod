@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* 深色变体绑定到 [data-holo-scheme="dark"]，而不是 prefers-color-scheme。
+   原因：深色目前是「分阶段验收」状态，由 ?scheme=dark 显式开启；
+   跟随系统要等全部字面色值转换完再打开（见 docs/plans/2026-12-06-dark-mode-plan.md）。 */
+@custom-variant dark (&:where([data-holo-scheme="dark"], [data-holo-scheme="dark"] *));
+
 /* ==========================================================================
    Music Holo · Design System (Unified)
    网易云信息架构 × 全息投影仪式感
@@ -8,7 +13,11 @@
 /* ---- Design tokens ---- */
 :root {
   color-scheme: light;
-  --holo-red: #c20c0c;
+  /* 主题基础色：由 :root[data-holo-theme] 覆盖，--holo-red 再基于它派生。
+     分层的原因：深色主题下要把基础色提亮一档才能当文字色，
+     如果直接覆盖 --holo-red 就会丢掉用户选的主题色相。 */
+  --holo-red-base: #c20c0c;
+  --holo-red: var(--holo-red-base);
   --holo-red-bright: #e8343f;
   --holo-secondary: #e84b61;
   --holo-glow: #ff6588;
@@ -16,6 +25,49 @@
   --holo-violet: #9872ff;
   --holo-ink: #101321;
   --holo-muted: #8c8fa2;
+  /* 可访问性文字令牌：白底对比度 ≥ 4.5:1（WCAG AA 正文）
+     --holo-text-muted 4.90:1 —— 歌手/专辑、时长、序号、辅助说明。
+     旧值 #9a9dab(2.70) / #b6b9c6(1.95) / #c3c6d4(1.70) 均不达标。 */
+  --holo-text-muted: #6b7085;
+  --holo-text-strong: #222536;
+
+  /* ---- 语义表面 / 边框令牌（为深色模式铺路） ----
+     目的：把组件里的字面色值收敛到这几个语义槽位，深色模式只需在这里覆盖一次。
+     目前全部映射到现有亮色值，**视觉零变化**；深色覆盖块写在
+     [data-holo-scheme="dark"] 里，等转换完成后再开启。
+     分批转换进度记录在 project-documentation/docs/plans/2026-12-06-dark-mode-plan.md。 */
+  --holo-surface: #ffffff;              /* 卡片 / 列表行底色 */
+  --holo-surface-sunken: #fafbff;       /* 表头、表尾、次级区块 */
+  --holo-surface-hover: #f6f7fb;
+  --holo-surface-active: #fff5f6;       /* 正在播放的行 */
+  --holo-border: #edf0f5;
+  --holo-divider: #f0f1f5;
+  --holo-text-subtle: #8d91a2;          /* 空态图标、占位 */
+  --holo-surface-blur: rgba(250, 251, 255, 0.95); /* 顶栏 / 播放条 / 导航的半透明底 */
+  --holo-tooltip: #191b2a;                        /* 拖动预览等「反相」浮层底 */
+
+  /* 品牌浅底色阶：把「红色混白」的参数收敛到令牌里。
+     深色下「红混白」会变成一块浅紫药丸，必须改为「红混透明」。 */
+  --holo-tint-5: color-mix(in srgb, var(--holo-red) 5%, white);
+  --holo-tint-7: color-mix(in srgb, var(--holo-red) 7%, white);
+  --holo-tint-8: color-mix(in srgb, var(--holo-red) 8%, white);
+  --holo-tint-9: color-mix(in srgb, var(--holo-red) 9%, white);
+  --holo-tint-10: color-mix(in srgb, var(--holo-red) 10%, white);
+  --holo-tint-12: color-mix(in srgb, var(--holo-red) 12%, white);
+
+  /* 平台品牌色：仅用于「当文字色 / 浅底色」的场景（徽标底仍用平台原色）。
+     值必须与 src/lib/platforms.ts 的 color 字段一致，改一处要同步另一处。 */
+  --holo-plat-netease: #c20c0c;
+  --holo-plat-qq: #31c27c;
+  --holo-plat-kugou: #2f80ed;
+  --holo-plat-kuwo: #e8a317;
+  --holo-plat-migu: #ff6a00;
+  --holo-plat-bilibili: #fb7299;
+  --holo-plat-qs: #8a2be2;
+
+  /* 移动端底部导航总高（含安全区）。定义在 :root，
+     播放条用 bottom: var(--holo-mobile-nav-h) 对齐，两者永不重叠。 */
+  --holo-mobile-nav-h: calc(3.5rem + env(safe-area-inset-bottom, 0px));
   --holo-glass: rgba(255, 255, 255, 0.78);
   --holo-shadow: 0 18px 48px rgba(25, 30, 60, 0.09);
   --holo-shadow-hover: 0 22px 54px rgba(48, 42, 95, 0.16);
@@ -25,25 +77,155 @@
 }
 
 :root[data-holo-theme="crimson"] {
-  --holo-red: #c20c0c;
+  --holo-red-base: #c20c0c;
   --holo-secondary: #e84b61;
   --holo-glow: #ff6588;
   --holo-cyan: #42d9ff;
   --holo-violet: #9872ff;
 }
 :root[data-holo-theme="prism"] {
-  --holo-red: #6553d8;
+  --holo-red-base: #6553d8;
   --holo-secondary: #42bde8;
   --holo-glow: #9a7bff;
   --holo-cyan: #42d9ff;
   --holo-violet: #9872ff;
 }
 :root[data-holo-theme="aurora"] {
-  --holo-red: #138b80;
+  --holo-red-base: #138b80;
   --holo-secondary: #39c9b8;
   --holo-glow: #58d8d2;
   --holo-cyan: #42e1d2;
   --holo-violet: #678dff;
+}
+
+/* ==========================================================================
+   深色模式（分阶段，默认不启用）
+   --------------------------------------------------------------------------
+   只有在 <html data-holo-scheme="dark"> 时生效。当前没有任何代码自动加这个属性，
+   所以线上仍是亮色 —— 这是刻意的：组件里还有约 1000 处字面色值没转换，
+   提前开启会得到「一半黑一半白」的界面。
+
+   转换进度与剩余清单见 project-documentation/docs/plans/2026-12-06-dark-mode-plan.md。
+   预览方式：地址加 ?scheme=dark（dev 辅助，见 app/page.tsx）。
+
+   取值依据：
+   - 不用纯黑：OLED 滚动有拖影，且卡片与页面无法分层
+   - 主色提亮一档：#c20c0c 在黑底只有 2.2:1，改用 #ff5f6d（6.87:1）
+   ========================================================================== */
+:root[data-holo-scheme="dark"] {
+  color-scheme: dark;
+
+  /* 从主题基础色混入 55% 白：三个主题实测对比度均 ≥5.5:1（深色底 #1b1f31）。
+     保留色相意味着用户选的「深空棱镜」在深色下仍是紫色，不会一律变成红。 */
+  --holo-red: color-mix(in srgb, var(--holo-red-base) 55%, white);
+  --holo-red-bright: color-mix(in srgb, var(--holo-red-base) 42%, white);
+  --holo-secondary: color-mix(in srgb, var(--holo-red-base) 48%, white);
+
+  --holo-text-strong: #eef0f8;
+  --holo-text-muted: #a9adc0;      /* 在 #101321 上 7.50:1 */
+  /* 占位/提示文字也承载信息（「还没有歌单，点击上方创建」），
+     所以同样按 4.5:1 取色：在 surface / hover / sunken 三种深底上均 ≥4.6。 */
+  --holo-text-subtle: #8b91a8;
+
+  --holo-surface: #1b1f31;
+  --holo-surface-sunken: #161a2a;
+  --holo-surface-hover: #232840;
+  --holo-surface-active: #2a1c26;
+
+  --holo-border: #2b3149;
+  --holo-divider: #262c44;
+  --holo-surface-blur: rgba(22, 26, 42, 0.95);
+  --holo-tooltip: #2f3550; /* 浮层始终深底白字；深色下用「抬升一级」的深蓝而非反相成浅色 */
+
+  /* 品牌浅底：深色下改为「红混透明」，保持同一色相但不提亮底色 */
+  --holo-tint-5: color-mix(in srgb, var(--holo-red) 12%, transparent);
+  --holo-tint-7: color-mix(in srgb, var(--holo-red) 16%, transparent);
+  --holo-tint-8: color-mix(in srgb, var(--holo-red) 18%, transparent);
+  --holo-tint-9: color-mix(in srgb, var(--holo-red) 20%, transparent);
+  --holo-tint-10: color-mix(in srgb, var(--holo-red) 22%, transparent);
+  --holo-tint-12: color-mix(in srgb, var(--holo-red) 26%, transparent);
+
+  /* 平台品牌色在深色底上提亮：原色当文字只有 2.2~2.6:1。
+     统一混入 45% 白色，保持色相可辨、对比度达标（均 ≥4.5:1）。 */
+  --holo-plat-netease: color-mix(in srgb, #c20c0c 55%, white);
+  --holo-plat-qq: color-mix(in srgb, #31c27c 78%, white);
+  --holo-plat-kugou: color-mix(in srgb, #2f80ed 78%, white);
+  --holo-plat-kuwo: color-mix(in srgb, #e8a317 82%, white);
+  --holo-plat-migu: color-mix(in srgb, #ff6a00 74%, white);
+  --holo-plat-bilibili: color-mix(in srgb, #fb7299 80%, white);
+  --holo-plat-qs: color-mix(in srgb, #8a2be2 72%, white);
+
+  --holo-glass: rgba(22, 26, 42, 0.82);
+  --holo-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+  --holo-shadow-hover: 0 22px 54px rgba(0, 0, 0, 0.55);
+}
+
+:root[data-holo-scheme="dark"] .holo-page-shell {
+  background:
+    radial-gradient(ellipse at 5% 12%, color-mix(in srgb, var(--holo-cyan) 10%, transparent), transparent 31%),
+    radial-gradient(ellipse at 96% 7%, color-mix(in srgb, var(--holo-glow) 12%, transparent), transparent 30%),
+    linear-gradient(180deg, #101321 0%, #0c0e1a 55%, #0e101c 100%);
+}
+
+:root[data-holo-scheme="dark"] .holo-card {
+  border-color: rgba(255, 255, 255, 0.06);
+  background: var(--holo-surface);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+}
+
+/* 深色下大面积浅色封面会"发光"，统一压暗 14%；只压图片，不压占位渐变 */
+:root[data-holo-scheme="dark"] .holo-cover > img {
+  filter: brightness(0.86);
+}
+
+:root[data-holo-scheme="dark"] html,
+:root[data-holo-scheme="dark"] body {
+  background: #0c0e1a;
+  color: var(--holo-text-strong);
+}
+
+/* --------------------------------------------------------------------------
+   状态色（rose / amber / emerald / sky）的深色映射
+   --------------------------------------------------------------------------
+   这些是「成功 / 警告 / 错误 / 信息」四类语义色，全仓库约 80 处
+   （bg-xx-50 浅底 + text-xx-700 深字 + border-xx-200）。
+   浅底深字在深色主题下会变成四块刺眼的白斑，因此在这里集中覆盖，
+   而不是逐文件加 dark: 变体 —— 一处维护、行为一致。
+
+   只在 [data-holo-scheme="dark"] 下生效，亮色不受影响。
+   -------------------------------------------------------------------------- */
+:root[data-holo-scheme="dark"] {
+  /* 红 · 错误 / 失败 */
+  & .bg-rose-50 { background-color: color-mix(in srgb, #f43f5e 13%, transparent); }
+  & .bg-rose-100 { background-color: color-mix(in srgb, #f43f5e 20%, transparent); }
+  & .border-rose-200 { border-color: color-mix(in srgb, #f43f5e 32%, transparent); }
+  & .text-rose-700 { color: #fda4af; }
+  & .text-rose-800 { color: #fecdd3; }
+
+  /* 琥珀 · 警告 / 降级 */
+  & .bg-amber-50 { background-color: color-mix(in srgb, #f59e0b 13%, transparent); }
+  & .bg-amber-100 { background-color: color-mix(in srgb, #f59e0b 20%, transparent); }
+  & .border-amber-200 { border-color: color-mix(in srgb, #f59e0b 32%, transparent); }
+  & .text-amber-700 { color: #fcd34d; }
+  & .text-amber-800 { color: #fde68a; }
+  & .text-amber-900 { color: #fef3c7; }
+
+  /* 翠绿 · 成功 / 可用 */
+  & .bg-emerald-50 { background-color: color-mix(in srgb, #10b981 13%, transparent); }
+  & .border-emerald-200 { border-color: color-mix(in srgb, #10b981 32%, transparent); }
+  & .text-emerald-700 { color: #6ee7b7; }
+  & .text-emerald-800 { color: #a7f3d0; }
+
+  /* 天蓝 · 信息 */
+  & .bg-sky-50 { background-color: color-mix(in srgb, #0ea5e9 13%, transparent); }
+  & .border-sky-200 { border-color: color-mix(in srgb, #0ea5e9 32%, transparent); }
+  & .text-sky-700 { color: #7dd3fc; }
+  & .text-sky-800 { color: #bae6fd; }
+
+  /* 紫 · 音源 / 脚本相关 */
+  & .bg-violet-50 { background-color: color-mix(in srgb, #8b5cf6 14%, transparent); }
+  & .text-violet-700 { color: #c4b5fd; }
+  & .bg-indigo-50 { background-color: color-mix(in srgb, #6366f1 14%, transparent); }
 }
 
 * { box-sizing: border-box; }
@@ -67,9 +249,16 @@ body {
   background-attachment: fixed;
 }
 
+/* 选区跟随主题色；深色下不能沿用浅色的「红底深红字」——
+   rgba(194,12,12,.18) 叠在 #1b1f31 上是 (57,28,42)，配 #771015 只有 1.36:1，
+   选中后文字反而消失。深色改为「提亮主题色半透明底 + 正文色」。 */
 ::selection {
-  background: rgba(194, 12, 12, 0.18);
+  background: color-mix(in srgb, var(--holo-red) 18%, transparent);
   color: #771015;
+}
+:root[data-holo-scheme="dark"] ::selection {
+  background: color-mix(in srgb, var(--holo-red) 35%, transparent);
+  color: var(--holo-text-strong);
 }
 
 :focus-visible {

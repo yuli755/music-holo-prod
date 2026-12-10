@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Holo · 复刻取舍：对比页 / 音质全免费 / 关于承诺</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{
+  background:#131316;padding:30px 20px 70px;
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  color:#fff;
+}
+.wrap{max-width:1500px;margin:0 auto}
+h1{font-size:20px;margin-bottom:6px;letter-spacing:-.02em}
+.lead{font-size:12.5px;color:rgba(255,255,255,.42);margin-bottom:8px;line-height:1.7;max-width:860px}
+.lead b{color:rgba(255,255,255,.78)}
+.row{display:flex;flex-wrap:wrap;gap:26px;justify-content:center;align-items:flex-start;margin-top:26px}
+
+/* ========== 设备框 390 × 844 ========== */
+.phone{
+  width:390px;background:#000;border-radius:44px;padding:10px;
+  box-shadow:0 26px 70px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.09) inset;
+  position:relative;flex-shrink:0;
+}
+.screen{
+  border-radius:36px;overflow:hidden;height:844px;
+  display:flex;flex-direction:column;position:relative;background:#000;
+}
+.island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:110px;height:32px;background:#000;border-radius:20px;z-index:100}
+.caption{text-align:center;font-size:12px;font-weight:700;color:rgba(255,255,255,.62);margin-top:13px}
+
+/* 状态栏 */
+.sbar{
+  height:52px;display:flex;align-items:flex-end;justify-content:space-between;
+  padding:0 26px 8px;font-size:15px;font-weight:600;flex-shrink:0;z-index:60;position:relative;
+}
+.sbar .r{display:flex;align-items:center;gap:6px;font-size:13px;color:rgba(255,255,255,.9)}
+.sbar svg{width:16px;height:12px}
+.sbar.light{color:#1b1d2b}
+.sbar.light .r{color:#3d4053}
+
+/* ==================== 屏 1：对比页 ==================== */
+.c-nav{
+  display:flex;align-items:center;gap:8px;padding:0 14px 8px;flex-shrink:0;position:relative;z-index:60;
+}
+.c-nav .chev{width:32px;height:32px;display:grid;place-items:center;color:rgba(255,255,255,.9);border:0;background:0;cursor:pointer}
+.c-nav .chev svg{width:23px;height:23px}
+.c-nav .t{flex:1;text-align:center;font-size:15.5px;font-weight:800;padding-right:32px}
+.c-scroll{flex:1;overflow-y:auto;scrollbar-width:none;padding:2px 0 12px}
+.c-scroll::-webkit-scrollbar{display:none}
+
+.hero{
+  margin:2px 14px 8px;border-radius:13px;padding:12px 14px;
+  background:
+    radial-gradient(120% 140% at 0% 0%,rgba(194,12,12,.24),transparent 58%),
+    radial-gradient(120% 140% at 100% 100%,rgba(152,114,255,.2),transparent 60%),
+    #17171c;
+  border:1px solid rgba(255,255,255,.07);
+}
+.hero .q{font-size:12px;font-weight:700;line-height:1.56;color:rgba(255,255,255,.94)}
+.hero .by{font-size:9.5px;color:rgba(255,255,255,.38);margin-top:6px;letter-spacing:.02em}
+
+.k-hd{
+  display:flex;align-items:center;gap:7px;padding:8px 16px 3px;
+  font-size:10.5px;font-weight:800;color:rgba(255,255,255,.56);letter-spacing:.04em;
+}
+.k-hd i{width:6px;height:6px;border-radius:2px;flex-shrink:0}
+.k-hd .red{background:#ff5f6d}
+.k-hd .white{background:rgba(255,255,255,.72)}
+.k-hd .green{background:#7ee787}
+.k-hd .hint{margin-left:auto;font-size:8.5px;font-weight:600;color:rgba(255,255,255,.26);letter-spacing:0}
+
+.cmp-hd{
+  display:flex;align-items:center;padding:2px 16px 3px;
+  font-size:8.5px;font-weight:700;color:rgba(255,255,255,.26);letter-spacing:.05em;
+}
+.cmp-hd .n{flex:1}
+.cmp-hd .c{width:68px;text-align:center}
+.cmp-hd .c.hl{color:rgba(126,231,135,.66)}
+
+.cmp-row{
+  display:flex;align-items:center;padding:0 16px;height:26px;
+  border-bottom:1px solid rgba(255,255,255,.045);
+}
+.cmp-row:last-child{border-bottom:0}
+.cmp-row .n{flex:1;min-width:0;font-size:11.5px;color:rgba(255,255,255,.84);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmp-row .n em{font-style:normal;color:rgba(255,255,255,.4);font-size:9.5px;margin-left:5px}
+.cmp-row .c{width:68px;display:flex;justify-content:center}
+.pill{font-size:9px;font-weight:800;border-radius:6px;padding:2px 9px;line-height:1.5}
+.pill.bad{color:rgba(255,122,134,.88);background:rgba(255,80,96,.08);border:1px solid rgba(255,80,96,.16)}
+.pill.good{color:rgba(126,231,135,.96);background:rgba(126,231,135,.09);border:1px solid rgba(126,231,135,.2)}
+.pill.same{color:rgba(255,255,255,.6);background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.09)}
+.pill.plus{color:#0c2a14;background:#7ee787;border:1px solid #7ee787}
+
+/* 底部导航 */
+.hnav{
+  height:66px;flex-shrink:0;display:flex;align-items:center;justify-content:space-around;
+  background:#000;border-top:1px solid rgba(255,255,255,.055);padding-bottom:10px;position:relative;z-index:60;
+}
+.hnav button{
+  border:0;background:0;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:3px;font-size:14px;font-weight:600;
+  color:rgba(255,255,255,.42);flex:1;
+}
+.hnav button.on{color:#fff;font-size:16px;font-weight:800}
+.hnav button svg{width:20px;height:20px}
+.hnav .avatar{
+  width:32px;height:32px;border-radius:50%;
+  background:linear-gradient(140deg,#2a4a6a,#0d1a2a);border:1.5px solid rgba(255,255,255,.2);
+}
+.home-ind{position:absolute;left:50%;bottom:7px;transform:translateX(-50%);width:124px;height:4.5px;border-radius:3px;background:rgba(255,255,255,.9);z-index:70}
+
+/* ==================== 屏 2：音质面板 ==================== */
+.stage{background:#0a0b10}
+.blur-bg{position:absolute;inset:0;z-index:0;overflow:hidden}
+.blur-bg .disc{
+  position:absolute;left:50%;top:230px;width:250px;height:250px;margin-left:-125px;border-radius:50%;
+  background:
+    radial-gradient(circle at 50% 50%,#0c0d13 0 24%,transparent 25%),
+    repeating-radial-gradient(circle at 50% 50%,#191b22 0 2px,#101218 2px 4px);
+}
+.blur-bg .disc::after{
+  content:"";position:absolute;inset:58px;border-radius:50%;
+  background:radial-gradient(circle at 36% 30%,#ff9ec0 0%,#d4143a 40%,#8a1f5c 100%);
+  filter:saturate(1.1);
+}
+.blur-bg .glow{
+  position:absolute;left:-20%;top:-10%;width:140%;height:70%;filter:blur(70px);opacity:.5;
+  background:radial-gradient(circle at 30% 40%,rgba(210,60,110,.5),transparent 60%),
+             radial-gradient(circle at 70% 30%,rgba(120,80,255,.4),transparent 60%);
+}
+.veil{position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(4,5,8,.42),rgba(4,5,8,.7) 46%,rgba(4,5,8,.92))}
+.stage-top{position:relative;z-index:10;text-align:center;padding-top:18px}
+.stage-top .n{font-size:15px;font-weight:700;color:rgba(255,255,255,.9)}
+.stage-top .a{font-size:11px;color:rgba(255,255,255,.4);margin-top:4px}
+
+.sheet-dark{
+  position:absolute;left:0;right:0;bottom:0;z-index:40;
+  background:#1b1b20;border-radius:24px 24px 0 0;
+  box-shadow:0 -14px 44px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.05) inset;
+  padding:10px 0 26px;
+}
+.grab{width:36px;height:4px;border-radius:2px;background:rgba(255,255,255,.18);margin:0 auto 14px}
+.sh-hd{display:flex;align-items:center;gap:9px;padding:0 18px 8px}
+.sh-hd h4{font-size:16px;font-weight:800;letter-spacing:-.01em}
+.free-badge{
+  font-size:9.5px;font-weight:800;color:#0c2a14;background:#7ee787;
+  border-radius:7px;padding:2.5px 8px;letter-spacing:.02em;
+}
+.sh-note{
+  margin:2px 18px 12px;padding:8px 10px;border-radius:10px;
+  background:rgba(126,231,135,.07);border:1px solid rgba(126,231,135,.16);
+  font-size:10px;line-height:1.55;color:rgba(126,231,135,.86);
+}
+.ql{padding:0 18px}
+.qi{
+  display:flex;align-items:center;gap:10px;padding:11px 0;
+  border-bottom:1px solid rgba(255,255,255,.06);
+}
+.qi:last-child{border-bottom:0}
+.qi .in{flex:1;min-width:0}
+.qi .nm{font-size:13px;font-weight:700;color:rgba(255,255,255,.92);display:flex;align-items:center;gap:6px}
+.qi .sub{font-size:10px;color:rgba(255,255,255,.34);margin-top:3px}
+.qi .fr{
+  font-size:9px;font-weight:800;color:rgba(126,231,135,.96);
+  background:rgba(126,231,135,.1);border:1px solid rgba(126,231,135,.2);
+  border-radius:6px;padding:2px 7px;flex-shrink:0;
+}
+.qi .tick{color:#7ee787;flex-shrink:0;display:none}
+.qi .tick svg{width:17px;height:17px}
+.qi.on .nm{color:#fff}
+.qi.on .tick{display:grid;place-items:center}
+.qi.on{position:relative}
+.qi.on .nm::after{
+  content:"当前";font-size:8.5px;font-weight:700;color:rgba(255,255,255,.5);
+  background:rgba(255,255,255,.08);border-radius:5px;padding:1px 5px;
+}
+.cur-hint{
+  font-size:9px;color:rgba(255,255,255,.3);margin:10px 18px 0;line-height:1.5;
+}
+.auto-row{
+  display:flex;align-items:center;justify-content:space-between;
+  margin:12px 18px 0;padding-top:12px;border-top:1px solid rgba(255,255,255,.06);
+  font-size:11.5px;color:rgba(255,255,255,.72);
+}
+.toggle{width:38px;height:22px;border-radius:11px;background:#7ee787;position:relative;flex-shrink:0}
+.toggle::after{content:"";position:absolute;top:2px;left:18px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+
+/* ==================== 屏 3：关于·承诺（浅色） ==================== */
+.screen.lt{background:#f7f8fc}
+.ab-head{display:flex;align-items:center;gap:12px;padding:4px 18px 10px}
+.ab-logo{
+  width:46px;height:46px;border-radius:13px;flex-shrink:0;
+  background:linear-gradient(135deg,#c20c0c,#9872ff);
+  display:grid;place-items:center;color:#fff;font-size:21px;font-weight:900;
+  box-shadow:0 8px 22px rgba(194,12,12,.28);
+}
+.ab-head .tx{flex:1;min-width:0}
+.ab-head .tx b{display:block;font-size:15.5px;font-weight:800;color:#1b1d2b}
+.ab-head .tx span{display:block;font-size:10.5px;color:#9a9dab;margin-top:4px}
+.ab-head .ver{
+  font-size:9.5px;font-weight:700;color:#707487;background:#eef0f6;
+  border-radius:7px;padding:3px 8px;flex-shrink:0;
+}
+.ab-card{background:#fff;border-radius:15px;margin:0 12px 12px;box-shadow:0 2px 10px rgba(27,29,43,.06);overflow:hidden}
+.ab-card .hd{padding:11px 15px 7px;font-size:12.5px;font-weight:800;color:#1b1d2b;display:flex;align-items:center;gap:6px}
+.ab-card .hd i{width:6px;height:6px;border-radius:2px;background:#10b981}
+.promise{display:flex;align-items:flex-start;gap:10px;padding:8px 15px;border-top:1px solid #f6f7fb}
+.promise .ic{width:26px;height:26px;border-radius:8px;background:#eefaf5;color:#10b981;display:grid;place-items:center;flex-shrink:0}
+.promise .ic svg{width:13px;height:13px}
+.promise .tx{flex:1;min-width:0}
+.promise .tx b{display:block;font-size:12px;font-weight:700;color:#1b1d2b}
+.promise .tx span{display:block;font-size:9.5px;color:#9a9dab;margin-top:2px;line-height:1.45}
+.promise .ok{font-size:9px;font-weight:800;color:#0d8f68;background:#e7f8f1;border-radius:6px;padding:2px 7px;flex-shrink:0;margin-top:2px}
+.never{display:flex;align-items:center;gap:9px;padding:8px 15px;border-top:1px solid #f6f7fb}
+.never .x{width:20px;height:20px;border-radius:50%;background:#fff1f3;color:#e11d48;display:grid;place-items:center;font-size:11px;font-weight:900;flex-shrink:0}
+.never .tx b{font-size:11.5px;font-weight:600;color:#3d4053}
+.never .tx span{font-size:9.5px;color:#b6b9c8;margin-left:6px}
+.ab-links{display:flex;align-items:center;justify-content:center;gap:0;margin:0 0 6px;font-size:9.5px;color:#9a9dab}
+.ab-links span{padding:0 10px;position:relative}
+.ab-links span+span::before{
+  content:"";position:absolute;left:0;top:50%;width:1px;height:9px;margin-top:-4.5px;background:#e4e6ef;
+}
+.ab-run{display:flex;align-items:center;justify-content:space-between;padding:7px 15px;border-top:1px solid #f6f7fb;font-size:10.5px;color:#707487}
+.ab-run b{font-weight:600;color:#3d4053}
+.ab-run .st{font-size:9px;font-weight:700;color:#0d8f68;background:#e7f8f1;border-radius:5px;padding:1.5px 6px}
+.ab-foot{text-align:center;font-size:9px;color:#b6b9c8;padding:2px 24px 0;line-height:1.55}
+
+/* 说明列 */
+.side{width:330px;flex-shrink:0;padding-top:6px}
+.side h2{font-size:14px;margin:0 0 12px;letter-spacing:-.01em;color:#fff}
+.side .it{background:#1b1b21;border-radius:12px;padding:12px 14px;margin-bottom:10px;border-left:3px solid #7ee787}
+.side .it.red{border-left-color:#ff5f6d}
+.side .it.blue{border-left-color:#42d9ff}
+.side .it b{display:block;font-size:11.5px;font-weight:800;color:rgba(255,255,255,.9);margin-bottom:4px}
+.side .it span{display:block;font-size:10.5px;line-height:1.62;color:rgba(255,255,255,.42)}
+.side .it span .k,.side .it span .r{display:inline;font-size:inherit;line-height:inherit}
+.side .it .k{color:#7ee787;font-weight:700}
+.side .it .r{color:#ff8b96;font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>复刻取舍：去商业化后的三页</h1>
+  <p class="lead">
+    立项原因不是「做一个网易云」，而是<b>受不了它的广告、限时试听和会员墙</b>。所以这组图回答三件事：和网易云到底差在哪、音质为什么全部免费、App 里怎么把承诺说清楚。
+  </p>
+
+  <div class="row">
+    <!-- ============ 屏 1：对比页 ============ -->
+    <div>
+      <div class="phone"><div class="island"></div>
+        <div class="screen home">
+          <div class="sbar">
+            <span>20:31</span>
+            <span class="r">
+              <svg viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="4.5" width="3" height="7.5" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1" opacity=".4"/></svg>
+              <b style="font-size:12px">5G</b>
+              <svg viewBox="0 0 24 14" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1" y="1" width="19" height="12" rx="3"/><rect x="3" y="3" width="13" height="8" rx="1.6" fill="currentColor" stroke="none"/><path d="M22 5v4"/></svg>
+              <span style="font-size:12px">39</span>
+            </span>
+          </div>
+
+          <div class="c-nav">
+            <button class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
+            <span class="t">和网易云有什么不同</span>
+          </div>
+
+          <div class="c-scroll">
+            <div class="hero">
+              <div class="q">“我不喜欢网易云的弹窗广告、限时试听和各种限制，所以才做这个 App。不是全盘复刻，是只留下好用的部分。”</div>
+              <div class="by">— 立项原因</div>
+            </div>
+
+            <div class="k-hd"><i class="red"></i>这些去掉了<span class="hint">变现用的功能，一律不做</span></div>
+            <div class="cmp-hd"><span class="n">对比项</span><span class="c">网易云</span><span class="c hl">Music Holo</span></div>
+            <div class="cmp-row"><span class="n">开屏广告 / 信息流广告</span><span class="c"><b class="pill bad">有</b></span><span class="c"><b class="pill good">无</b></span></div>
+            <div class="cmp-row"><span class="n">VIP 横幅与会员弹窗</span><span class="c"><b class="pill bad">有</b></span><span class="c"><b class="pill good">无</b></span></div>
+            <div class="cmp-row"><span class="n">30 秒试听限制</span><span class="c"><b class="pill bad">有</b></span><span class="c"><b class="pill good">无</b></span></div>
+            <div class="cmp-row"><span class="n">无损 / 母带需会员</span><span class="c"><b class="pill bad">有</b></span><span class="c"><b class="pill good">免费</b></span></div>
+            <div class="cmp-row"><span class="n">黑胶 VIP 页签</span><span class="c"><b class="pill bad">有</b></span><span class="c"><b class="pill good">无</b></span></div>
+
+            <div class="k-hd"><i class="white"></i>这些保留<span class="hint">网易云做得好的体验</span></div>
+            <div class="cmp-row"><span class="n">黑胶唱片 + 唱臂</span><span class="c"><b class="pill same">有</b></span><span class="c"><b class="pill same">有</b></span></div>
+            <div class="cmp-row"><span class="n">背景色取自封面主色</span><span class="c"><b class="pill same">有</b></span><span class="c"><b class="pill same">有</b></span></div>
+            <div class="cmp-row"><span class="n">双语歌词 + 逐字点亮</span><span class="c"><b class="pill same">有</b></span><span class="c"><b class="pill same">有</b></span></div>
+            <div class="cmp-row"><span class="n">播放页双排控制</span><span class="c"><b class="pill same">有</b></span><span class="c"><b class="pill same">有</b></span></div>
+            <div class="cmp-row"><span class="n">歌单详情模糊铺底</span><span class="c"><b class="pill same">有</b></span><span class="c"><b class="pill same">有</b></span></div>
+
+            <div class="k-hd"><i class="green"></i>这些多出来<span class="hint">网易云给不了的</span></div>
+            <div class="cmp-row"><span class="n">四平台聚合搜索</span><span class="c"><b class="pill same">单平台</b></span><span class="c"><b class="pill plus">4 平台</b></span></div>
+            <div class="cmp-row"><span class="n">无版权自动换源</span><span class="c"><b class="pill same">无</b></span><span class="c"><b class="pill plus">有</b></span></div>
+            <div class="cmp-row"><span class="n">跨平台歌词回退</span><span class="c"><b class="pill same">无</b></span><span class="c"><b class="pill plus">有</b></span></div>
+            <div class="cmp-row"><span class="n">失败可诊断、可导出</span><span class="c"><b class="pill same">无</b></span><span class="c"><b class="pill plus">有</b></span></div>
+            <div class="cmp-row"><span class="n">收藏歌单只存本机</span><span class="c"><b class="pill same">上传</b></span><span class="c"><b class="pill plus">本机</b></span></div>
+            <div class="cmp-row"><span class="n">VR 歌词舞台</span><span class="c"><b class="pill same">无</b></span><span class="c"><b class="pill plus">可选</b></span></div>
+          </div>
+
+          <div class="hnav">
+            <button class="on">首页</button>
+            <button><span class="avatar"></span></button>
+            <button>我的</button>
+          </div>
+          <div class="home-ind"></div>
+        </div>
+      </div>
+      <div class="caption">① 设置 → 关于 → 和网易云有什么不同</div>
+    </div>
+
+    <!-- ============ 屏 2：音质面板 ============ -->
+    <div>
+      <div class="phone"><div class="island"></div>
+        <div class="screen stage">
+          <div class="blur-bg"><div class="glow"></div><div class="disc"></div></div>
+          <div class="veil"></div>
+
+          <div class="sbar" style="color:rgba(255,255,255,.9)">
+            <span>20:32</span>
+            <span class="r"><b style="font-size:12px">5G</b><span style="font-size:12px">39</span></span>
+          </div>
+          <div class="stage-top">
+            <div class="n">晴天</div>
+            <div class="a">周杰伦 · 叶惠美</div>
+          </div>
+
+          <div class="sheet-dark">
+            <div class="grab"></div>
+            <div class="sh-hd">
+              <h4>选择音质</h4>
+              <span class="free-badge">全部免费</span>
+            </div>
+            <div class="sh-note">
+              不设会员墙，也没有试听限制。各平台能提供的最高音质不同，拿不到时自动降级并写明原因，而不是提示开通会员。
+            </div>
+
+            <div class="ql">
+              <div class="qi">
+                <div class="in"><div class="nm">标准 128k</div><div class="sub">约 1 MB / 首 · 移动网络推荐</div></div>
+                <span class="fr">免费</span><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m20 6-11 11-5-5"/></svg></span>
+              </div>
+              <div class="qi">
+                <div class="in"><div class="nm">高品质 320k</div><div class="sub">约 10 MB / 首 · 移动网络下更省流量</div></div>
+                <span class="fr">免费</span><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m20 6-11 11-5-5"/></svg></span>
+              </div>
+              <div class="qi on">
+                <div class="in"><div class="nm">无损 FLAC</div><div class="sub">约 30 MB / 首 · 1411 kbps</div></div>
+                <span class="fr">免费</span><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m20 6-11 11-5-5"/></svg></span>
+              </div>
+              <div class="qi">
+                <div class="in"><div class="nm">Hi-Res 母带</div><div class="sub">约 60 MB / 首 · 24bit / 96kHz</div></div>
+                <span class="fr">免费</span><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m20 6-11 11-5-5"/></svg></span>
+              </div>
+            </div>
+
+            <div class="cur-hint">当前音源：网易云 · 无损 FLAC 1411k · 无需登录</div>
+
+            <div class="auto-row">
+              <span>按网络自动切换音质</span>
+              <span class="toggle"></span>
+            </div>
+          </div>
+          <div class="home-ind"></div>
+        </div>
+      </div>
+      <div class="caption">② 音质选择 · 四档全免费</div>
+    </div>
+
+    <!-- ============ 屏 3：关于·承诺 ============ -->
+    <div>
+      <div class="phone"><div class="island"></div>
+        <div class="screen lt">
+          <div class="sbar light">
+            <span>20:33</span>
+            <span class="r"><b style="font-size:12px">5G</b><span style="font-size:12px">39</span></span>
+          </div>
+
+          <div class="ab-head">
+            <div class="ab-logo">H</div>
+            <div class="tx">
+              <b>Music Holo</b>
+              <span>四平台音乐聚合 · 本机优先</span>
+            </div>
+            <span class="ver">v1.0.0</span>
+          </div>
+
+          <div class="ab-card">
+            <div class="hd"><i></i>我们的承诺</div>
+            <div class="promise">
+              <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8h1a3 3 0 0 1 0 6h-1"/><path d="M4 8h14v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="m9 2 1 3M14 2l1 3"/></svg></div>
+              <div class="tx"><b>永久无广告</b><span>没有开屏、没有信息流、没有活动弹窗</span></div>
+              <span class="ok">已生效</span>
+            </div>
+            <div class="promise">
+              <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+              <div class="tx"><b>音质全部免费</b><span>128k / 320k / FLAC / 母带 不设会员等级</span></div>
+              <span class="ok">已生效</span>
+            </div>
+            <div class="promise">
+              <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div>
+              <div class="tx"><b>数据只留本机</b><span>收藏、歌单、播放历史不经过我们的服务器</span></div>
+              <span class="ok">已生效</span>
+            </div>
+            <div class="promise">
+              <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/><path d="M8 11h6"/></svg></div>
+              <div class="tx"><b>失败可自查</b><span>每次解析的尝试轨迹都能导出，不用猜</span></div>
+              <span class="ok">已生效</span>
+            </div>
+            <div class="promise">
+              <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 12h4l2-6 4 12 2-6h8"/></svg></div>
+              <div class="tx"><b>断网也能听</b><span>自动切本地音乐，目录缓存可离线浏览 7 天</span></div>
+              <span class="ok">已生效</span>
+            </div>
+          </div>
+
+          <div class="ab-card">
+            <div class="hd" style="color:#3d4053"><i style="background:#e11d48"></i>永远不做的四件事</div>
+            <div class="never"><span class="x">✕</span><div class="tx"><b>开屏广告</b><span>启动即进首页</span></div></div>
+            <div class="never"><span class="x">✕</span><div class="tx"><b>会员墙</b><span>不存在 VIP 概念</span></div></div>
+            <div class="never"><span class="x">✕</span><div class="tx"><b>试听限制</b><span>不截断 30 秒</span></div></div>
+            <div class="never"><span class="x">✕</span><div class="tx"><b>活动推送</b><span>不弹任何营销通知</span></div></div>
+          </div>
+
+          <div class="ab-card">
+            <div class="hd" style="color:#3d4053"><i style="background:#42d9ff"></i>运行信息</div>
+            <div class="ab-run"><b>数据源</b><span>网易云 / QQ / 酷狗 / 酷我 · 4 路在线 <span class="st">正常</span></span></div>
+            <div class="ab-run"><b>本机存储</b><span>收藏 128 · 歌单 6 · 历史 940</span></div>
+            <div class="ab-run"><b>解析通道</b><span>GD · 官方增强 · 星海</span></div>
+          </div>
+
+          <div class="ab-links">
+            <span>开源许可</span><span>隐私政策</span><span>检查更新</span>
+          </div>
+
+          <div class="ab-foot">如果你看到广告、会员提示或试听截断，那是 Bug，不是设计。</div>
+          <div class="home-ind" style="background:#1b1d2b"></div>
+        </div>
+      </div>
+      <div class="caption">③ 设置 → 关于 → 承诺清单</div>
+    </div>
+
+    <!-- ============ 说明 ============ -->
+    <div class="side">
+      <h2>这组图在解决什么</h2>
+
+      <div class="it red">
+        <b>① 把「取舍」变成可见的页面</b>
+        <span>原来的原型默认「网易云有的我们也要有」。对比页把三类逐条列出：<span class="r">红=去掉</span>、白=保留、<span class="k">绿=新增</span>。用户第一次打开就知道这个 App 的立场。</span>
+      </div>
+
+      <div class="it">
+        <b>② 音质面板是「免费」的落点</b>
+        <span>网易云把无损/母带锁进 VIP。这里四档全部带 <span class="k">免费</span> 标签，顶部直接写「不设会员墙」，不可用只剩设备与曲库两种原因，用中性标签而不是锁图标。</span>
+      </div>
+
+      <div class="it">
+        <b>③ 承诺要能被验证</b>
+        <span>关于页不是文案墙：五条承诺都带「已生效」，下方再写「看到广告就是 Bug」。把营销语言换成可核对的事实，用户才会信。</span>
+      </div>
+
+      <div class="it blue">
+        <b>④ 复刻的边界</b>
+        <span>黑胶、封面主色、双语歌词、双排控制、模糊铺底 —— 这五项是「让人愿意每天打开」的设计，照搬；广告、会员、试听、页签 —— 是「让人想卸载」的商业结构，全部拆掉。</span>
+      </div>
+
+      <div class="it">
+        <b>⑤ 与已有原型的关系</b>
+        <span>首页（13）已经是去广告形态；本页补上剩下两处：设置里的对比页、播放页的音质入口。三页合起来，产品立场在所有关键路径上都能看到。</span>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

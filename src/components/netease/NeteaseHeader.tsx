@@ -127,19 +127,19 @@ function SearchSuggestPanel({
 
   return (
     <div
-      className="absolute left-1/2 -translate-x-1/2 sm:translate-x-0 sm:left-auto sm:right-0 top-full z-50 mt-1.5 w-[min(300px,calc(100vw-28px))] sm:w-[320px] overflow-hidden rounded-2xl border border-[#e8eaf2] bg-white shadow-[0_16px_40px_rgba(31,35,66,.18)] animate-fade-in"
+      className="absolute left-1/2 -translate-x-1/2 sm:translate-x-0 sm:left-auto sm:right-0 top-full z-50 mt-1.5 w-[min(300px,calc(100vw-28px))] sm:w-[320px] overflow-hidden rounded-2xl border border-[var(--holo-border)] bg-[var(--holo-surface)] shadow-[0_16px_40px_rgba(31,35,66,.18)] animate-fade-in"
       role="listbox"
       aria-label="搜索建议"
     >
       {filtered.length > 0 && (
-        <div className="border-b border-[#f0f2f7] p-2">
+        <div className="border-b border-[var(--holo-border)] p-2">
           <div className="mb-1 flex items-center justify-between px-1.5">
-            <span className="flex items-center gap-1.5 text-[10px] font-semibold text-[#9b9eae]">
+            <span className="flex items-center gap-1.5 text-[10px] font-semibold text-[var(--holo-text-subtle)]">
               <Clock3 className="h-3 w-3" /> 搜索历史
             </span>
             <button
               onMouseDown={handleClear}
-              className="text-[10px] text-[#b6b9c8] transition hover:text-[var(--holo-red)]"
+              className="text-[10px] text-[var(--holo-text-subtle)] transition hover:text-[var(--holo-red)]"
               aria-label="清除搜索历史"
             >
               清除
@@ -147,15 +147,15 @@ function SearchSuggestPanel({
           </div>
           <div className="max-h-[130px] overflow-y-auto no-scrollbar">
             {filtered.slice(0, 5).map((h) => (
-              <div key={h} className="group flex w-full items-center rounded-lg transition hover:bg-[#f4f5fa]">
+              <div key={h} className="group flex w-full items-center rounded-lg transition hover:bg-[var(--holo-surface-hover)]">
                 <button
                   onMouseDown={(e) => {
                     e.preventDefault();
                     onSelect(h);
                   }}
-                  className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-[12px] text-[#3d4053]"
+                  className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-[12px] text-[var(--holo-text-strong)]"
                 >
-                  <Search className="h-3 w-3 shrink-0 text-[#c3c6d4]" />
+                  <Search className="h-3 w-3 shrink-0 text-[var(--holo-text-subtle)]" />
                   <span className="truncate">{h}</span>
                 </button>
                 {/* 单条删除：常驻可见（触屏没有 hover），弱化到不抢视觉 */}
@@ -164,7 +164,7 @@ function SearchSuggestPanel({
                   tabIndex={-1}
                   aria-label={`删除搜索历史 ${h}`}
                   onMouseDown={(e) => handleRemove(e, h)}
-                  className="mr-1 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#c3c6d4] opacity-60 transition hover:bg-black/5 hover:text-[var(--holo-red)] hover:opacity-100"
+                  className="mr-1 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--holo-text-subtle)] opacity-60 transition hover:bg-black/5 hover:text-[var(--holo-red)] hover:opacity-100"
                 >
                   <X className="h-3 w-3" />
                 </span>
@@ -175,7 +175,7 @@ function SearchSuggestPanel({
       )}
       <div className="p-2.5">
         <div className="mb-1.5 flex items-center justify-between px-1">
-          <span className="flex items-center gap-1.5 text-[10px] font-semibold text-[#9b9eae]">
+          <span className="flex items-center gap-1.5 text-[10px] font-semibold text-[var(--holo-text-subtle)]">
             <Flame className="h-3 w-3 text-orange-400" /> 热门搜索
           </span>
           <button
@@ -184,7 +184,7 @@ function SearchSuggestPanel({
               e.preventDefault();
               setHotExpanded((v) => !v);
             }}
-            className="flex items-center gap-0.5 text-[10px] font-medium text-[#8d91a2] transition hover:text-[var(--holo-red)]"
+            className="flex items-center gap-0.5 text-[10px] font-medium text-[var(--holo-text-subtle)] transition hover:text-[var(--holo-red)]"
           >
             <span>{hotExpanded ? "收起" : "更多"}</span>
             <ChevronDown className={`h-3 w-3 transition-transform duration-200 ${hotExpanded ? "rotate-180" : ""}`} />
@@ -201,7 +201,7 @@ function SearchSuggestPanel({
               className={`flex max-w-[130px] items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition hover:border-[var(--holo-red)]/40 hover:text-[var(--holo-red)] ${
                 i < 3
                   ? "border-[var(--holo-red)]/25 bg-[var(--holo-red)]/5 font-medium text-[var(--holo-red)]"
-                  : "border-[#e8eaf2] bg-[#fafbfe] text-[#6d7184]"
+                  : "border-[var(--holo-border)] bg-[var(--holo-surface-sunken)] text-[var(--holo-text-muted)]"
               }`}
             >
               {i < 3 && <span className="text-[9.5px] font-bold opacity-80">{i + 1}</span>}
@@ -309,6 +309,9 @@ export default function NeteaseHeader({
       className="sticky top-0 z-40 border-b border-white/15 text-white shadow-[0_8px_28px_rgba(42,35,78,0.2)]"
       style={{ background: `linear-gradient(105deg, ${themeSecondary}, ${themePrimary} 52%, ${themeSecondary})` }}
     >
+      {/* 深色下压暗顶栏：品牌渐变在夜间是整屏最亮的一块，
+          会压过正文。只压背景，不碰文字（文字层在它之后渲染）。 */}
+      <div className="pointer-events-none absolute inset-0 hidden bg-black/35 dark:block" aria-hidden="true" />
       <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-60">
         <div className="absolute -left-10 -top-24 h-48 w-72 rounded-full bg-white/10 blur-3xl" />
         <div className="absolute right-[24%] top-0 h-full w-px bg-gradient-to-b from-transparent via-white/15 to-transparent" />
@@ -380,7 +383,7 @@ export default function NeteaseHeader({
             }}
             placeholder="搜索歌曲、歌手"
             aria-label="搜索歌曲、歌手或专辑"
-            className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-[12px] leading-normal text-[#252535] outline-none placeholder:text-[#aaa]"
+            className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-[12px] leading-normal text-[var(--holo-text-strong)] outline-none placeholder:text-[var(--holo-text-subtle)]"
           />
           <button
             type="submit"
@@ -415,7 +418,7 @@ export default function NeteaseHeader({
             }}
             placeholder={`搜索${platformName}歌曲、歌手`}
             aria-label="搜索歌曲、歌手或专辑"
-            className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-xs leading-normal text-[#252535] outline-none placeholder:text-[#aaa] sm:text-[13px]"
+            className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-xs leading-normal text-[var(--holo-text-strong)] outline-none placeholder:text-[var(--holo-text-subtle)] sm:text-[13px]"
           />
           <button
             type="submit"
@@ -486,10 +489,10 @@ export default function NeteaseHeader({
               {userMenuOpen && (
                 <div
                   role="menu"
-                  className="animate-fade-in absolute right-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-2xl border border-[#e8eaf1] bg-white p-1.5 shadow-[0_12px_40px_rgba(24,28,54,0.18)]"
+                  className="animate-fade-in absolute right-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-2xl border border-[var(--holo-border)] bg-[var(--holo-surface)] p-1.5 shadow-[0_12px_40px_rgba(24,28,54,0.18)]"
                 >
                   {/* 用户信息卡 */}
-                  <div className="flex items-center gap-2.5 rounded-xl bg-[#fafbfe] p-3 text-left">
+                  <div className="flex items-center gap-2.5 rounded-xl bg-[var(--holo-surface-sunken)] p-3 text-left">
                     {user.avatar ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -503,14 +506,14 @@ export default function NeteaseHeader({
                       </span>
                     )}
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-bold text-[#26283a]">
+                      <p className="truncate text-xs font-bold text-[var(--holo-text-strong)]">
                         {user.displayName || user.username}
                       </p>
-                      <p className="truncate font-mono text-[10px] text-[#8e92a4]">
+                      <p className="truncate font-mono text-[10px] text-[var(--holo-text-subtle)]">
                         @{user.username}
                       </p>
                       <span className={`mt-0.5 inline-block rounded px-1.5 py-0.2 text-[9px] font-medium ${
-                        user.isAdmin ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700"
+                        user.isAdmin ? "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200" : "bg-[var(--holo-surface-hover)] text-[var(--holo-text-muted)]"
                       }`}>
                         {user.isAdmin ? "系统管理员" : "已登录用户"}
                       </span>
@@ -518,7 +521,7 @@ export default function NeteaseHeader({
                   </div>
 
                   {/* 快捷导航 */}
-                  <div className="my-1 border-t border-[#f0f1f5]" />
+                  <div className="my-1 border-t border-[var(--holo-border)]" />
                   <div className="space-y-0.5">
                     <button
                       type="button"
@@ -527,9 +530,9 @@ export default function NeteaseHeader({
                         onViewChange("me");
                         setUserMenuOpen(false);
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#44475b] transition hover:bg-[#f5f6fa] hover:text-[#1e202e]"
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[var(--holo-text-strong)] transition hover:bg-[var(--holo-surface-hover)] hover:text-[var(--holo-text-strong)]"
                     >
-                      <UserRound className="h-3.5 w-3.5 text-[#7b7f94]" />
+                      <UserRound className="h-3.5 w-3.5 text-[var(--holo-text-muted)]" />
                       <span>个人中心</span>
                     </button>
                     <button
@@ -539,7 +542,7 @@ export default function NeteaseHeader({
                         onViewChange("favorites");
                         setUserMenuOpen(false);
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#44475b] transition hover:bg-[#f5f6fa] hover:text-[#1e202e]"
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[var(--holo-text-strong)] transition hover:bg-[var(--holo-surface-hover)] hover:text-[var(--holo-text-strong)]"
                     >
                       <Heart className="h-3.5 w-3.5 text-rose-500" />
                       <span>我的收藏</span>
@@ -551,7 +554,7 @@ export default function NeteaseHeader({
                         onViewChange("history");
                         setUserMenuOpen(false);
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#44475b] transition hover:bg-[#f5f6fa] hover:text-[#1e202e]"
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[var(--holo-text-strong)] transition hover:bg-[var(--holo-surface-hover)] hover:text-[var(--holo-text-strong)]"
                     >
                       <Clock3 className="h-3.5 w-3.5 text-blue-500" />
                       <span>播放历史</span>
@@ -563,15 +566,15 @@ export default function NeteaseHeader({
                         onViewChange("settings");
                         setUserMenuOpen(false);
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[#44475b] transition hover:bg-[#f5f6fa] hover:text-[#1e202e]"
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-medium text-[var(--holo-text-strong)] transition hover:bg-[var(--holo-surface-hover)] hover:text-[var(--holo-text-strong)]"
                     >
-                      <Settings className="h-3.5 w-3.5 text-[#7b7f94]" />
+                      <Settings className="h-3.5 w-3.5 text-[var(--holo-text-muted)]" />
                       <span>设置中心</span>
                     </button>
                   </div>
 
                   {/* 退出登录 */}
-                  <div className="my-1 border-t border-[#f0f1f5]" />
+                  <div className="my-1 border-t border-[var(--holo-border)]" />
                   <button
                     type="button"
                     role="menuitem"
@@ -605,7 +608,7 @@ export default function NeteaseHeader({
 
       {/* 二级导航行（对标网易云浅色子导航）：左侧子项横向平滑滚动 + 左右翻页按钮 + 右侧目录平台固定常驻 */}
       {!!subNav?.length && (
-        <div className="border-t border-white/12 bg-[rgba(250,251,255,0.96)] shadow-[0_5px_20px_rgba(31,35,66,.06)] backdrop-blur-xl">
+        <div className="border-t border-white/12 bg-[var(--holo-surface-blur)] shadow-[0_5px_20px_rgba(31,35,66,.06)] backdrop-blur-xl">
           <div className="mx-auto flex h-11 max-w-[1240px] items-center justify-between px-2 sm:px-4">
             {/* 左侧可滚动子导航包装容器 */}
             <div className="relative flex flex-1 min-w-0 items-center">
@@ -613,7 +616,7 @@ export default function NeteaseHeader({
               <button
                 type="button"
                 onClick={() => scrollSubNav(-1)}
-                className="hidden sm:flex h-7 w-5 shrink-0 items-center justify-center rounded text-[#898d9e] transition hover:bg-black/5 hover:text-[#26283a]"
+                className="hidden sm:flex h-7 w-5 shrink-0 items-center justify-center rounded text-[var(--holo-text-subtle)] transition hover:bg-black/5 hover:text-[var(--holo-text-strong)]"
                 title="向左翻页"
                 aria-label="向左翻页"
               >
@@ -636,8 +639,8 @@ export default function NeteaseHeader({
                     <button
                       key={item.id}
                       onClick={() => onSubNav?.(item.id)}
-                      className={`relative flex h-8 shrink-0 items-center rounded-lg px-2.5 text-[13px] whitespace-nowrap transition-all duration-200 hover:bg-white/80 ${
-                        active ? "font-bold text-[var(--holo-red)] bg-white/60 shadow-xs" : "text-[#6d7184] hover:text-[#34364a]"
+                      className={`relative flex h-8 shrink-0 items-center rounded-lg px-2.5 text-[13px] whitespace-nowrap transition-all duration-200 hover:bg-[var(--holo-surface-hover)] ${
+                        active ? "font-bold text-[var(--holo-red)] bg-[var(--holo-surface-active)] shadow-xs" : "text-[var(--holo-text-muted)] hover:text-[var(--holo-text-strong)]"
                       }`}
                     >
                       <span>{item.label}</span>
@@ -653,7 +656,7 @@ export default function NeteaseHeader({
               <button
                 type="button"
                 onClick={() => scrollSubNav(1)}
-                className="hidden sm:flex h-7 w-5 shrink-0 items-center justify-center rounded text-[#898d9e] transition hover:bg-black/5 hover:text-[#26283a]"
+                className="hidden sm:flex h-7 w-5 shrink-0 items-center justify-center rounded text-[var(--holo-text-subtle)] transition hover:bg-black/5 hover:text-[var(--holo-text-strong)]"
                 title="向右翻页"
                 aria-label="向右翻页"
               >
@@ -663,8 +666,8 @@ export default function NeteaseHeader({
 
             {/* 右侧常驻固定的目录平台切换（外层固定 shrink-0，加左侧微弱分割线，永不被左侧滚动挤掉） */}
             {platform && onSelectPlatform && (
-              <div className="flex shrink-0 items-center gap-1.5 border-l border-[#e2e4ed] pl-2.5 sm:gap-2 sm:pl-3">
-                <span className="hidden text-[11px] font-medium text-[#7a7e93] sm:inline">目录平台</span>
+              <div className="flex shrink-0 items-center gap-1.5 border-l border-[var(--holo-border)] pl-2.5 sm:gap-2 sm:pl-3">
+                <span className="hidden text-[11px] font-medium text-[var(--holo-text-subtle)] sm:inline">目录平台</span>
                 <Dropdown
                   value={platform}
                   onChange={(v) => onSelectPlatform(v as PlatformId)}

@@ -110,13 +110,13 @@ export default function PlaylistSquare({ onSelectPlaylist, onQuickPlay }: Playli
             <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-[#ff3366] to-[var(--holo-red)] text-white shadow-sm">
               <Sparkles className="h-4 w-4" />
             </span>
-            <h2 className="text-lg font-black tracking-tight text-[#26283a]">歌单广场</h2>
-            <span className="text-xs text-[#9598a8]">· 精选各风格热门歌单</span>
+            <h2 className="text-lg font-black tracking-tight text-[var(--holo-text-strong)]">歌单广场</h2>
+            <span className="text-xs text-[var(--holo-text-subtle)]">· 精选各风格热门歌单</span>
           </div>
 
           <button
             onClick={() => setReloadTick((t) => t + 1)}
-            className="flex items-center gap-1 text-xs text-[#828699] hover:text-[var(--holo-red)] transition"
+            className="flex items-center gap-1 text-xs text-[var(--holo-text-subtle)] hover:text-[var(--holo-red)] transition"
             title="刷新歌单"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
@@ -138,7 +138,7 @@ export default function PlaylistSquare({ onSelectPlaylist, onQuickPlay }: Playli
                 className={`flex h-7 shrink-0 items-center rounded-full px-3 text-xs font-medium transition ${
                   active
                     ? "bg-[var(--holo-red)] font-bold text-white shadow-sm"
-                    : "border border-[#e7e9f1] bg-white/70 text-[#676b7e] hover:border-[var(--holo-red)]/35 hover:text-[#26283a]"
+                    : "border border-[var(--holo-border)] bg-[var(--holo-surface)]/70 text-[var(--holo-text-muted)] hover:border-[var(--holo-red)]/35 hover:text-[var(--holo-text-strong)]"
                 }`}
               >
                 {cat}
@@ -153,15 +153,15 @@ export default function PlaylistSquare({ onSelectPlaylist, onQuickPlay }: Playli
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
           {Array.from({ length: 12 }).map((_, i) => (
             <div key={i} className="animate-pulse space-y-2">
-              <div className="aspect-square w-full rounded-2xl bg-[#ebeef5]" />
-              <div className="h-3.5 w-4/5 rounded bg-[#ebeef5]" />
-              <div className="h-2.5 w-1/2 rounded bg-[#ebeef5]" />
+              <div className="aspect-square w-full rounded-2xl bg-[var(--holo-surface-hover)]" />
+              <div className="h-3.5 w-4/5 rounded bg-[var(--holo-surface-hover)]" />
+              <div className="h-2.5 w-1/2 rounded bg-[var(--holo-surface-hover)]" />
             </div>
           ))}
         </div>
       ) : error ? (
-        <div className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-[#d8dbe5] p-6 text-center">
-          <p className="text-xs text-[#8c90a2]">{error}</p>
+        <div className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--holo-border)] p-6 text-center">
+          <p className="text-xs text-[var(--holo-text-subtle)]">{error}</p>
           <button
             onClick={() => setReloadTick((t) => t + 1)}
             className="mt-3 rounded-full bg-[var(--holo-red)] px-4 py-1.5 text-xs font-semibold text-white shadow-sm"
@@ -179,7 +179,7 @@ export default function PlaylistSquare({ onSelectPlaylist, onQuickPlay }: Playli
                 className="group relative flex cursor-pointer flex-col space-y-2 transition-transform duration-200 hover:-translate-y-1"
               >
                 {/* 封面容器 */}
-                <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-[#f0f1f5] shadow-xs group-hover:shadow-md transition">
+                <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-[var(--holo-surface-hover)] shadow-xs group-hover:shadow-md transition">
                   <HoloImage
                     src={pl.cover}
                     alt={pl.name}
@@ -208,13 +208,13 @@ export default function PlaylistSquare({ onSelectPlaylist, onQuickPlay }: Playli
                 </div>
 
                 {/* 标题 */}
-                <h3 className="line-clamp-2 text-xs font-semibold leading-snug text-[#2a2c3d] group-hover:text-[var(--holo-red)] transition">
+                <h3 className="line-clamp-2 text-xs font-semibold leading-snug text-[var(--holo-text-strong)] group-hover:text-[var(--holo-red)] transition">
                   {pl.name}
                 </h3>
 
                 {/* 创建者 */}
                 {pl.creator?.nickname && (
-                  <p className="flex items-center gap-1 truncate text-[10px] text-[#9397a8]">
+                  <p className="flex items-center gap-1 truncate text-[10px] text-[var(--holo-text-subtle)]">
                     <User className="h-2.5 w-2.5 shrink-0 opacity-70" />
                     <span className="truncate">{pl.creator.nickname}</span>
                   </p>
@@ -224,9 +224,9 @@ export default function PlaylistSquare({ onSelectPlaylist, onQuickPlay }: Playli
           </div>
 
           {/* 分页控制栏 */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#f0f2f7]">
-            <span className="text-xs text-[#8c90a2]">
-              共找到 <b className="font-semibold text-[#333]">{total}</b> 个歌单 · 第 {page} / {maxPage} 页
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--holo-border)]">
+            <span className="text-xs text-[var(--holo-text-subtle)]">
+              共找到 <b className="font-semibold text-[var(--holo-text-strong)]">{total}</b> 个歌单 · 第 {page} / {maxPage} 页
             </span>
 
             <div className="flex items-center gap-1.5">
@@ -236,7 +236,7 @@ export default function PlaylistSquare({ onSelectPlaylist, onQuickPlay }: Playli
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
                 disabled={page <= 1 || loading}
-                className="holo-button flex h-8 items-center gap-1 rounded-xl border border-[#dfe2ed] bg-white px-3 text-xs font-semibold text-[#5a5d71] shadow-2xs hover:bg-[#f6f7fb] disabled:cursor-not-allowed disabled:opacity-40"
+                className="holo-button flex h-8 items-center gap-1 rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)] px-3 text-xs font-semibold text-[var(--holo-text-muted)] shadow-2xs hover:bg-[var(--holo-surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
                 <span>上一页</span>
@@ -261,7 +261,7 @@ export default function PlaylistSquare({ onSelectPlaylist, onQuickPlay }: Playli
                       className={`flex h-7 w-7 items-center justify-center rounded-lg text-xs font-bold transition ${
                         active
                           ? "bg-[var(--holo-red)] text-white shadow-xs"
-                          : "text-[#62667a] hover:bg-[#eef0f6]"
+                          : "text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface-hover)]"
                       }`}
                     >
                       {pNum}
@@ -276,7 +276,7 @@ export default function PlaylistSquare({ onSelectPlaylist, onQuickPlay }: Playli
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
                 disabled={page >= maxPage || loading}
-                className="holo-button flex h-8 items-center gap-1 rounded-xl border border-[#dfe2ed] bg-white px-3 text-xs font-semibold text-[#5a5d71] shadow-2xs hover:bg-[#f6f7fb] disabled:cursor-not-allowed disabled:opacity-40"
+                className="holo-button flex h-8 items-center gap-1 rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)] px-3 text-xs font-semibold text-[var(--holo-text-muted)] shadow-2xs hover:bg-[var(--holo-surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <span>下一页</span>
                 <ChevronRight className="h-3.5 w-3.5" />
@@ -363,7 +363,7 @@ export function PublicPlaylistDetail({
       <div className="flex items-center justify-between">
         <button
           onClick={onBack}
-          className="holo-button flex items-center gap-1.5 rounded-full border border-[#dfe1ec] bg-white px-3 py-1.5 text-xs font-semibold text-[#575a6f] shadow-xs hover:border-[var(--holo-red)]/40 hover:text-[#222]"
+          className="holo-button flex items-center gap-1.5 rounded-full border border-[var(--holo-border)] bg-[var(--holo-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--holo-text-muted)] shadow-xs hover:border-[var(--holo-red)]/40 hover:text-[var(--holo-text-strong)]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>返回歌单广场</span>
@@ -383,7 +383,7 @@ export function PublicPlaylistDetail({
 
       {/* 歌单概览头图 */}
       <div className="holo-card relative overflow-hidden rounded-2xl p-4 sm:p-6">
-        <div className="absolute inset-0 bg-gradient-to-br from-white via-white/80 to-[#f6f3fc]" />
+        <div className="absolute inset-0 bg-gradient-to-br from-[var(--holo-surface)] via-white/80 to-[#f6f3fc]" />
         {cover && (
           <div
             className="absolute inset-0 scale-110 bg-cover bg-center opacity-15 blur-2xl"
@@ -392,24 +392,24 @@ export function PublicPlaylistDetail({
         )}
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-6">
           {/* 歌单封面 */}
-          <div className="relative h-32 w-32 shrink-0 overflow-hidden rounded-2xl bg-slate-100 shadow-md sm:h-40 sm:w-40">
+          <div className="relative h-32 w-32 shrink-0 overflow-hidden rounded-2xl bg-[var(--holo-surface-hover)] shadow-md sm:h-40 sm:w-40">
             {cover && <HoloImage src={cover} alt={name} sizes="160px" priority />}
           </div>
 
           {/* 歌单元信息 */}
           <div className="min-w-0 flex-1 space-y-2.5">
-            <h1 className="text-lg font-black tracking-tight text-[#222538] sm:text-xl">{name}</h1>
+            <h1 className="text-lg font-black tracking-tight text-[var(--holo-text-strong)] sm:text-xl">{name}</h1>
 
             {/* 创建者与播放量 */}
-            <div className="flex flex-wrap items-center gap-3 text-xs text-[#7e8296]">
+            <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--holo-text-subtle)]">
               {creator?.nickname && (
                 <div className="flex items-center gap-1.5">
                   {creator.avatar && (
-                    <div className="relative h-5 w-5 shrink-0 overflow-hidden rounded-full bg-slate-200">
+                    <div className="relative h-5 w-5 shrink-0 overflow-hidden rounded-full bg-[var(--holo-surface-hover)]">
                       <HoloImage src={creator.avatar} alt="" sizes="20px" />
                     </div>
                   )}
-                  <span className="font-medium text-[#46495b]">{creator.nickname}</span>
+                  <span className="font-medium text-[var(--holo-text-strong)]">{creator.nickname}</span>
                 </div>
               )}
               <span>·</span>
@@ -424,7 +424,7 @@ export function PublicPlaylistDetail({
                 {tags.map((tag) => (
                   <span
                     key={tag}
-                    className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-medium text-[#5f6377]"
+                    className="rounded-full bg-[var(--holo-surface-hover)] px-2.5 py-0.5 text-[10px] font-medium text-[var(--holo-text-muted)]"
                   >
                     #{tag}
                   </span>
@@ -434,7 +434,7 @@ export function PublicPlaylistDetail({
 
             {/* 描述 */}
             {description && (
-              <p className="line-clamp-2 text-xs leading-relaxed text-[#8a8ea3]">
+              <p className="line-clamp-2 text-xs leading-relaxed text-[var(--holo-text-subtle)]">
                 {description}
               </p>
             )}
@@ -456,7 +456,7 @@ export function PublicPlaylistDetail({
 
       {/* 歌曲列表 */}
       {loading ? (
-        <div className="holo-card flex min-h-[220px] items-center justify-center rounded-2xl text-xs text-[#9a9eb2]">
+        <div className="holo-card flex min-h-[220px] items-center justify-center rounded-2xl text-xs text-[var(--holo-text-subtle)]">
           正在加载歌曲列表…
         </div>
       ) : error ? (

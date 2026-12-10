@@ -20,6 +20,7 @@ import {
   History,
   Info,
   ListMusic,
+  MonitorSmartphone,
   Moon,
   Palette,
   Radio,
@@ -27,6 +28,7 @@ import {
   Repeat1,
   Shuffle,
   Sparkles,
+  Sun,
   Subtitles,
   UserRound,
   Volume2,
@@ -55,7 +57,7 @@ import { Alert, SectionHeader, SegmentedControl, Surface } from "@/components/ui
 import HoloThemeSwitch from "@/components/netease/HoloThemeSwitch";
 import { FloatingLyricConfig, LyricStageConfig } from "@/components/netease/FloatingLyricSettings";
 import { SCENE_LIBRARY_GROUPS } from "@/components/netease/LyricScene";
-import { useSettings, sanitizeServerUrl, resetSettings, type HoloThemeId, type StageLyricColorKey } from "@/lib/settings";
+import { useSettings, sanitizeServerUrl, resetSettings, type HoloThemeId, type HoloScheme, type StageLyricColorKey } from "@/lib/settings";
 import { DEFAULT_CONFIG, serializeDefaultConfig } from "@/lib/defaultConfig";
 import type { FloatingLyricSettings } from "@/lib/floatingLyric";
 import type { HoloThemeOption } from "@/components/netease/HoloThemeSwitch";
@@ -189,7 +191,7 @@ export function MeView({
 
       {/* 个人概览卡 */}
       <div className="holo-card relative overflow-hidden rounded-2xl">
-        <div className="absolute inset-0 bg-gradient-to-br from-white via-white/85 to-[#f6f2fb]" />
+        <div className="absolute inset-0 bg-gradient-to-br from-[var(--holo-surface)] via-white/85 to-[#f6f2fb]" />
         <div className="pointer-events-none absolute -right-12 -top-16 h-44 w-44 rounded-full bg-[var(--holo-red)]/8 blur-2xl" />
         <div className="relative flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:gap-4 sm:p-5">
           <div className="flex items-center gap-3">
@@ -216,27 +218,27 @@ export function MeView({
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <h2 className="truncate text-base font-black tracking-tight text-[#26283a] sm:text-xl">{nickname}</h2>
-                <span className="rounded bg-black/5 px-1.5 py-0.5 text-[9px] font-medium text-[#7a7e93] sm:hidden">
+                <h2 className="truncate text-base font-black tracking-tight text-[var(--holo-text-strong)] sm:text-xl">{nickname}</h2>
+                <span className="rounded bg-black/5 px-1.5 py-0.5 text-[9px] font-medium text-[var(--holo-text-subtle)] sm:hidden">
                   {greeting}
                 </span>
               </div>
-              <p className="mt-0.5 hidden truncate text-[11px] text-[#8b8ea1] sm:block">{greeting} · 点击头像可上传更换个性头像</p>
+              <p className="mt-0.5 hidden truncate text-[11px] text-[var(--holo-text-subtle)] sm:block">{greeting} · 点击头像可上传更换个性头像</p>
               {/* 移动端紧凑型数据摘要：直接贴在名字下方，轻量不占空间 */}
-              <div className="mt-1 flex items-center gap-3 text-[11px] text-[#6b6f82] sm:hidden">
-                <span className="flex items-center gap-1 font-semibold text-[#26283a]">
+              <div className="mt-1 flex items-center gap-3 text-[11px] text-[var(--holo-text-muted)] sm:hidden">
+                <span className="flex items-center gap-1 font-semibold text-[var(--holo-text-strong)]">
                   <Heart className="h-3 w-3 text-[var(--holo-red)]" />
-                  {favCount} <span className="font-normal text-[#9396a8]">收藏</span>
+                  {favCount} <span className="font-normal text-[var(--holo-text-subtle)]">收藏</span>
                 </span>
-                <span className="text-[#d8dae5]">·</span>
-                <span className="flex items-center gap-1 font-semibold text-[#26283a]">
+                <span className="text-[var(--holo-text-subtle)]">·</span>
+                <span className="flex items-center gap-1 font-semibold text-[var(--holo-text-strong)]">
                   <History className="h-3 w-3 text-blue-500" />
-                  {historyCount} <span className="font-normal text-[#9396a8]">足迹</span>
+                  {historyCount} <span className="font-normal text-[var(--holo-text-subtle)]">足迹</span>
                 </span>
-                <span className="text-[#d8dae5]">·</span>
-                <span className="flex items-center gap-1 font-semibold text-[#26283a]">
+                <span className="text-[var(--holo-text-subtle)]">·</span>
+                <span className="flex items-center gap-1 font-semibold text-[var(--holo-text-strong)]">
                   <ListMusic className="h-3 w-3 text-purple-500" />
-                  {playlistCount} <span className="font-normal text-[#9396a8]">歌单</span>
+                  {playlistCount} <span className="font-normal text-[var(--holo-text-subtle)]">歌单</span>
                 </span>
               </div>
             </div>
@@ -253,13 +255,13 @@ export function MeView({
             ).map((s) => (
               <div
                 key={s.label}
-                className="min-w-[64px] rounded-xl border border-[#eceef5] bg-white/85 px-3 py-2 text-center"
+                className="min-w-[64px] rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)]/85 px-3 py-2 text-center"
               >
-                <p className="flex items-center justify-center gap-1 text-sm font-black text-[#2a2c3e]">
+                <p className="flex items-center justify-center gap-1 text-sm font-black text-[var(--holo-text-strong)]">
                   <s.icon className="h-3 w-3 text-[var(--holo-red)]" />
                   {s.n > 999 ? "999+" : s.n}
                 </p>
-                <p className="mt-0.5 text-[9px] text-[#a0a3b1]">{s.label}</p>
+                <p className="mt-0.5 text-[9px] text-[var(--holo-text-subtle)]">{s.label}</p>
               </div>
             ))}
           </div>
@@ -268,7 +270,7 @@ export function MeView({
 
       {/* 页签：手机端短文本轻快，桌面端完整文本 */}
       <div
-        className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-full border border-[#e9ebf3] bg-white/80 p-1 shadow-sm backdrop-blur"
+        className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-full border border-[var(--holo-border)] bg-[var(--holo-surface)]/80 p-1 shadow-sm backdrop-blur"
         role="tablist"
         aria-label="个人中心页签"
       >
@@ -284,7 +286,7 @@ export function MeView({
               className={`flex shrink-0 flex-1 items-center justify-center gap-1 rounded-full px-2 py-1.5 text-[12px] whitespace-nowrap transition-all duration-200 sm:gap-1.5 sm:px-3 sm:py-2 sm:text-[13px] ${
                 active
                   ? "bg-[var(--holo-red)] font-bold text-white shadow-[0_4px_14px_color-mix(in_srgb,var(--holo-red)_35%,transparent)]"
-                  : "text-[#6b6f83] hover:bg-[#f4f5fa]"
+                  : "text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface-hover)]"
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -312,14 +314,14 @@ function SettingRow({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-2 border-b border-[#f1f2f8] px-4 py-3.5 last:border-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+    <div className="flex flex-col gap-2 border-b border-[var(--holo-border)] px-4 py-3.5 last:border-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
       <div className="flex min-w-0 items-start gap-2.5 pt-0.5">
-        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#f2f3fa] text-[#6b6f83]">
+        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--holo-surface-hover)] text-[var(--holo-text-muted)]">
           <Icon className="h-3.5 w-3.5" />
         </span>
         <div className="min-w-0">
-          <p className="text-[13px] font-semibold text-[#33354a]">{title}</p>
-          {desc && <p className="mt-0.5 text-[10px] leading-relaxed text-[#a0a3b1]">{desc}</p>}
+          <p className="text-[13px] font-semibold text-[var(--holo-text-strong)]">{title}</p>
+          {desc && <p className="mt-0.5 text-[10px] leading-relaxed text-[var(--holo-text-subtle)]">{desc}</p>}
         </div>
       </div>
       <div className="w-full shrink-0 sm:w-auto sm:min-w-[220px]">{children}</div>
@@ -334,10 +336,10 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
       aria-checked={on}
       aria-label={label}
       onClick={() => onChange(!on)}
-      className={`relative h-6 w-11 rounded-full transition-colors duration-200 ${on ? "bg-[var(--holo-red)]" : "bg-[#d9dce8]"}`}
+      className={`relative h-6 w-11 rounded-full transition-colors duration-200 ${on ? "bg-[var(--holo-red)]" : "bg-[var(--holo-surface-hover)]"}`}
     >
       <span
-        className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 ${on ? "translate-x-[22px]" : "translate-x-0.5"}`}
+        className={`absolute top-0.5 h-5 w-5 rounded-full bg-[var(--holo-surface)] shadow transition-transform duration-200 ${on ? "translate-x-[22px]" : "translate-x-0.5"}`}
       />
     </button>
   );
@@ -362,7 +364,7 @@ function CollapsibleCard({
   children: React.ReactNode;
 }) {
   return (
-    <div className="border-b border-[#f1f2f8] last:border-b-0">
+    <div className="border-b border-[var(--holo-border)] last:border-b-0">
       <button
         type="button"
         onClick={onToggle}
@@ -370,23 +372,23 @@ function CollapsibleCard({
         aria-expanded={isOpen}
       >
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[color-mix(in_srgb,var(--holo-red)_9%,white)] text-[var(--holo-red)]">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--holo-tint-9)] text-[var(--holo-red)]">
             <Icon className="h-3.5 w-3.5" />
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[13px] font-semibold text-[#33354a]">{title}</span>
+              <span className="text-[13px] font-semibold text-[var(--holo-text-strong)]">{title}</span>
               {preview}
             </div>
-            {desc && <p className="mt-0.5 truncate text-[10px] text-[#a0a3b1]">{desc}</p>}
+            {desc && <p className="mt-0.5 truncate text-[10px] text-[var(--holo-text-subtle)]">{desc}</p>}
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1 text-[11px] font-medium text-[#7a7e93]">
+        <div className="flex shrink-0 items-center gap-1 text-[11px] font-medium text-[var(--holo-text-subtle)]">
           <span className="hidden sm:inline">{isOpen ? "收起" : "展开定制"}</span>
           <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
         </div>
       </button>
-      {isOpen && <div className="border-t border-[#f4f5fa] bg-[#fafbfe]/40 animate-fade-in">{children}</div>}
+      {isOpen && <div className="border-t border-[var(--holo-border)] bg-[var(--holo-surface-sunken)]/40 animate-fade-in">{children}</div>}
     </div>
   );
 }
@@ -422,6 +424,8 @@ export function SettingsPage({
   onNicknameChange,
   visualTheme,
   onThemeChange,
+  colorScheme,
+  onColorSchemeChange,
   activeTheme,
   floatingLyric,
   onToggleFloatingLyric,
@@ -453,6 +457,8 @@ export function SettingsPage({
   onNicknameChange: (v: string) => void;
   visualTheme: HoloThemeId;
   onThemeChange: (t: HoloThemeId) => void;
+  colorScheme: HoloScheme;
+  onColorSchemeChange: (s: HoloScheme) => void;
   activeTheme: HoloThemeOption;
   floatingLyric: boolean;
   onToggleFloatingLyric: () => void;
@@ -508,6 +514,9 @@ export function SettingsPage({
   const [serverUrlMsg, setServerUrlMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   /** 启动地址默认折叠：这是「救急项」，平时不该占据设置面板的视觉重心 */
   const [serverUrlOpen, setServerUrlOpen] = useState(false);
+  /** 运行诊断：采集/解析的端侧账本，导出给排障用（只含端点名/状态码/耗时） */
+  const [diagOpen, setDiagOpen] = useState(false);
+  const [diagMsg, setDiagMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [isNativeShell, setIsNativeShell] = useState(false);
   React.useEffect(() => {
     let alive = true;
@@ -609,9 +618,49 @@ export function SettingsPage({
     }
   };
 
-  /** 从用户选中的 JSON 文件恢复（合并模式：不覆盖现有数据） */
-  const restoreBackup = async (file: File) => {
+  /**
+   * 导出运行诊断账本。
+   *
+   * 只导出端点名、状态码、耗时与错误摘要（见 diagnosticLedger.sanitizeDiagText），
+   * 不含完整 URL 与账号信息，用户可以放心回传。
+   */
+  const exportDiagnostics = async () => {
     try {
+      const { readLedger, exportLedger, summarize } = await import("@/lib/diagnosticLedger");
+      const entries = readLedger();
+      if (!entries.length) {
+        setDiagMsg({ type: "err", text: "还没有诊断记录：先搜索或播放几首歌，再回来导出" });
+        return;
+      }
+      const rows = summarize(entries);
+      const failed = rows.filter((r) => r.rate !== "100%").length;
+      const blob = new Blob(
+        [
+          exportLedger(entries, {
+            appVersion: isNativeShell ? "android-1.0" : "web",
+            platform: isNativeShell ? "android" : "web",
+          }),
+        ],
+        { type: "application/json" }
+      );
+      const url = URL.createObjectURL(blob);
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `music-holo-diagnostics-${stamp}.json`;
+      a.click();
+      globalThis.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setDiagMsg({
+        type: failed ? "err" : "ok",
+        text: `已导出 ${entries.length} 条记录 · ${rows.length} 个端点${failed ? `，其中 ${failed} 个有失败` : "，全部成功"}`,
+      });
+    } catch (e) {
+      setDiagMsg({ type: "err", text: `导出失败：${e instanceof Error ? e.message : String(e)}` });
+    }
+  };
+
+  /** 从用户选中的 JSON 文件恢复（合并模式：不覆盖现有数据） */
+  const restoreBackup = async (file: File) => {    try {
       const text = await file.text();
       const parsed = JSON.parse(text);
       const { appLocalStore } = await import("@/lib/appLocalStore");
@@ -722,9 +771,9 @@ export function SettingsPage({
     <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
       {/* ◎ 左侧子导航：紧凑宽度（168px），条目 h-9，杜绝大面积空白 */}
       <aside className="holo-card w-full shrink-0 overflow-hidden rounded-2xl lg:sticky lg:top-32 lg:w-[172px]">
-        <div className="hidden items-center gap-2 border-b border-[#f0f1f6] px-3.5 py-2.5 lg:flex">
+        <div className="hidden items-center gap-2 border-b border-[var(--holo-border)] px-3.5 py-2.5 lg:flex">
           <Sparkles className="h-3.5 w-3.5 text-[var(--holo-red)]" />
-          <span className="text-[11px] font-bold tracking-wide text-[#565a6d]">设置中心</span>
+          <span className="text-[11px] font-bold tracking-wide text-[var(--holo-text-muted)]">设置中心</span>
         </div>
         <nav className="flex gap-1 overflow-x-auto p-2 no-scrollbar lg:flex-col lg:gap-0.5" aria-label="设置分类">
           {SETTINGS_SECTIONS.map((s) => {
@@ -740,18 +789,18 @@ export function SettingsPage({
                  data-testid={`settings-section-${s.id}`}
                 className={`flex h-10 shrink-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-[12.5px] transition-all duration-150 lg:h-9 lg:w-full lg:flex-none lg:justify-start ${
                   active
-                    ? "bg-[color-mix(in_srgb,var(--holo-red)_9%,white)] font-bold text-[var(--holo-red)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--holo-red)_25%,transparent)]"
-                    : "text-[#6b6f83] hover:bg-[#f4f5fa] hover:text-[#33354a]"
+                    ? "bg-[var(--holo-tint-9)] font-bold text-[var(--holo-red)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--holo-red)_25%,transparent)]"
+                    : "text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface-hover)] hover:text-[var(--holo-text-strong)]"
                 }`}
               >
-                <Icon className={`h-[17px] w-[17px] shrink-0 lg:h-[15px] lg:w-[15px] ${active ? "" : "text-[#9a9dad]"}`} />
+                <Icon className={`h-[17px] w-[17px] shrink-0 lg:h-[15px] lg:w-[15px] ${active ? "" : "text-[var(--holo-text-subtle)]"}`} />
                 {/* 手机端只留图标（5 个分类一屏摆得下），桌面端才显示文字 */}
                 <span className="hidden lg:inline">{s.label}</span>
               </button>
             );
           })}
         </nav>
-        <p className="hidden border-t border-[#f0f1f6] px-3.5 py-2.5 text-[10px] leading-relaxed text-[#a0a3b1] lg:block">
+        <p className="hidden border-t border-[var(--holo-border)] px-3.5 py-2.5 text-[10px] leading-relaxed text-[var(--holo-text-subtle)] lg:block">
           全部设置仅保存在本机浏览器
         </p>
       </aside>
@@ -760,12 +809,12 @@ export function SettingsPage({
       <div className="min-w-0 flex-1 space-y-4 lg:max-w-[760px]">
         {/* 小节标题 */}
         <div className="flex items-center gap-2.5 px-0.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--holo-red)_10%,white)] text-[var(--holo-red)]">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--holo-tint-10)] text-[var(--holo-red)]">
             <current.icon className="h-4 w-4" />
           </span>
           <div>
-            <h2 className="text-[15px] font-black tracking-tight text-[#26283a]">{current.label}</h2>
-            <p className="text-[10px] text-[#a0a3b1]">{current.hint}</p>
+            <h2 className="text-[15px] font-black tracking-tight text-[var(--holo-text-strong)]">{current.label}</h2>
+            <p className="text-[10px] text-[var(--holo-text-subtle)]">{current.hint}</p>
           </div>
         </div>
 
@@ -773,6 +822,48 @@ export function SettingsPage({
         {section === "appearance" && (
           <div className="space-y-4 animate-fade-in">
             <HoloThemeSwitch value={visualTheme} onChange={onThemeChange} />
+
+            {/* 明暗外观：三态固定宽度分段控件。
+                独立于「主题配色」——配色决定色相，明暗决定底色深浅，
+                两者可以自由组合（例如深空棱镜 + 深色）。 */}
+            <div className="overflow-hidden rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)]/85 p-4">
+              <div className="mb-2 flex items-center justify-between">
+                <h4 className="text-sm font-bold text-[var(--holo-text-strong)]">明暗外观</h4>
+                <span className="rounded-full bg-[var(--holo-surface-hover)] px-2 py-0.5 text-[9px] font-mono text-[var(--holo-text-subtle)]">
+                  {colorScheme === "system" ? "AUTO" : colorScheme.toUpperCase()}
+                </span>
+              </div>
+              <div className="flex gap-1 rounded-xl bg-[var(--holo-surface-hover)] p-1">
+                {([
+                  { id: "system", label: "跟随系统", Icon: MonitorSmartphone },
+                  { id: "light", label: "浅色", Icon: Sun },
+                  { id: "dark", label: "深色", Icon: Moon },
+                ] as const).map(({ id, label, Icon }) => {
+                  const active = colorScheme === id;
+                  return (
+                    <button
+                      key={id}
+                      onClick={() => onColorSchemeChange(id)}
+                      aria-pressed={active}
+                      className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg text-[11.5px] font-semibold transition ${
+                        active
+                          ? "bg-[var(--holo-surface)] text-[var(--holo-red)] shadow-sm"
+                          : "text-[var(--holo-text-muted)] hover:text-[var(--holo-text-strong)]"
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-2 text-[10px] leading-relaxed text-[var(--holo-text-subtle)]">
+                {colorScheme === "system"
+                  ? "系统切换深色时自动跟随；App 内不用手动改。"
+                  : `已锁定${colorScheme === "dark" ? "深色" : "浅色"}，系统怎么切都不影响。`}
+              </p>
+            </div>
+
             <Alert tone="info" title="当前主题">
               正在使用 <b>{activeTheme.name}</b>（{activeTheme.description}）。主题仅影响界面配色，不改变任何音频数据。
             </Alert>
@@ -786,18 +877,18 @@ export function SettingsPage({
               onToggle={() => setStageConfigOpen((v) => !v)}
               preview={
                 <div className="flex items-center gap-1.5">
-                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-600">
+                  <span className="rounded bg-[var(--holo-surface-hover)] px-1.5 py-0.5 text-[9px] font-medium text-[var(--holo-text-muted)]">
                     {SCENE_LIBRARY_GROUPS.flatMap((g) => g.items).find((s) => s.id === appSettings.stageScene)?.name ?? "自动"}场景
                   </span>
-                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-600">
+                  <span className="rounded bg-[var(--holo-surface-hover)] px-1.5 py-0.5 text-[9px] font-medium text-[var(--holo-text-muted)]">
                     {{ on: "动", lite: "微", off: "静" }[appSettings.motionTier]}档动效
                   </span>
                   {Math.abs(appSettings.stageAnimSpeed - 1) > 0.01 && (
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-600">
+                    <span className="rounded bg-[var(--holo-surface-hover)] px-1.5 py-0.5 text-[9px] font-medium text-[var(--holo-text-muted)]">
                       {appSettings.stageAnimSpeed < 1 ? "慢速" : "快速"}动效
                     </span>
                   )}
-                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-600">
+                  <span className="rounded bg-[var(--holo-surface-hover)] px-1.5 py-0.5 text-[9px] font-medium text-[var(--holo-text-muted)]">
                     {["小", "标准", "大", "特大"][appSettings.stageLyricSize] ?? "标准"}字号
                   </span>
                 </div>
@@ -863,8 +954,8 @@ export function SettingsPage({
                     onClick={() => onQuality(q.value)}
                     className={`rounded-full border px-2.5 py-1 text-[11px] transition ${
                       quality === q.value
-                        ? "border-[var(--holo-red)] bg-[color-mix(in_srgb,var(--holo-red)_8%,white)] font-bold text-[var(--holo-red)]"
-                        : "border-[#e4e6ef] text-[#6b6f83] hover:border-[#cdd1e0]"
+                        ? "border-[var(--holo-red)] bg-[var(--holo-tint-8)] font-bold text-[var(--holo-red)]"
+                        : "border-[var(--holo-border)] text-[var(--holo-text-muted)] hover:border-[var(--holo-border)]"
                     }`}
                   >
                     {q.label}
@@ -908,8 +999,8 @@ export function SettingsPage({
                         active
                           ? isHb
                             ? "border-rose-400 bg-rose-50 font-bold text-rose-600 shadow-2xs"
-                            : "border-[var(--holo-red)] bg-[color-mix(in_srgb,var(--holo-red)_8%,white)] font-bold text-[var(--holo-red)] shadow-2xs"
-                          : "border-[#e4e6ef] bg-white text-[#6b6f83] hover:border-[#ccd0df] hover:text-[#2d3045]"
+                            : "border-[var(--holo-red)] bg-[var(--holo-tint-8)] font-bold text-[var(--holo-red)] shadow-2xs"
+                          : "border-[var(--holo-border)] bg-[var(--holo-surface)] text-[var(--holo-text-muted)] hover:border-[var(--holo-border)] hover:text-[var(--holo-text-strong)]"
                       }`}
                     >
                       <Icon className={`h-3.5 w-3.5 shrink-0 ${active && isHb ? "animate-pulse text-rose-500" : ""}`} />
@@ -932,7 +1023,7 @@ export function SettingsPage({
                   step={0.01}
                   value={volume}
                   onChange={(e) => onVolume(Number(e.target.value))}
-                  className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[#e4e6ef] accent-[var(--holo-red)]"
+                  className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[var(--holo-surface-hover)] accent-[var(--holo-red)]"
                   aria-label="音量"
                    data-testid="settings-volume"
                 />
@@ -947,8 +1038,8 @@ export function SettingsPage({
                     onClick={() => onPlaybackRate(r)}
                     className={`rounded-full border px-2.5 py-1 text-[11px] transition ${
                       playbackRate === r
-                        ? "border-[var(--holo-red)] bg-[color-mix(in_srgb,var(--holo-red)_8%,white)] font-bold text-[var(--holo-red)]"
-                        : "border-[#e4e6ef] text-[#6b6f83] hover:border-[#cdd1e0]"
+                        ? "border-[var(--holo-red)] bg-[var(--holo-tint-8)] font-bold text-[var(--holo-red)]"
+                        : "border-[var(--holo-border)] text-[var(--holo-text-muted)] hover:border-[var(--holo-border)]"
                     }`}
                   >
                     {r}x
@@ -970,8 +1061,8 @@ export function SettingsPage({
                     aria-pressed={appSettings.eqPreset === p.id}
                     className={`rounded-full border px-2.5 py-1 text-[11px] transition ${
                       appSettings.eqPreset === p.id
-                        ? "border-[var(--holo-red)] bg-[color-mix(in_srgb,var(--holo-red)_8%,white)] font-bold text-[var(--holo-red)]"
-                        : "border-[#e4e6ef] text-[#6b6f83] hover:border-[#cdd1e0]"
+                        ? "border-[var(--holo-red)] bg-[var(--holo-tint-8)] font-bold text-[var(--holo-red)]"
+                        : "border-[var(--holo-border)] text-[var(--holo-text-muted)] hover:border-[var(--holo-border)]"
                     }`}
                   >
                     {p.label}
@@ -1000,8 +1091,8 @@ export function SettingsPage({
                     onClick={() => onSleepMinutes(m)}
                     className={`rounded-full border px-2.5 py-1 text-[11px] transition ${
                       sleepMinutes === m
-                        ? "border-[var(--holo-red)] bg-[color-mix(in_srgb,var(--holo-red)_8%,white)] font-bold text-[var(--holo-red)]"
-                        : "border-[#e4e6ef] text-[#6b6f83] hover:border-[#cdd1e0]"
+                        ? "border-[var(--holo-red)] bg-[var(--holo-tint-8)] font-bold text-[var(--holo-red)]"
+                        : "border-[var(--holo-border)] text-[var(--holo-text-muted)] hover:border-[var(--holo-border)]"
                     }`}
                   >
                     {m === 0 ? "关闭" : `${m} 分钟`}
@@ -1027,7 +1118,7 @@ export function SettingsPage({
                         await onSetAudioSink(id);
                       }
                     }}
-                    className="h-8 max-w-[240px] truncate rounded-lg border border-[#e2e4ee] bg-white px-2 text-xs text-[#2e3146] outline-none focus:border-[var(--holo-red)]"
+                    className="h-8 max-w-[240px] truncate rounded-lg border border-[var(--holo-border)] bg-[var(--holo-surface)] px-2 text-xs text-[var(--holo-text-strong)] outline-none focus:border-[var(--holo-red)]"
                   >
                     <option value="default">默认系统主音频通道</option>
                     {audioDevices.map((d) => (
@@ -1038,7 +1129,7 @@ export function SettingsPage({
                   </select>
                 </div>
               ) : (
-                <span className="text-[11px] text-[#9195a8]">使用系统默认播放设备（支持蓝牙/耳机热插拔自动跟随）</span>
+                <span className="text-[11px] text-[var(--holo-text-subtle)]">使用系统默认播放设备（支持蓝牙/耳机热插拔自动跟随）</span>
               )}
             </SettingRow>
           </Surface>
@@ -1055,7 +1146,7 @@ export function SettingsPage({
               desc="在当前页面之上浮一层动态歌词卡片，可拖动换位；关闭后页面内不再显示浮层"
             >
               <div className="flex items-center gap-3 justify-start sm:justify-end">
-                <span className={`text-xs font-semibold ${floatingLyric ? "text-[var(--holo-red)]" : "text-[#8d91a2]"}`}>
+                <span className={`text-xs font-semibold ${floatingLyric ? "text-[var(--holo-red)]" : "text-[var(--holo-text-subtle)]"}`}>
                   {floatingLyric ? "已开启" : "已关闭"}
                 </span>
                 <Toggle on={floatingLyric} onChange={onToggleFloatingLyric} label="悬浮歌词开关" />
@@ -1064,7 +1155,7 @@ export function SettingsPage({
 
             {/* 两套悬浮互斥的说明：避免用户以为「开了跨应用，页面浮层为什么不亮了」 */}
             {appSettings.floating.overlayLyric && (
-              <div className="border-b border-[#f1f2f8] px-4 py-2.5">
+              <div className="border-b border-[var(--holo-border)] px-4 py-2.5">
                 <p className="flex items-start gap-2 rounded-lg bg-amber-50 px-2.5 py-2 text-[10.5px] leading-relaxed text-amber-700">
                   <span className="mt-0.5 shrink-0">ℹ️</span>
                   <span>
@@ -1089,10 +1180,10 @@ export function SettingsPage({
                 onToggle={() => setFloatingConfigOpen((v) => !v)}
                 preview={
                   <div className="flex items-center gap-1.5">
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-600">
+                    <span className="rounded bg-[var(--holo-surface-hover)] px-1.5 py-0.5 text-[9px] font-medium text-[var(--holo-text-muted)]">
                       {floating.docPip ? "画中画" : "普通窗"}
                     </span>
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-600">
+                    <span className="rounded bg-[var(--holo-surface-hover)] px-1.5 py-0.5 text-[9px] font-medium text-[var(--holo-text-muted)]">
                       {floating.mediaLyric ? `${floating.mediaLyricLines}行锁屏词` : "关锁屏词"}
                     </span>
                   </div>
@@ -1101,8 +1192,8 @@ export function SettingsPage({
                 <FloatingLyricConfig value={floating} onChange={setFloating} />
               </CollapsibleCard>
             ) : (
-              <div className="border-b border-[#f1f2f8] px-4 py-3.5">
-                <p className="flex items-center gap-2 text-[11px] text-[#9195a8]">
+              <div className="border-b border-[var(--holo-border)] px-4 py-3.5">
+                <p className="flex items-center gap-2 text-[11px] text-[var(--holo-text-subtle)]">
                   <Subtitles className="h-3.5 w-3.5" />
                   开启上方「页面悬浮歌词」后，可在此定制字体、配色、背景与后台保活方式
                 </p>
@@ -1140,7 +1231,7 @@ export function SettingsPage({
                   </button>
                   <button
                     onClick={onOpenBench}
-                    className="rounded-lg border border-[#e2e4ee] bg-white px-3 py-1.5 text-[11px] text-[#5b5f74] transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)]"
+                    className="rounded-lg border border-[var(--holo-border)] bg-[var(--holo-surface)] px-3 py-1.5 text-[11px] text-[var(--holo-text-muted)] transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)]"
                   >
                     试听台
                   </button>
@@ -1155,7 +1246,7 @@ export function SettingsPage({
                   href="https://zrcdy.dpdns.org/lx/vers.php"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="holo-button inline-flex items-center gap-1.5 rounded-lg border border-[#d8dbe6] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#3a3d52] shadow-2xs transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)]"
+                  className="holo-button inline-flex items-center gap-1.5 rounded-lg border border-[var(--holo-border)] bg-[var(--holo-surface)] px-3 py-1.5 text-[11px] font-semibold text-[var(--holo-text-strong)] shadow-2xs transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)]"
                   title="点击在新窗口打开音源更新发布页"
                 >
                   <span>查看最新版本</span>
@@ -1220,7 +1311,7 @@ export function SettingsPage({
                     onChange={(e) => setDraftName(e.target.value)}
                     maxLength={12}
                     placeholder="输入昵称"
-                    className="h-8 min-w-0 flex-1 rounded-lg border border-[#e2e4ee] bg-white px-2.5 text-[12px] outline-none focus:border-[var(--holo-red)]"
+                    className="h-8 min-w-0 flex-1 rounded-lg border border-[var(--holo-border)] bg-[var(--holo-surface)] px-2.5 text-[12px] outline-none focus:border-[var(--holo-red)]"
                   />
                   <button
                     onClick={() => onNicknameChange(draftName.trim() || "音乐旅人")}
@@ -1234,7 +1325,7 @@ export function SettingsPage({
 
               {/* 3. 修改密码面板（抽屉折叠式收拢，保持界面清爽） */}
               {authUser && (
-                <div className="border-t border-[#f0f1f6]">
+                <div className="border-t border-[var(--holo-border)]">
                   <button
                     type="button"
                     onClick={() => setPwdPanelOpen((v) => !v)}
@@ -1242,21 +1333,21 @@ export function SettingsPage({
                     aria-expanded={pwdPanelOpen}
                   >
                     <div className="flex items-center gap-2.5">
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[color-mix(in_srgb,var(--holo-red)_9%,white)] text-[var(--holo-red)]">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--holo-tint-9)] text-[var(--holo-red)]">
                         <KeyRound className="h-3.5 w-3.5" />
                       </span>
                       <div>
-                        <span className="text-[13px] font-semibold text-[#33354a]">安全修改密码</span>
-                        <p className="text-[10px] text-[#a0a3b1]">定期更新密码保护个人收藏与歌单数据</p>
+                        <span className="text-[13px] font-semibold text-[var(--holo-text-strong)]">安全修改密码</span>
+                        <p className="text-[10px] text-[var(--holo-text-subtle)]">定期更新密码保护个人收藏与歌单数据</p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-1 text-[11px] font-medium text-[#7a7e93]">
+                    <div className="flex items-center gap-1 text-[11px] font-medium text-[var(--holo-text-subtle)]">
                       <span className="hidden sm:inline">{pwdPanelOpen ? "收起" : "展开"}</span>
                       <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${pwdPanelOpen ? "rotate-180" : ""}`} />
                     </div>
                   </button>
                   {pwdPanelOpen && (
-                    <div className="border-t border-[#f4f5fa] bg-[#fafbfe]/40 p-4 animate-fade-in">
+                    <div className="border-t border-[var(--holo-border)] bg-[var(--holo-surface-sunken)]/40 p-4 animate-fade-in">
                       {pwdMsg && (
                         <div
                           className={`mb-3 flex items-center gap-1.5 rounded-xl border p-2 text-xs ${
@@ -1271,23 +1362,23 @@ export function SettingsPage({
                       )}
                       <form onSubmit={handleChangePassword} className="space-y-2.5 max-w-sm">
                         <div>
-                          <label className="mb-1 block text-[10px] font-medium text-[#7a7e94]">原密码</label>
+                          <label className="mb-1 block text-[10px] font-medium text-[var(--holo-text-subtle)]">原密码</label>
                           <input
                             type="password"
                             value={oldPassword}
                             onChange={(e) => setOldPassword(e.target.value)}
                             placeholder="请输入旧密码"
-                            className="h-8 w-full rounded-lg border border-[#e2e4ee] bg-white px-2.5 text-xs outline-none focus:border-[var(--holo-red)]"
+                            className="h-8 w-full rounded-lg border border-[var(--holo-border)] bg-[var(--holo-surface)] px-2.5 text-xs outline-none focus:border-[var(--holo-red)]"
                           />
                         </div>
                         <div>
-                          <label className="mb-1 block text-[10px] font-medium text-[#7a7e94]">新密码</label>
+                          <label className="mb-1 block text-[10px] font-medium text-[var(--holo-text-subtle)]">新密码</label>
                           <input
                             type="password"
                             value={newPassword}
                             onChange={(e) => setNewPassword(e.target.value)}
                             placeholder="至少 6 位新密码"
-                            className="h-8 w-full rounded-lg border border-[#e2e4ee] bg-white px-2.5 text-xs outline-none focus:border-[var(--holo-red)]"
+                            className="h-8 w-full rounded-lg border border-[var(--holo-border)] bg-[var(--holo-surface)] px-2.5 text-xs outline-none focus:border-[var(--holo-red)]"
                           />
                         </div>
                         <button
@@ -1304,35 +1395,35 @@ export function SettingsPage({
               )}
 
               {/* 4. 登录设备管理 */}
-              <div className="border-t border-[#f0f1f6] p-4">
+              <div className="border-t border-[var(--holo-border)] p-4">
                 <div className="mb-2 flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Laptop className="h-4 w-4 text-[#73778c]" />
-                    <span className="text-xs font-bold text-[#2d3043]">已登录设备与会话</span>
+                    <Laptop className="h-4 w-4 text-[var(--holo-text-muted)]" />
+                    <span className="text-xs font-bold text-[var(--holo-text-strong)]">已登录设备与会话</span>
                   </div>
                   <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
                     当前设备已受信任
                   </span>
                 </div>
                 <div className="space-y-2 text-xs">
-                  <div className="flex items-center justify-between rounded-xl bg-[#fafbfe] p-3">
+                  <div className="flex items-center justify-between rounded-xl bg-[var(--holo-surface-sunken)] p-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white shadow-2xs border border-[#eaebf2]">
-                        <Smartphone className="h-4 w-4 text-[#5e6277]" />
+                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--holo-surface)] shadow-2xs border border-[var(--holo-border)]">
+                        <Smartphone className="h-4 w-4 text-[var(--holo-text-muted)]" />
                       </div>
                       <div>
-                        <p className="font-semibold text-[#2b2d3f]">当前浏览器客户端</p>
-                        <p className="text-[10px] text-[#9397aa]">HTTP-Only 安全凭证 · 7 天无操作自动刷新</p>
+                        <p className="font-semibold text-[var(--holo-text-strong)]">当前浏览器客户端</p>
+                        <p className="text-[10px] text-[var(--holo-text-subtle)]">HTTP-Only 安全凭证 · 7 天无操作自动刷新</p>
                       </div>
                     </div>
-                    <span className="text-[10px] text-[#717589]">本机在线</span>
+                    <span className="text-[10px] text-[var(--holo-text-muted)]">本机在线</span>
                   </div>
                 </div>
               </div>
 
               {/* 5. 管理员专用开关（仅管理员展示） */}
               {authUser?.isAdmin && (
-                <div className="border-t border-[#f0f1f6] p-4 bg-amber-50/40">
+                <div className="border-t border-[var(--holo-border)] p-4 bg-amber-50/40">
                   <div className="mb-2 flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Shield className="h-4 w-4 text-amber-700" />
@@ -1340,10 +1431,10 @@ export function SettingsPage({
                     </div>
                     <span className="text-[10px] text-amber-700">仅站长可见</span>
                   </div>
-                  <div className="flex items-center justify-between rounded-xl bg-white border border-amber-200/70 p-3">
+                  <div className="flex items-center justify-between rounded-xl bg-[var(--holo-surface)] border border-amber-200/70 p-3">
                     <div>
-                      <p className="font-semibold text-xs text-[#2b2d3f]">开放公网访客自主注册</p>
-                      <p className="text-[10px] text-[#8e92a5]">关闭后系统将转为私密审核模式，仅管理员可通过控制台开通账号</p>
+                      <p className="font-semibold text-xs text-[var(--holo-text-strong)]">开放公网访客自主注册</p>
+                      <p className="text-[10px] text-[var(--holo-text-subtle)]">关闭后系统将转为私密审核模式，仅管理员可通过控制台开通账号</p>
                     </div>
                     <Toggle
                       on={publicRegisterEnabled}
@@ -1371,7 +1462,7 @@ export function SettingsPage({
                     </div>
                     <button
                       onClick={() => setShowDeleteModal(true)}
-                      className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-rose-600 shadow-2xs transition hover:bg-rose-50"
+                      className="rounded-lg border border-rose-300 bg-[var(--holo-surface)] px-3 py-1.5 text-[11px] font-semibold text-rose-600 shadow-2xs transition hover:bg-rose-50"
                     >
                       注销账号
                     </button>
@@ -1383,12 +1474,12 @@ export function SettingsPage({
             {/* 注销账号确认弹层 */}
             {showDeleteModal && (
               <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-                <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl ring-1 ring-black/5">
+                <div className="w-full max-w-sm rounded-2xl bg-[var(--holo-surface)] p-5 shadow-2xl ring-1 ring-black/5">
                   <div className="flex items-center gap-2 text-rose-600 mb-2">
                     <AlertTriangle className="h-5 w-5" />
                     <h3 className="font-bold text-sm">确认注销您的账号？</h3>
                   </div>
-                  <p className="text-xs text-[#6e7287] mb-3 leading-relaxed">
+                  <p className="text-xs text-[var(--holo-text-muted)] mb-3 leading-relaxed">
                     为了防止误操作，请输入您的当前登录密码进行最终身份核验。执行后，您的账号及相关歌单将被彻底销毁。
                   </p>
                   {deleteMsg && (
@@ -1402,7 +1493,7 @@ export function SettingsPage({
                       value={deletePassword}
                       onChange={(e) => setDeletePassword(e.target.value)}
                       placeholder="请输入当前密码以确认"
-                      className="h-8 w-full rounded-lg border border-[#e2e4ee] px-2.5 text-xs outline-none focus:border-rose-500"
+                      className="h-8 w-full rounded-lg border border-[var(--holo-border)] px-2.5 text-xs outline-none focus:border-rose-500"
                     />
                     <div className="flex justify-end gap-2 pt-1">
                       <button
@@ -1412,7 +1503,7 @@ export function SettingsPage({
                           setDeletePassword("");
                           setDeleteMsg(null);
                         }}
-                        className="rounded-lg border border-[#e2e4ee] px-3 py-1.5 text-xs text-[#666] hover:bg-[#f5f5f5]"
+                        className="rounded-lg border border-[var(--holo-border)] px-3 py-1.5 text-xs text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface-hover)]"
                       >
                         取消
                       </button>
@@ -1443,7 +1534,7 @@ export function SettingsPage({
                 title="启动地址（连不上时来这里）"
                 desc="App 打开时连接的服务地址；服务器换 IP 或隧道域名变了导致白屏时，改这里就能救回来，无需重装 App"
                 preview={
-                  <span className="rounded-full bg-[#eef1f7] px-1.5 py-0.5 font-mono text-[9px] text-[#6b6f83]">
+                  <span className="rounded-full bg-[var(--holo-surface-hover)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--holo-text-muted)]">
                     {appSettings.serverUrl ? appSettings.serverUrl : "跟随内置"}
                   </span>
                 }
@@ -1460,7 +1551,7 @@ export function SettingsPage({
                       }}
                       placeholder="留空 = 跟随 App 内置地址"
                       spellCheck={false}
-                      className="h-8 min-w-0 flex-1 rounded-lg border border-[#e2e4ee] bg-white px-2 text-xs text-[#2e3146] outline-none focus:border-[var(--holo-red)]"
+                      className="h-8 min-w-0 flex-1 rounded-lg border border-[var(--holo-border)] bg-[var(--holo-surface)] px-2 text-xs text-[var(--holo-text-strong)] outline-none focus:border-[var(--holo-red)]"
                     />
                     <button
                       onClick={applyServerUrl}
@@ -1477,12 +1568,12 @@ export function SettingsPage({
                           setServerUrlDraft(preset);
                           setServerUrlMsg(null);
                         }}
-                        className="rounded-full border border-[#e4e6ef] px-2 py-0.5 text-[10px] text-[#6b6f83] transition hover:border-[#cdd1e0]"
+                        className="rounded-full border border-[var(--holo-border)] px-2 py-0.5 text-[10px] text-[var(--holo-text-muted)] transition hover:border-[var(--holo-border)]"
                       >
                         {preset}
                       </button>
                     ))}
-                    <span className="text-[10px] text-[#a0a3b1]">
+                    <span className="text-[10px] text-[var(--holo-text-subtle)]">
                       {isNativeShell ? "当前运行在安卓 App 内" : "当前运行在浏览器内（此项一般无需修改）"}
                     </span>
                   </div>
@@ -1507,7 +1598,7 @@ export function SettingsPage({
                 title="本地数据备份与恢复"
                 desc="收藏、自建歌单与播放历史只保存在本机。导出成 JSON 文件留存，换手机或清理应用数据后可一键恢复"
                 preview={
-                  <span className="rounded-full bg-[#eef1f7] px-1.5 py-0.5 text-[9px] text-[#6b6f83]">
+                  <span className="rounded-full bg-[var(--holo-surface-hover)] px-1.5 py-0.5 text-[9px] text-[var(--holo-text-muted)]">
                     JSON 文件
                   </span>
                 }
@@ -1525,7 +1616,7 @@ export function SettingsPage({
                     </button>
                     <button
                       onClick={() => restoreInputRef.current?.click()}
-                      className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#e2e4ee] bg-white px-3 text-[11px] font-bold text-[#4a4d61] transition hover:border-[#cdd1e0]"
+                      className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[var(--holo-border)] bg-[var(--holo-surface)] px-3 text-[11px] font-bold text-[var(--holo-text-strong)] transition hover:border-[var(--holo-border)]"
                     >
                       <Upload className="h-3.5 w-3.5" />
                       恢复备份
@@ -1543,7 +1634,7 @@ export function SettingsPage({
                       if (file) void restoreBackup(file);
                     }}
                   />
-                  <p className="text-[10px] leading-relaxed text-[#a0a3b1]">
+                  <p className="text-[10px] leading-relaxed text-[var(--holo-text-subtle)]">
                     恢复采用合并模式：不会删除现在已有的收藏与歌单，重名歌单会各自保留。
                   </p>
                   {backupMsg && (
@@ -1559,6 +1650,74 @@ export function SettingsPage({
               </CollapsibleCard>
             </Surface>
 
+            {/* 运行诊断：采集/解析失败的端侧账本。
+                用户反馈「有时取不到歌曲资料」时，没有这份记录只能靠口述复现；
+                有它就能看出到底是哪个平台、哪个通道、失败几次。 */}
+            <Surface className="overflow-hidden">
+              <CollapsibleCard
+                icon={Activity}
+                title="运行诊断（取不到歌曲资料时导出这个）"
+                desc="记录最近 200 次搜索/榜单/解析尝试的端点、状态码与耗时。导出为 JSON 不含歌单、账号与完整直链"
+                preview={
+                  <span className="rounded-full bg-[var(--holo-surface-hover)] px-1.5 py-0.5 text-[9px] text-[var(--holo-text-muted)]">
+                    最近 200 条
+                  </span>
+                }
+                isOpen={diagOpen}
+                onToggle={() => setDiagOpen((v) => !v)}
+              >
+                <div className="flex flex-col gap-2 px-4 pb-3">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={exportDiagnostics}
+                      className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[var(--holo-red)] px-3 text-[11px] font-bold text-white transition hover:opacity-90"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      导出诊断
+                    </button>
+                    <button
+                      onClick={async () => {
+                        const { clearLedger } = await import("@/lib/diagnosticLedger");
+                        clearLedger();
+                        setDiagMsg({ type: "ok", text: "诊断记录已清空" });
+                      }}
+                      className="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[var(--holo-border)] bg-[var(--holo-surface)] px-3 text-[11px] font-bold text-[var(--holo-text-strong)] transition hover:border-[var(--holo-border)]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      清空
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={async () => {
+                        const { clearCatalogCache } = await import("@/lib/catalogCache");
+                        const { clearResolveCache } = await import("@/lib/resolveCache");
+                        clearCatalogCache();
+                        clearResolveCache();
+                        setDiagMsg({ type: "ok", text: "目录与解析缓存已清除，下次进入将重新拉取" });
+                      }}
+                      className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[var(--holo-border)] bg-[var(--holo-surface)] px-3 text-[11px] font-bold text-[var(--holo-text-strong)] transition hover:border-[var(--holo-border)]"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      清除目录缓存
+                    </button>
+                  </div>
+                  <p className="text-[10px] leading-relaxed text-[var(--holo-text-subtle)]">
+                    播放失败或搜索空白时，先导出这份记录，能直接定位是平台接口还是直链通道出了问题。
+                  </p>
+                  {diagMsg && (
+                    <p
+                      className={`text-[10px] leading-relaxed ${
+                        diagMsg.type === "ok" ? "text-emerald-600" : "text-rose-500"
+                      }`}
+                    >
+                      {diagMsg.text}
+                    </p>
+                  )}
+                </div>
+              </CollapsibleCard>
+            </Surface>
+
             <Surface tone="accent" className="p-4">
               <SectionHeader icon={Workflow} title="Holo 数据流" className="mb-3" />
               <ol className="space-y-2">
@@ -1566,8 +1725,8 @@ export function SettingsPage({
                   <li key={s.step} className="flex gap-2.5">
                     <span className="mt-0.5 shrink-0 font-mono text-[10px] font-bold text-[var(--holo-red)]">{s.step}</span>
                     <span className="min-w-0">
-                      <span className="block text-[11px] font-semibold text-[#4a4d61]">{s.label}</span>
-                      <span className="block text-[10px] leading-relaxed text-[#9a9dad]">{s.desc}</span>
+                      <span className="block text-[11px] font-semibold text-[var(--holo-text-strong)]">{s.label}</span>
+                      <span className="block text-[10px] leading-relaxed text-[var(--holo-text-subtle)]">{s.desc}</span>
                     </span>
                   </li>
                 ))}
@@ -1583,7 +1742,7 @@ export function SettingsPage({
                 title="默认初始化配置"
                 desc="出厂设定清单：把本机偏好一键恢复到预设值，或导出清单供部署核对"
                 preview={
-                  <span className="rounded-full bg-[#eef1f7] px-1.5 py-0.5 font-mono text-[9px] text-[#6b6f83]">
+                  <span className="rounded-full bg-[var(--holo-surface-hover)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--holo-text-muted)]">
                     {Object.keys(DEFAULT_CONFIG.client).length + Object.keys(DEFAULT_CONFIG.floating).length} 项
                   </span>
                 }
@@ -1595,20 +1754,20 @@ export function SettingsPage({
                     <button
                       onClick={restoreDefaults}
                       data-testid="settings-restore-defaults"
-                      className="flex h-8 items-center gap-1.5 rounded-lg border border-[#e2e4ee] bg-white px-3 text-[11px] font-bold text-[#4a4d61] transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)]"
+                      className="flex h-8 items-center gap-1.5 rounded-lg border border-[var(--holo-border)] bg-[var(--holo-surface)] px-3 text-[11px] font-bold text-[var(--holo-text-strong)] transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)]"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       恢复默认设置
                     </button>
                     <button
                       onClick={exportDefaults}
-                      className="flex h-8 items-center gap-1.5 rounded-lg border border-[#e2e4ee] bg-white px-3 text-[11px] font-bold text-[#4a4d61] transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)]"
+                      className="flex h-8 items-center gap-1.5 rounded-lg border border-[var(--holo-border)] bg-[var(--holo-surface)] px-3 text-[11px] font-bold text-[var(--holo-text-strong)] transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)]"
                     >
                       <Download className="h-3.5 w-3.5" />
                       导出默认清单
                     </button>
                   </div>
-                  <p className="text-[10px] leading-relaxed text-[#a0a3b1]">
+                  <p className="text-[10px] leading-relaxed text-[var(--holo-text-subtle)]">
                     恢复默认只影响本机偏好（主题 / 播放 / 歌词 / 音源策略），收藏、歌单与播放历史不受影响；
                     安卓壳的启动地址也会保留，避免 App 连不上服务器。
                   </p>
@@ -1627,7 +1786,7 @@ export function SettingsPage({
 
             <Surface className="p-4">
               <SectionHeader icon={Info} title="关于 Music Holo" className="mb-2" />
-              <p className="text-[11px] leading-relaxed text-[#6b6f83]">
+              <p className="text-[11px] leading-relaxed text-[var(--holo-text-muted)]">
                 跨平台音源解析 + WebGL 3D 实时动态声浪渲染：一个搜索入口连接多平台目录，保留平台原生曲目 ID，
                 由已授权音源解析临时直链，交给统一播放器与空间声场引擎。所有偏好、收藏与历史仅保存在本机浏览器，不上传任何服务器。
               </p>

@@ -30,20 +30,20 @@ export default function CollapsibleSection({
 
   return (
     <div
-      className={`overflow-hidden rounded-2xl border border-white/80 bg-white/90 shadow-sm backdrop-blur-xl ${className ?? ""}`}
+      className={`overflow-hidden rounded-2xl border border-[var(--holo-border)] bg-[var(--holo-surface)]/90 shadow-sm backdrop-blur-xl ${className ?? ""}`}
     >
       <button
         onClick={() => setOpen((v) => !v)}
-        className={`flex w-full items-center gap-2.5 px-4 py-3 text-left transition hover:bg-[#fafbff] ${
+        className={`flex w-full items-center gap-2.5 px-4 py-3 text-left transition hover:bg-[var(--holo-surface-sunken)] ${
           headerClassName ?? ""
         }`}
         aria-expanded={open}
       >
         {icon}
-        <span className="min-w-0 flex-1 text-sm font-bold text-[#303247]">{title}</span>
+        <span className="min-w-0 flex-1 text-sm font-bold text-[var(--holo-text-strong)]">{title}</span>
         {badge && <span className="shrink-0">{badge}</span>}
         <ChevronDown
-          className={`h-4 w-4 shrink-0 text-[#a3a6b6] transition-transform duration-300 ${
+          className={`h-4 w-4 shrink-0 text-[var(--holo-text-subtle)] transition-transform duration-300 ${
             open ? "rotate-180" : ""
           }`}
         />

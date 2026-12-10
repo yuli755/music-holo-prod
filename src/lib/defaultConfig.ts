@@ -136,6 +136,8 @@ export const DEFAULT_SOURCE_CONFIG: SourceDefaults = {
 export const DEFAULT_CLIENT_CONFIG = {
   /* --- 主题外观 --- */
   visualTheme: "prism",
+  /** 明暗外观：跟随系统。显式 light/dark 由用户在设置里锁定 */
+  colorScheme: "system",
   stageScene: "auto",
   motionTier: "on",
   stageLyricSize: 3,

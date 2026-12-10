@@ -1,6 +1,14 @@
 import type { MusicInfo } from "@/types/music";
 import { sizeMatchesDuration } from "@/lib/identity";
 import { fetchRetry } from "@/lib/httpRetry";
+import { recordDiagnostic } from "@/lib/diagnosticLedger";
+import {
+  loadHealth,
+  orderEndpoints,
+  recordOutcome,
+  saveHealth,
+  type HealthStore,
+} from "@/lib/adapters/endpointHealth";
 
 /**
  * 宿主级「平台公开直链」兜底通道
@@ -198,6 +206,24 @@ async function tryNeteaseEnhance(songId: string): Promise<PublicChannelResult | 
 }
 
 /**
+ * 通道健康度（与目录端点共用同一套规则，见 adapters/endpointHealth.ts）。
+ * 实测：星海间歇超时（单轮最高 15s），GD 的 br=320 稳定 503。
+ * 让已知挂掉的通道排到后面，可以把「每次解析都白等一轮超时」变成快速跳过。
+ */
+let channelHealth: HealthStore | null = null;
+
+function getChannelHealth(): HealthStore {
+  if (!channelHealth) channelHealth = loadHealth();
+  return channelHealth;
+}
+
+function markChannel(channelId: string, ok: boolean): void {
+  const next = recordOutcome(getChannelHealth(), channelId, ok);
+  channelHealth = next;
+  saveHealth(next);
+}
+
+/**
  * 平台公开直链兜底：按通道顺序尝试，每条直链交付前先探针校验。
  * 首个通过探针者作为主地址，其余通过者作为播放器容灾候选。
  */
@@ -222,12 +248,22 @@ export async function resolvePublicDirectLink(
   }
 
   const songId = String(info.nativeParams?.songmid ?? info.id);
-  // 顺序依据实测：星海对 VIP 曲目可用且起播快 → GD 音质覆盖广 → 官方 enhance 兜底
-  const tasks: Array<{ name: string; run: () => Promise<PublicChannelResult | null> }> = [
-    { name: "星海公开聚合后端", run: () => tryXinghai(info, quality) },
-    { name: "GD 公开聚合接口", run: () => tryGdStudio(songId, quality) },
-    { name: "网易云官方 enhance", run: () => tryNeteaseEnhance(songId) },
+  /**
+   * 通道默认顺序：GD → 官方 enhance → 星海。
+   *
+   * 2026-12-05 真机实测（Redmi K40S / Android 14，共 3 轮）：
+   *   GD  br=320 3/3、br=740 3/3（桌面端曾被限流到 503，手机上完全正常）
+   *   星海       1/3，两次 12s 连接超时
+   * 桌面端早期实测星海更快，但移动网络下它明显更差。把它放到最后，
+   * 每次冷启动就不用先白等一次 12 秒连接超时。
+   * 健康度仍会在某通道连续失败时继续调整 —— 这里只改默认起点。
+   */
+  const tasks: Array<{ id: string; name: string; run: () => Promise<PublicChannelResult | null> }> = [
+    { id: "channel.gd", name: "GD 公开聚合接口", run: () => tryGdStudio(songId, quality) },
+    { id: "channel.netease.enhance", name: "网易云官方 enhance", run: () => tryNeteaseEnhance(songId) },
+    { id: "channel.xinghai", name: "星海公开聚合后端", run: () => tryXinghai(info, quality) },
   ];
+  const ordered = orderEndpoints(tasks, getChannelHealth());
 
   let first: PublicChannelResult | null = null;
 
@@ -246,33 +282,38 @@ export async function resolvePublicDirectLink(
    * 慢通道白等。付出的代价是容灾候选可能只拿到 1 个 —— 播放器的
    * 媒体错误会重新触发解析，比让用户多等 1s 更值。
    *
-   * 结果数组顺序与 tasks 一致，因此「谁优先」的语义（星海 → GD → 官方）
-   * 与原实现完全相同。
+   * 结果数组顺序与 tasks 一致，因此「谁优先」的语义（GD → 官方 → 星海）
+   * 与原实现完全不同：顺序变了，但机制没变。
    */
   const budgetLeft = Math.max(1500, deadline - Date.now());
-  const pending = tasks.map(async (task) => {
+  const pending = ordered.map(async (task) => {
+    const started = Date.now();
     try {
       const got = await task.run();
-      return { name: task.name, got, detail: undefined as string | undefined };
+      return { id: task.id, name: task.name, got, ms: Date.now() - started, detail: undefined as string | undefined };
     } catch (err: any) {
-      return { name: task.name, got: null, detail: err?.message };
+      return { id: task.id, name: task.name, got: null, ms: Date.now() - started, detail: err?.message };
     }
   });
 
   for (let i = 0; i < pending.length; i++) {
     if (Date.now() > deadline) {
-      trace.push({ channel: tasks[i].name, ok: false, detail: "公开直链预算耗尽，跳过" });
+      trace.push({ channel: ordered[i].name, ok: false, detail: "公开直链预算耗尽，跳过" });
       continue;
     }
     const outcome = await pending[i];
     const got = outcome.got;
     if (!got) {
+      markChannel(outcome.id, false);
+      recordDiagnostic({ scope: "channel", op: outcome.id, ok: false, ms: outcome.ms, error: outcome.detail ?? "通道未返回直链" });
       trace.push({ channel: outcome.name, ok: false, detail: outcome.detail ?? "通道未返回直链" });
       continue;
     }
     if (probe) {
       const check = await probeAudioUrl(got.url, Math.min(6000, Math.max(1500, budgetLeft)));
       if (!check.ok) {
+        markChannel(outcome.id, false);
+        recordDiagnostic({ scope: "channel", op: outcome.id, ok: false, ms: outcome.ms, error: check.reason ?? "探针未通过" });
         trace.push({ channel: outcome.name, ok: false, detail: check.reason });
         continue;
       }
@@ -284,10 +325,14 @@ export async function resolvePublicDirectLink(
       const expected = options.expectedDuration || info.duration || 0;
       const sizeCheck = sizeMatchesDuration(check.contentLength, got.url, expected, check.contentType);
       if (!sizeCheck.ok) {
+        markChannel(outcome.id, false);
+        recordDiagnostic({ scope: "channel", op: outcome.id, ok: false, ms: outcome.ms, error: sizeCheck.reason ?? "时长不符" });
         trace.push({ channel: outcome.name, ok: false, detail: sizeCheck.reason });
         continue;
       }
     }
+    markChannel(outcome.id, true);
+    recordDiagnostic({ scope: "channel", op: outcome.id, ok: true, ms: outcome.ms });
     trace.push({ channel: outcome.name, ok: true });
     candidates.push({ url: got.url, channel: got.channel, quality: got.quality });
     if (!first) first = got;

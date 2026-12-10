@@ -26,6 +26,7 @@ verify/*.xml
 verify/*.out.txt
 quality-verification/verify/node_modules/
 quality-verification/verify/shots/
+quality-verification/verify/reports/
 quality-verification/verify/*.png
 quality-verification/verify/*.xml
 quality-verification/verify/*.out.txt
@@ -41,6 +42,7 @@ platform-android/android/build/
 platform-android/android/.gradle/
 
 # 本地构建与工具产物
+artifacts/
 .tmp-*
 *.out
 *.trace
@@ -52,3 +54,9 @@ platform-android/android/.gradle/
 platform-android/android/device-*.png
 platform-android/android/device-*.jpg
 
+
+# 原型页面的 three.js 副本（由 design-reference/design/prototype/setup-vendor.mjs 从依赖目录生成）
+design-reference/design/prototype/vendor/
+
+# Windows 诊断日志（探针/ADB 会话产物）
+tools-windows/scripts/logs/

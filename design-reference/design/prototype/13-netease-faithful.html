@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Holo · 网易云精确复刻</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{
+  background:#131316;padding:30px 20px 70px;
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  color:#fff;
+}
+.wrap{max-width:1400px;margin:0 auto}
+h1{font-size:20px;margin-bottom:6px;letter-spacing:-.02em}
+.lead{font-size:12.5px;color:rgba(255,255,255,.42);margin-bottom:26px;line-height:1.7}
+.row{display:flex;flex-wrap:wrap;gap:26px;justify-content:center;align-items:flex-start}
+
+/* ========== 设备框：390 × 844 精确比例 ========== */
+.phone{
+  width:390px;background:#000;border-radius:44px;padding:10px;
+  box-shadow:0 26px 70px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.09) inset;
+  position:relative;flex-shrink:0;
+}
+.screen{
+  border-radius:36px;overflow:hidden;height:844px;
+  display:flex;flex-direction:column;position:relative;background:#000;
+}
+.island{
+  position:absolute;top:11px;left:50%;transform:translateX(-50%);
+  width:110px;height:32px;background:#000;border-radius:20px;z-index:100;
+}
+
+/* ========== 状态栏 ========== */
+.sbar{
+  height:52px;display:flex;align-items:flex-end;justify-content:space-between;
+  padding:0 26px 8px;font-size:15px;font-weight:600;flex-shrink:0;z-index:60;
+  position:relative;
+}
+.sbar .r{display:flex;align-items:center;gap:5px;font-size:13px}
+.sbar svg{width:16px;height:12px}
+
+/* ==================== 页面 1：首页 ==================== */
+.home{background:#000}
+.home .nav1{
+  display:flex;align-items:center;gap:0;padding:2px 14px 10px;flex-shrink:0;
+  position:relative;z-index:60;
+}
+.hamburger{width:34px;height:34px;display:grid;place-items:center;flex-shrink:0;color:rgba(255,255,255,.9)}
+.hamburger svg{width:21px;height:21px}
+.nav1-items{display:flex;align-items:flex-end;gap:0;flex:1;overflow:hidden;padding:0 4px}
+.nav1-items button{
+  border:0;background:0;cursor:pointer;font-family:inherit;
+  font-size:16px;font-weight:500;color:rgba(255,255,255,.62);
+  padding:6px 11px;position:relative;white-space:nowrap;flex-shrink:0;
+}
+.nav1-items button.on{color:#fff;font-size:19px;font-weight:800}
+.nav1-items button.on::after{
+  content:"";position:absolute;left:50%;bottom:-2px;width:18px;height:3px;
+  margin-left:-9px;border-radius:2px;background:#fff;
+}
+.home .search-ic{width:34px;height:34px;display:grid;place-items:center;flex-shrink:0;color:rgba(255,255,255,.9)}
+.home .search-ic svg{width:22px;height:22px}
+
+.home-scroll{flex:1;overflow-y:auto;scrollbar-width:none;padding-bottom:146px}
+.home-scroll::-webkit-scrollbar{display:none}
+
+/* 四平台聚合条 */
+.plat-strip{
+  display:flex;align-items:center;gap:6px;padding:2px 14px 10px;flex-shrink:0;
+}
+.ps-lbl{font-size:9.5px;font-weight:700;color:rgba(255,255,255,.42);flex-shrink:0;margin-right:2px}
+.ps-plat{
+  font-size:8.5px;font-weight:700;color:#fff;border-radius:4px;padding:2px 6px;flex-shrink:0;
+}
+.ps-note{font-size:9px;color:rgba(255,255,255,.28);margin-left:auto;flex-shrink:0}
+
+/* 三大卡片横滑 */
+.big-cards{
+  display:flex;gap:11px;padding:4px 14px 0;overflow-x:auto;scrollbar-width:none;
+}
+.big-cards::-webkit-scrollbar{display:none}
+.bcard{
+  width:158px;height:206px;border-radius:13px;flex-shrink:0;position:relative;
+  overflow:hidden;cursor:pointer;background:#1a1d24;
+}
+.bcard .img{position:absolute;inset:0}
+.bcard .img::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(180deg,transparent 42%,rgba(0,0,0,.82) 100%);
+}
+.bcard .txt{
+  position:absolute;left:11px;right:11px;bottom:13px;z-index:2;
+}
+.bcard .txt b{display:block;font-size:14.5px;font-weight:800;margin-bottom:5px;letter-spacing:-.01em}
+.bcard .txt span{display:block;font-size:10px;color:rgba(255,255,255,.62);line-height:1.45}
+.bcard .pl{
+  position:absolute;right:9px;bottom:11px;z-index:2;
+  width:26px;height:26px;display:grid;place-items:center;color:#fff;
+}
+.bcard .pl svg{width:19px;height:19px}
+
+/* 区域标题 */
+.sec-hd{
+  display:flex;align-items:center;gap:4px;padding:22px 14px 13px;
+  font-size:16.5px;font-weight:800;letter-spacing:-.01em;cursor:pointer;
+}
+.sec-hd svg{width:15px;height:15px;color:rgba(255,255,255,.5);margin-top:1px}
+
+/* 歌单三列 */
+.pl-grid{display:flex;gap:9px;padding:0 14px;overflow-x:auto;scrollbar-width:none}
+.pl-grid::-webkit-scrollbar{display:none}
+.pl-card{width:112px;flex-shrink:0;cursor:pointer}
+.pl-img{
+  width:112px;height:112px;border-radius:9px;position:relative;overflow:hidden;
+  background:#1a1d24;
+}
+.pl-img .tag{
+  position:absolute;left:6px;bottom:6px;font-size:8.5px;font-weight:700;color:#fff;
+  background:rgba(0,0,0,.44);backdrop-filter:blur(8px);
+  border-radius:3px;padding:1.5px 5px;
+}
+.pl-img .pl{
+  position:absolute;right:6px;bottom:6px;width:22px;height:22px;
+  display:grid;place-items:center;color:#fff;
+}
+.pl-img .pl svg{width:15px;height:15px}
+.pl-name{
+  font-size:11.5px;line-height:1.42;margin-top:7px;color:rgba(255,255,255,.9);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+
+/* 继续收听 */
+.recent-row{display:flex;flex-direction:column;gap:1px;padding:0 14px}
+.rc-item{
+  display:flex;align-items:center;gap:11px;padding:9px 0;
+  border-bottom:1px solid rgba(255,255,255,.05);
+}
+.rc-item:last-child{border-bottom:0}
+.rc-cov{width:44px;height:44px;border-radius:9px;flex-shrink:0}
+.rc-meta{flex:1;min-width:0}
+.rc-meta b{display:block;font-size:12.5px;font-weight:600;color:rgba(255,255,255,.92);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rc-meta span{display:block;font-size:10px;color:rgba(255,255,255,.36);margin-top:3px}
+
+/* 本产品特色条：替代网易云的 VIP 广告位 */
+.no-ads{
+  margin:16px 14px 8px;border-radius:11px;padding:12px 14px;
+  background:rgba(126,231,135,.08);
+  border:1px solid rgba(126,231,135,.17);
+  display:flex;align-items:center;gap:10px;
+}
+.no-ads svg{width:16px;height:16px;color:#7ee787;flex-shrink:0}
+.no-ads span{font-size:11.5px;font-weight:600;color:rgba(126,231,135,.92);line-height:1.4}
+
+/* 底部悬浮播放器 */
+.mini-float{
+  position:absolute;left:11px;right:11px;bottom:70px;z-index:50;
+  height:56px;border-radius:28px;
+  background:rgba(28,28,32,.94);backdrop-filter:blur(24px);
+  display:flex;align-items:center;gap:10px;padding:0 8px 0 6px;
+  box-shadow:0 8px 28px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.07) inset;
+}
+.mini-float .cov{
+  width:44px;height:44px;border-radius:50%;flex-shrink:0;overflow:hidden;
+  background:linear-gradient(140deg,#2a5a8a,#0d2a44);
+  border:1px solid rgba(255,255,255,.12);
+}
+.mini-float .meta{flex:1;min-width:0;font-size:13px;color:rgba(255,255,255,.9);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini-float .play{
+  width:34px;height:34px;border-radius:50%;border:1.5px solid rgba(255,255,255,.44);
+  background:0;display:grid;place-items:center;color:#fff;cursor:pointer;flex-shrink:0;
+}
+.mini-float .play svg{width:15px;height:15px;margin-left:2px}
+.mini-float .list{width:32px;height:32px;display:grid;place-items:center;color:rgba(255,255,255,.82);flex-shrink:0}
+.mini-float .list svg{width:19px;height:19px}
+
+/* 首页底部导航（3 项） */
+.hnav{
+  height:66px;flex-shrink:0;display:flex;align-items:center;justify-content:space-around;
+  background:#000;border-top:1px solid rgba(255,255,255,.055);
+  padding-bottom:10px;position:relative;z-index:60;
+}
+.hnav button{
+  border:0;background:0;cursor:pointer;font-family:inherit;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  font-size:15px;font-weight:600;color:rgba(255,255,255,.42);flex:1;
+}
+.hnav button.on{color:#fff;font-size:17px;font-weight:800}
+.hnav .avatar{
+  width:34px;height:34px;border-radius:50%;position:relative;
+  background:linear-gradient(140deg,#2a4a6a,#0d1a2a);
+  border:1.5px solid rgba(255,255,255,.2);
+}
+.hnav .avatar::after{
+  content:"";position:absolute;right:-1px;top:-1px;width:8px;height:8px;
+  border-radius:50%;background:#ec4141;border:1.5px solid #000;
+}
+
+/* ==================== 页面 2-4：播放页通用 ==================== */
+.stage-bg{position:absolute;inset:0;z-index:0}
+.stage-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.1) 0%,rgba(0,0,0,.02) 34%,rgba(0,0,0,.42) 74%,rgba(0,0,0,.72) 100%)}
+
+.pv-top{
+  position:relative;z-index:60;flex-shrink:0;
+  padding:0 20px;display:flex;align-items:flex-start;justify-content:space-between;
+  gap:10px;
+}
+.pv-top .chev{width:32px;height:32px;display:grid;place-items:center;color:rgba(255,255,255,.9);flex-shrink:0;margin-top:2px}
+.pv-top .chev svg{width:24px;height:24px}
+.pv-center{flex:1;text-align:center;min-width:0;padding-top:3px}
+.pv-center .one{font-size:14px;font-weight:700;color:rgba(255,255,255,.94)}
+.pv-center .two{
+  font-size:13px;font-weight:600;color:rgba(255,255,255,.72);
+  display:flex;align-items:center;justify-content:center;gap:3px;margin-top:2px;
+}
+.pv-center .two svg{width:11px;height:11px;opacity:.6}
+.pv-right{display:flex;align-items:center;gap:8px;flex-shrink:0;margin-top:2px}
+/* 音质标识：替代网易云的"免/续时长"限制标签 */
+.q-chip{
+  display:inline-flex;align-items:center;gap:5px;
+  border:1px solid rgba(126,231,135,.28);background:rgba(126,231,135,.1);
+  font-size:9.5px;font-weight:700;color:rgba(126,231,135,.94);
+  padding:4px 9px;border-radius:11px;backdrop-filter:blur(8px);
+  white-space:nowrap;
+}
+.q-chip i{width:4px;height:4px;border-radius:50%;background:#7ee787;display:block}
+.cycle{width:30px;height:30px;display:grid;place-items:center;color:rgba(255,255,255,.86)}
+.cycle svg{width:22px;height:22px}
+
+/* —— 黑胶视图 —— */
+.vinyl-zone{
+  position:relative;z-index:10;flex:1;display:flex;align-items:center;justify-content:center;
+  min-height:0;padding-top:6px;
+}
+.vinyl-wrap{position:relative;width:340px;height:340px;display:grid;place-items:center}
+/* 唱臂 */
+/* 唱臂：一个整体旋转组，唱头固定在臂末端，保证压点准确 */
+.tonearm{
+  position:absolute;left:8px;top:-24px;width:240px;height:240px;z-index:4;
+  pointer-events:none;
+}
+.tonearm .pivot{
+  position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;
+  background:radial-gradient(circle at 36% 32%,#faf7f1,#ddd7ca);
+  box-shadow:0 3px 10px rgba(0,0,0,.44),0 0 0 1px rgba(255,255,255,.4) inset;
+  display:grid;place-items:center;z-index:2;
+}
+.tonearm .pivot::after{
+  content:"";width:13px;height:13px;border-radius:50%;background:#a8a296;
+  box-shadow:0 1px 3px rgba(0,0,0,.3) inset;
+}
+/* 旋转组：从支点中心出发，整体旋转 */
+.tonearm .arm-group{
+  position:absolute;left:15px;top:15px;width:0;height:0;
+  transform:rotate(44deg);transform-origin:0 0;
+}
+.tonearm .arm{
+  position:absolute;left:0;top:-2px;width:172px;height:4.5px;
+  background:linear-gradient(90deg,#f8f5ef 0%,#e6e0d4 70%,#d2ccbf 100%);
+  border-radius:3px;
+  box-shadow:0 2px 7px rgba(0,0,0,.36);
+}
+.tonearm .head{
+  position:absolute;left:164px;top:-11px;width:36px;height:22px;
+  background:linear-gradient(180deg,#faf7f1,#d4cec1);
+  border-radius:5px;
+  box-shadow:0 3px 10px rgba(0,0,0,.44),0 0 0 1px rgba(255,255,255,.34) inset;
+  display:grid;place-items:center;
+}
+.tonearm .head::after{
+  content:"";width:13px;height:9px;background:#7e7a72;border-radius:1.5px;
+  box-shadow:0 1px 2px rgba(0,0,0,.5) inset;
+}
+/* 唱片 */
+.vinyl-disc{
+  width:310px;height:310px;border-radius:50%;position:relative;
+  background:#0e0e10;
+  box-shadow:
+    0 18px 54px rgba(0,0,0,.62),
+    0 0 0 1px rgba(255,255,255,.045) inset,
+    0 0 90px rgba(0,0,0,.4);
+  display:grid;place-items:center;
+}
+/* 纹路 */
+.vinyl-disc::before{
+  content:"";position:absolute;inset:0;border-radius:50%;
+  background:repeating-radial-gradient(circle at 50% 50%,
+    rgba(255,255,255,.045) 0px, rgba(255,255,255,.045) 1px,
+    transparent 1px, transparent 3px);
+  opacity:.9;
+}
+/* 封面圆 */
+.vinyl-cover{
+  width:204px;height:204px;border-radius:50%;position:relative;overflow:hidden;
+  z-index:2;
+  box-shadow:0 0 0 1px rgba(255,255,255,.09),0 4px 20px rgba(0,0,0,.5);
+}
+.vinyl-cover .art{position:absolute;inset:0}
+/* 中心孔 */
+.vinyl-cover::after{
+  content:"";position:absolute;left:50%;top:50%;width:11px;height:11px;
+  margin:-5.5px 0 0 -5.5px;border-radius:50%;
+  background:rgba(0,0,0,.88);box-shadow:0 0 0 1.5px rgba(255,255,255,.16);
+}
+
+/* —— 全屏封面视图 —— */
+.cover-view{
+  position:relative;z-index:10;flex:1;min-height:0;overflow:hidden;
+}
+.cover-art{position:absolute;inset:0}
+.cover-art::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(180deg,transparent 48%,rgba(0,0,0,.5) 78%,rgba(0,0,0,.82) 100%);
+}
+.cover-composer{
+  position:absolute;left:0;right:0;top:44px;z-index:3;text-align:center;
+  font-size:14px;font-weight:600;color:rgba(255,255,255,.9);
+  text-shadow:0 2px 14px rgba(0,0,0,.5);
+}
+
+/* —— 歌词视图 —— */
+.lyric-view{
+  position:relative;z-index:10;flex:1;min-height:0;overflow:hidden;
+  display:flex;flex-direction:column;
+  padding:0 30px;
+}
+.encyclopedia{
+  align-self:center;margin-top:12px;margin-bottom:6px;
+  display:inline-flex;align-items:center;gap:5px;
+  font-size:11px;font-weight:600;color:rgba(255,255,255,.78);
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.13);
+  border-radius:16px;padding:5px 13px;backdrop-filter:blur(10px);
+}
+.encyclopedia svg{width:12px;height:12px;opacity:.8}
+.lyric-scroll{
+  flex:1;display:flex;flex-direction:column;justify-content:center;gap:0;
+  padding-bottom:8px;
+}
+.lrc{
+  text-align:left;transition:all .5s cubic-bezier(.22,1,.36,1);
+}
+.lrc .en{line-height:1.5}
+.lrc .zh{line-height:1.5;margin-top:2px}
+/* 元信息行（作曲/作词） */
+.lrc.meta .en{font-size:14px;color:rgba(255,255,255,.52);font-weight:500}
+/* 远/近 */
+.lrc.far2{margin:9px 0}
+.lrc.far2 .en{font-size:14px;color:rgba(255,255,255,.16)}
+.lrc.far2 .zh{font-size:12.5px;color:rgba(255,255,255,.12)}
+.lrc.far1{margin:11px 0}
+.lrc.far1 .en{font-size:14.5px;color:rgba(255,255,255,.22)}
+.lrc.far1 .zh{font-size:12.5px;color:rgba(255,255,255,.17)}
+.lrc.cur{margin:13px 0}
+.lrc.cur .en{font-size:15px;color:rgba(255,255,255,.96);font-weight:600}
+.lrc.cur .zh{font-size:13px;color:rgba(255,255,255,.66)}
+.lrc.next1{margin:13px 0}
+.lrc.next1 .en{font-size:14.5px;color:rgba(255,255,255,.8);font-weight:500}
+.lrc.next1 .zh{font-size:12.5px;color:rgba(255,255,255,.5)}
+.lrc.next2{margin:11px 0}
+.lrc.next2 .en{font-size:14px;color:rgba(255,255,255,.3)}
+.lrc.next2 .zh{font-size:12.5px;color:rgba(255,255,255,.22)}
+
+/* —— 播放页信息区 —— */
+.pv-info{position:relative;z-index:20;flex-shrink:0;padding:0 22px 2px}
+.listeners{
+  display:inline-flex;align-items:center;gap:5px;margin-bottom:11px;
+  font-size:10.5px;font-weight:600;color:rgba(255,255,255,.8);
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.14);
+  border-radius:14px;padding:3px 10px;backdrop-filter:blur(10px);
+}
+.listeners i{width:5px;height:5px;border-radius:50%;background:#7ee787;display:block}
+.pv-title-row{display:flex;align-items:flex-start;gap:12px}
+.pv-title{flex:1;min-width:0}
+.pv-title .tn{
+  font-size:21px;font-weight:800;letter-spacing:-.01em;line-height:1.24;
+  text-shadow:0 2px 16px rgba(0,0,0,.36);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+}
+.pv-title .ta{
+  font-size:13.5px;color:rgba(255,255,255,.62);margin-top:6px;
+  display:flex;align-items:center;gap:6px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.pv-title .ta .follow{
+  font-size:10px;font-weight:600;color:rgba(255,255,255,.72);
+  border:1px solid rgba(255,255,255,.26);border-radius:10px;padding:1px 7px;
+}
+.pv-title .arrow{width:12px;height:12px;color:rgba(255,255,255,.4);flex-shrink:0}
+.pv-metrics{display:flex;align-items:center;gap:18px;flex-shrink:0;padding-top:3px}
+.metric{
+  display:flex;align-items:center;gap:4px;font-size:11px;
+  color:rgba(255,255,255,.68);font-weight:600;
+}
+.metric svg{width:19px;height:19px}
+
+/* —— 进度条 —— */
+.pv-progress{position:relative;z-index:20;flex-shrink:0;padding:13px 22px 0}
+.pbar-wrap{height:2.5px;border-radius:2px;background:rgba(255,255,255,.2);position:relative}
+.pbar-wrap i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:rgba(255,255,255,.92);width:0%}
+.pbar-wrap i::after{
+  content:"";position:absolute;right:-4px;top:50%;width:8px;height:8px;margin-top:-4px;
+  border-radius:50%;background:#fff;box-shadow:0 0 8px rgba(255,255,255,.6);
+}
+.pbar-legend{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-top:9px;font-size:10.5px;color:rgba(255,255,255,.48);
+  font-variant-numeric:tabular-nums;
+}
+.pbar-legend .q{color:rgba(255,255,255,.72);font-weight:600}
+
+/* —— 主控制 —— */
+.pv-ctrl{
+  position:relative;z-index:20;flex-shrink:0;
+  display:flex;align-items:center;justify-content:space-around;
+  padding:14px 22px 0;
+}
+.pv-ctrl button{
+  border:0;background:0;cursor:pointer;color:rgba(255,255,255,.9);
+  display:grid;place-items:center;padding:6px;
+}
+.pv-ctrl svg{width:27px;height:27px}
+.pv-ctrl .play{
+  width:60px;height:60px;
+}
+.pv-ctrl .play svg{width:52px;height:52px}
+
+/* —— 工具行（第二排） —— */
+.pv-tools{
+  position:relative;z-index:20;flex-shrink:0;
+  display:flex;align-items:center;justify-content:space-around;
+  padding:2px 26px 26px;
+}
+.pv-tools button{
+  border:0;background:0;cursor:pointer;color:rgba(255,255,255,.62);
+  display:grid;place-items:center;padding:6px;
+}
+.pv-tools svg{width:21px;height:21px}
+
+/* 歌词视图底部工具行 */
+.lyr-tools{
+  position:relative;z-index:20;flex-shrink:0;
+  display:flex;align-items:center;gap:16px;padding:0 22px 8px;
+}
+.lyr-tools button{
+  border:0;background:0;cursor:pointer;color:rgba(255,255,255,.72);
+  display:grid;place-items:center;
+}
+.lyr-tools .pill{
+  border:1px solid rgba(255,255,255,.24);border-radius:14px;
+  padding:3px 10px;font-size:11px;font-weight:700;font-family:inherit;
+}
+.lyr-tools .spacer{flex:1}
+.lyr-tools .m{display:flex;align-items:center;gap:4px;font-size:11px;font-weight:600;color:rgba(255,255,255,.68)}
+.lyr-tools .m svg{width:19px;height:19px}
+
+/* 底部安全区 */
+.home-ind{
+  position:absolute;bottom:8px;left:50%;transform:translateX(-50%);
+  width:134px;height:5px;border-radius:3px;background:rgba(255,255,255,.32);z-index:80;
+}
+
+/* 标注 */
+.note{width:300px;padding-top:10px}
+.note h3{font-size:13.5px;font-weight:800;margin-bottom:11px}
+.note .it{
+  background:rgba(255,255,255,.05);border-radius:11px;padding:11px 13px;margin-bottom:8px;
+  border-left:3px solid #7ee787;
+}
+.note .it b{display:block;font-size:11.5px;font-weight:700;margin-bottom:4px;color:#fff}
+.note .it span{display:block;font-size:10.5px;line-height:1.65;color:rgba(255,255,255,.5)}
+.note .it span .w{display:inline;font-size:inherit;line-height:inherit;color:#ff8b96;font-weight:700}
+.note .it .w{color:rgba(255,255,255,.28);text-decoration:line-through}
+.caption{text-align:center;font-size:12px;font-weight:700;margin-top:12px;color:rgba(255,255,255,.7)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>网易云 · 精确复刻</h1>
+  <p class="lead">
+    依据真实截图逐像素还原：首页、黑胶唱片视图、全屏封面视图、歌词视图。<br>
+    关键还原点：唱臂、同时收听人数、双排控制、左对齐双语歌词、从封面提取的模糊背景色。
+  </p>
+
+  <div class="row">
+    <!-- ==================== 1. 首页 ==================== -->
+    <div>
+      <div class="phone"><div class="island"></div><div class="screen home">
+        <div class="sbar"><span>20:28</span><span class="r">
+          <svg viewBox="0 0 24 14" fill="currentColor"><rect x="0" y="9" width="3" height="5" rx="1"/><rect x="5" y="6" width="3" height="8" rx="1"/><rect x="10" y="3" width="3" height="11" rx="1"/><rect x="15" y="0" width="3" height="14" rx="1"/></svg>
+          <svg viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 5a12 12 0 0 1 16 0M4 8.5a8 8 0 0 1 10 0"/><circle cx="9" cy="12" r="1.2" fill="currentColor"/></svg>
+          <svg viewBox="0 0 26 14" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="0.7" y="1.7" width="21" height="10.6" rx="3"/><rect x="2.4" y="3.4" width="16" height="7.2" rx="1.8" fill="currentColor" stroke="none"/><path d="M23.6 5v4" stroke-linecap="round"/></svg>
+          <span style="font-size:12px;font-weight:700">39</span>
+        </span></div>
+
+        <div class="nav1">
+          <div class="hamburger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 6h18M3 12h18M3 18h18"/></svg></div>
+          <div class="nav1-items">
+            <button>心动</button>
+            <button class="on">推荐</button>
+            <button>音乐</button>
+            <button>播客</button>
+            <button>听书</button>
+          </div>
+          <div class="search-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7.5"/><path d="m20.5 20.5-4-4"/></svg></div>
+        </div>
+
+        <!-- 多平台聚合：本产品独有，网易云没有 -->
+        <div class="plat-strip">
+          <span class="ps-lbl">四平台聚合</span>
+          <span class="ps-plat" style="background:#c20c0c">网易云</span>
+          <span class="ps-plat" style="background:#31c27c">QQ</span>
+          <span class="ps-plat" style="background:#2f80ed">酷狗</span>
+          <span class="ps-plat" style="background:#e8a317">酷我</span>
+          <span class="ps-note">搜索一次全部返回</span>
+        </div>
+
+        <div class="home-scroll">
+          <!-- 三大卡片 -->
+          <div class="big-cards">
+            <div class="bcard">
+              <div class="img" style="background:
+                linear-gradient(175deg,rgba(200,160,90,.5),transparent 46%),
+                linear-gradient(150deg,#8a6a3a,#3a2410)"></div>
+              <div class="txt">
+                <b>每日推荐</b>
+                <span>今日限定好歌推荐</span>
+              </div>
+              <span class="pl"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l14-8z"/></svg></span>
+            </div>
+
+            <div class="bcard">
+              <div class="img" style="background:
+                radial-gradient(circle at 50% 62%,rgba(220,70,40,.62),transparent 54%),
+                linear-gradient(165deg,#3a3530,#141210)"></div>
+              <div class="txt">
+                <b>心动模式</b>
+                <span>红心歌曲和相似推荐</span>
+              </div>
+            </div>
+
+            <div class="bcard">
+              <div class="img" style="background:
+                radial-gradient(circle at 68% 26%,rgba(90,200,190,.5),transparent 52%),
+                linear-gradient(155deg,#2a5a58,#0f2a2a)"></div>
+              <div class="txt">
+                <b>音乐播客</b>
+                <span>比官配还绝配</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 推荐歌单 -->
+          <div class="sec-hd">推荐歌单 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg></div>
+          <div class="pl-grid">
+            <div class="pl-card">
+              <div class="pl-img" style="background:linear-gradient(155deg,#c9c4cc,#6a5a68)">
+                <span class="tag">收藏过万</span>
+                <span class="pl"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l14-8z"/></svg></span>
+              </div>
+              <div class="pl-name">2026 热曲：精选反复循环的流行热播 20…</div>
+            </div>
+            <div class="pl-card">
+              <div class="pl-img" style="background:linear-gradient(155deg,#d8c0a8,#8a6a52)">
+                <span class="pl"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l14-8z"/></svg></span>
+              </div>
+              <div class="pl-name">适合做 BGM 的歌歌歌歌歌歌</div>
+            </div>
+            <div class="pl-card">
+              <div class="pl-img" style="background:linear-gradient(155deg,#f0b8d0,#c04a7a)">
+                <span class="tag">有你喜欢的歌</span>
+                <span class="pl"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l14-8z"/></svg></span>
+              </div>
+              <div class="pl-name">嘘｜用音乐谈一场恋爱</div>
+            </div>
+          </div>
+
+          <!-- 继续收听：本产品有本地历史，网易云首页没有 -->
+          <div class="sec-hd">继续收听 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg></div>
+          <div class="recent-row">
+            <div class="rc-item">
+              <div class="rc-cov" style="background:linear-gradient(150deg,#3a7a9a,#0d2a44)"></div>
+              <div class="rc-meta"><b>Wrap Me in Plastic</b><span>CHROMANCE · 2 小时前</span></div>
+            </div>
+            <div class="rc-item">
+              <div class="rc-cov" style="background:linear-gradient(150deg,#c9a06a,#3a2410)"></div>
+              <div class="rc-meta"><b>晴天</b><span>周杰伦 · 昨天</span></div>
+            </div>
+            <div class="rc-item">
+              <div class="rc-cov" style="background:linear-gradient(150deg,#8a5a9a,#2a1030)"></div>
+              <div class="rc-meta"><b>纯友谊</b><span>徐佳莹 · 3 天前</span></div>
+            </div>
+          </div>
+
+          <!-- 本产品不放 VIP 横幅：所有音质免费 -->
+          <div class="no-ads">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+            <span>无广告 · 无会员墙 · 无损音质全部免费</span>
+          </div>
+        </div>
+
+        <!-- 悬浮播放器 -->
+        <div class="mini-float">
+          <div class="cov"></div>
+          <div class="meta">Plastic - CHROMANCE/Marcus L</div>
+          <button class="play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l14-8z"/></svg></button>
+          <span class="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 6h13M7 12h13M7 18h13M2 6h.01M2 12h.01M2 18h.01"/></svg></span>
+        </div>
+
+        <div class="hnav">
+          <button class="on">首页</button>
+          <button><span class="avatar"></span></button>
+          <button>我的</button>
+        </div>
+        <div class="home-ind"></div>
+      </div></div>
+      <div class="caption">① 首页</div>
+    </div>
+
+    <!-- ==================== 2. 黑胶唱片视图 ==================== -->
+    <div>
+      <div class="phone"><div class="island"></div><div class="screen">
+        <!-- 背景：从封面提取的青蓝色 -->
+        <div class="stage-bg" style="background:
+          radial-gradient(circle at 50% 26%,#6f8e9c 0%,#5a7a88 34%,#45606c 66%,#324650 100%)"></div>
+        <div class="sbar"><span>20:28</span><span class="r">
+          <svg viewBox="0 0 24 14" fill="currentColor"><rect x="0" y="9" width="3" height="5" rx="1"/><rect x="5" y="6" width="3" height="8" rx="1"/><rect x="10" y="3" width="3" height="11" rx="1"/><rect x="15" y="0" width="3" height="14" rx="1"/></svg>
+          <svg viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 5a12 12 0 0 1 16 0M4 8.5a8 8 0 0 1 10 0"/><circle cx="9" cy="12" r="1.2" fill="currentColor"/></svg>
+          <svg viewBox="0 0 26 14" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="0.7" y="1.7" width="21" height="10.6" rx="3"/><rect x="2.4" y="3.4" width="16" height="7.2" rx="1.8" fill="currentColor" stroke="none"/><path d="M23.6 5v4" stroke-linecap="round"/></svg>
+          <span style="font-size:12px;font-weight:700">39</span>
+        </span></div>
+
+        <div class="pv-top">
+          <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></span>
+          <div class="pv-center">
+            <div class="one">私人推荐</div>
+          </div>
+          <div class="pv-right">
+            <div class="q-chip"><i></i>无损 1411k</div>
+            <span class="cycle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg></span>
+          </div>
+        </div>
+
+        <div class="vinyl-zone">
+          <div class="vinyl-wrap">
+            <!-- 唱臂 -->
+            <div class="tonearm">
+              <div class="pivot"></div>
+              <div class="arm-group">
+                <div class="arm"></div>
+                <div class="head"></div>
+              </div>
+            </div>
+            <!-- 唱片 -->
+            <div class="vinyl-disc">
+              <div class="vinyl-cover">
+                <div class="art" style="background:
+                  radial-gradient(circle at 44% 36%,rgba(150,220,255,.52),transparent 54%),
+                  linear-gradient(155deg,#3a7a9a,#123a52 62%,#081e2c)"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pv-info">
+          <div class="listeners"><i></i>234人</div>
+          <div class="pv-title-row">
+            <div class="pv-title">
+              <div class="tn">Wrap Me in Plastic</div>
+              <div class="ta">CHROMANCE/Marcus Layton
+                <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 18 6-6-6-6"/></svg>
+              </div>
+            </div>
+            <div class="pv-metrics">
+              <span class="metric"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11Z"/></svg>750w+</span>
+              <span class="metric"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 15a3 3 0 0 1-3 3H8l-4 3V6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3z"/></svg>3w+</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="pv-progress">
+          <div class="pbar-wrap"><i style="width:2%"></i></div>
+          <div class="pbar-legend"><span>00:00</span><span class="q">极高音质</span><span>03:13</span></div>
+        </div>
+
+        <div class="pv-ctrl">
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg></button>
+          <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 20 9 12l10-8zM6 5h2.5v14H6z"/></svg></button>
+          <button class="play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 3v18l15-9z"/></svg></button>
+          <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4v16l10-8zM15.5 5H18v14h-2.5z"/></svg></button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h12M4 12h12M4 17h8"/><path d="m17 15 3 2-3 2z" fill="currentColor" stroke="none"/></svg></button>
+        </div>
+
+        <div class="pv-tools">
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="13" height="16" rx="2.5"/><path d="M18 8h2.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H18"/><path d="M6.5 8h6"/></svg></button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9V15h7v-1.1A6 6 0 0 0 12 3Z"/></svg></button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12c3-8 6-8 9 0s6 8 9 0"/></svg></button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".9" fill="currentColor"/></svg></button>
+          <button><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
+        </div>
+        <div class="home-ind"></div>
+      </div></div>
+      <div class="caption">② 黑胶唱片视图</div>
+    </div>
+
+    <!-- ==================== 3. 全屏封面视图 ==================== -->
+    <div>
+      <div class="phone"><div class="island"></div><div class="screen">
+        <div class="stage-bg" style="background:linear-gradient(170deg,#d8c9bc,#c4b0a0 40%,#8a7466 74%,#1a1410)"></div>
+        <div class="sbar"><span>02:12</span><span class="r">
+          <svg viewBox="0 0 24 14" fill="currentColor"><rect x="0" y="9" width="3" height="5" rx="1"/><rect x="5" y="6" width="3" height="8" rx="1"/><rect x="10" y="3" width="3" height="11" rx="1"/><rect x="15" y="0" width="3" height="14" rx="1"/></svg>
+          <span style="font-size:11px;font-weight:700;background:#3a3a3a;border-radius:3px;padding:0 3px">5G</span>
+          <svg viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 5a12 12 0 0 1 16 0M4 8.5a8 8 0 0 1 10 0"/><circle cx="9" cy="12" r="1.2" fill="currentColor"/></svg>
+          <span style="font-size:12px;font-weight:700">83</span>
+        </span></div>
+
+        <div class="pv-top">
+          <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></span>
+          <div class="pv-center"><div class="one">新歌榜</div></div>
+          <div class="pv-right">
+            <div class="q-chip"><i></i>无损 1411k</div>
+            <span class="cycle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg></span>
+          </div>
+        </div>
+
+        <div class="cover-view">
+          <div class="cover-art" style="background:
+            radial-gradient(circle at 52% 44%,rgba(255,225,200,.62) 0%,rgba(220,180,150,.4) 22%,transparent 44%),
+            linear-gradient(178deg,#d4c2b4 0%,#c2ab9a 26%,#8e7361 58%,#3a2a20 84%,#140f0a 100%)"></div>
+          <div class="cover-composer">作曲：徐佳莹</div>
+        </div>
+
+        <div class="pv-info">
+          <div class="listeners"><i></i>149人</div>
+          <div class="pv-title-row">
+            <div class="pv-title">
+              <div class="tn">纯友谊</div>
+              <div class="ta">徐佳莹 <span class="follow">关注</span></div>
+            </div>
+            <div class="pv-metrics">
+              <span class="metric"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11Z"/></svg>1w+</span>
+              <span class="metric"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 15a3 3 0 0 1-3 3H8l-4 3V6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3z"/></svg>804</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="pv-progress">
+          <div class="pbar-wrap"><i style="width:2.3%"></i></div>
+          <div class="pbar-legend"><span>00:05</span><span class="q">极高音质</span><span>03:37</span></div>
+        </div>
+
+        <div class="pv-ctrl">
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/></svg></button>
+          <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 20 9 12l10-8zM6 5h2.5v14H6z"/></svg></button>
+          <button class="play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.5 5h3v14h-3zM14.5 5h3v14h-3z"/></svg></button>
+          <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4v16l10-8zM15.5 5H18v14h-2.5z"/></svg></button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h12M4 12h12M4 17h8"/><path d="m17 15 3 2-3 2z" fill="currentColor" stroke="none"/></svg></button>
+        </div>
+
+        <div class="pv-tools">
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="13" height="16" rx="2.5"/><path d="M18 8h2.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H18"/><path d="M6.5 8h6"/></svg></button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9V15h7v-1.1A6 6 0 0 0 12 3Z"/></svg></button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12c3-8 6-8 9 0s6 8 9 0"/></svg></button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".9" fill="currentColor"/></svg></button>
+          <button><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
+        </div>
+        <div class="home-ind"></div>
+      </div></div>
+      <div class="caption">③ 全屏封面视图</div>
+    </div>
+
+    <!-- ==================== 4. 歌词视图 ==================== -->
+    <div>
+      <div class="phone"><div class="island"></div><div class="screen">
+        <div class="stage-bg" style="background:
+          radial-gradient(circle at 50% 22%,#587684 0%,#47626e 36%,#3a5058 66%,#2a3a42 100%)"></div>
+        <div class="sbar"><span>20:28</span><span class="r">
+          <svg viewBox="0 0 24 14" fill="currentColor"><rect x="0" y="9" width="3" height="5" rx="1"/><rect x="5" y="6" width="3" height="8" rx="1"/><rect x="10" y="3" width="3" height="11" rx="1"/><rect x="15" y="0" width="3" height="14" rx="1"/></svg>
+          <svg viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 5a12 12 0 0 1 16 0M4 8.5a8 8 0 0 1 10 0"/><circle cx="9" cy="12" r="1.2" fill="currentColor"/></svg>
+          <svg viewBox="0 0 26 14" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="0.7" y="1.7" width="21" height="10.6" rx="3"/><rect x="2.4" y="3.4" width="16" height="7.2" rx="1.8" fill="currentColor" stroke="none"/><path d="M23.6 5v4" stroke-linecap="round"/></svg>
+          <span style="font-size:12px;font-weight:700">39</span>
+        </span></div>
+
+        <div class="pv-top">
+          <span class="chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></span>
+          <div class="pv-center">
+            <div class="one">Wrap Me in Plastic</div>
+            <div class="two">CHROMA…us Layton
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m9 18 6-6-6-6"/></svg>
+            </div>
+          </div>
+          <div class="pv-right">
+            <div class="q-chip"><i></i>无损 1411k</div>
+            <span class="cycle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg></span>
+          </div>
+        </div>
+
+        <div class="lyric-view">
+          <div class="encyclopedia">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".9" fill="currentColor"/></svg>
+            歌曲百科
+          </div>
+
+          <div class="lyric-scroll">
+            <div class="lrc meta far1">
+              <div class="en">作曲：Marcus Layton / Johannes-Chane Becker</div>
+            </div>
+            <div class="lrc meta far2">
+              <div class="en">作词：Daniel France Stanfill / Johannes-Chane Becker</div>
+            </div>
+            <div class="lrc cur">
+              <div class="en">It's my first night out with you</div>
+              <div class="zh">这是我第一次和你在晚上约会</div>
+            </div>
+            <div class="lrc next1">
+              <div class="en">treat me right and buy me shoes</div>
+              <div class="zh">好好待我 给我买鞋子</div>
+            </div>
+            <div class="lrc next2">
+              <div class="en">Let me be your fantasy, play with me</div>
+              <div class="zh">让我成为你的幻想 与我嬉戏</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lyr-tools">
+          <button class="pill">译</button>
+          <button><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="12" r="1.1" fill="currentColor" stroke="none"/></svg></button>
+          <span class="spacer"></span>
+          <span class="m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11Z"/></svg>750w+</span>
+          <span class="m"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 15a3 3 0 0 1-3 3H8l-4 3V6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3z"/></svg>3w+</span>
+          <button><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7.5"/><path d="m20.5 20.5-4-4"/></svg></button>
+        </div>
+
+        <div class="pv-progress">
+          <div class="pbar-wrap"><i style="width:2%"></i></div>
+          <div class="pbar-legend"><span>00:00</span><span class="q">极高音质</span><span>03:13</span></div>
+        </div>
+
+        <div class="pv-ctrl">
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg></button>
+          <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 20 9 12l10-8zM6 5h2.5v14H6z"/></svg></button>
+          <button class="play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 3v18l15-9z"/></svg></button>
+          <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4v16l10-8zM15.5 5H18v14h-2.5z"/></svg></button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h12M4 12h12M4 17h8"/><path d="m17 15 3 2-3 2z" fill="currentColor" stroke="none"/></svg></button>
+        </div>
+
+        <div class="pv-tools">
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="13" height="16" rx="2.5"/><path d="M18 8h2.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H18"/><path d="M6.5 8h6"/></svg></button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9V15h7v-1.1A6 6 0 0 0 12 3Z"/></svg></button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12c3-8 6-8 9 0s6 8 9 0"/></svg></button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".9" fill="currentColor"/></svg></button>
+          <button><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
+        </div>
+        <div class="home-ind"></div>
+      </div></div>
+      <div class="caption">④ 歌词视图</div>
+    </div>
+  </div>
+
+  <!-- 分析说明 -->
+  <div class="row" style="margin-top:34px;justify-content:flex-start">
+    <div class="note" style="width:100%;max-width:1340px;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;padding-top:0">
+      <div class="it">
+        <b>① 唱臂是黑胶视图的灵魂</b>
+        <span>从左上支点伸出的白色唱臂，末端有唱头压在唱片上。<span class="w">我之前完全没画</span>。没有唱臂，黑胶就只是"一个圆形封面"。</span>
+      </div>
+      <div class="it">
+        <b>② 背景色自动取自封面</b>
+        <span>图2 封面偏蓝 → 背景青蓝；图4 封面偏暖 → 背景米棕。<span class="w">我之前自己编了配色</span>，实际是算法提取的模糊主色。</span>
+      </div>
+      <div class="it">
+        <b>③ 同时收听人数</b>
+        <span>"● 234人" 绿色胶囊，在歌名上方。这是社交证明，<span class="w">我之前没有</span>。</span>
+      </div>
+      <div class="it">
+        <b>④ 双排控制</b>
+        <span>主控制 5 键（随机/上一首/播放/下一首/列表）+ 工具行 5 键（投屏/音效/耳机/信息/更多）。<span class="w">我之前只有一排</span>。</span>
+      </div>
+      <div class="it">
+        <b>⑤ 歌词左对齐 + 双语</b>
+        <span>网易云歌词是<b>左对齐</b>，不是居中；译文紧跟在原文下方，字号更小颜色更淡。<span class="w">我之前居中且单语</span>。</span>
+      </div>
+      <div class="it">
+        <b>⑥ 顶部标题是"来源"不是歌名</b>
+        <span>唱片/封面视图顶部显示「私人推荐」「新歌榜」这类<b>播放来源</b>；只有歌词视图才显示歌名+歌手。</span>
+      </div>
+      <div class="it" style="border-left-color:#ff6b8a">
+        <b>⑦ 已剔除：免 / 续时长 标签</b>
+        <span>网易云用它提示试听限制。<span class="w">本产品不设任何试听限制</span>，该位置改为显示实际音质与码率。</span>
+      </div>
+      <div class="it">
+        <b>⑧ 首页播放器是悬浮胶囊</b>
+        <span>圆角 28px 悬浮在底部导航上方，<span class="w">不是通栏</span>。左侧圆形封面而非方形。</span>
+      </div>
+      <div class="it">
+        <b>⑨ 首页导航只有 3 项</b>
+        <span>首页 / <b>头像（带红点）</b> / 我的。<span class="w">我之前做了 4 项</span>，且中间是头像不是文字。</span>
+      </div>
+      <div class="it">
+        <b>⑩ 歌词视图有独立工具行</b>
+        <span>译 / ⋯ / ♡750w+ / 💬3w+ / 🔍 —— 这行只在歌词视图出现，替代了唱片视图的信息区。</span>
+      </div>
+      <div class="it">
+        <b>⑪ 歌曲百科胶囊</b>
+        <span>"ⓘ 歌曲百科" 在歌名下方居中，点击展开创作背景。<span class="w">我之前没有</span>。</span>
+      </div>
+      <div class="it">
+        <b>⑫ 专辑图在唱片中心</b>
+        <span>黑胶中心圆孔处显示的是<b>专辑封面圆形裁切</b>，不是小圆点。</span>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

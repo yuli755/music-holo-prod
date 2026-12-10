@@ -98,21 +98,21 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-[#e5e5e5] bg-white">
+    <div className="overflow-hidden rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)]">
       <button
         onClick={onToggle}
-        className="flex w-full items-center gap-2.5 bg-[#fafafa] px-4 py-3 text-left transition hover:bg-[#f3f3f3]"
+        className="flex w-full items-center gap-2.5 bg-[var(--holo-surface-sunken)] px-4 py-3 text-left transition hover:bg-[var(--holo-surface-hover)]"
       >
-        <Icon className="h-4 w-4 shrink-0 text-[#c20c0c]" />
-        <span className="flex-1 text-sm font-semibold text-[#333]">{title}</span>
+        <Icon className="h-4 w-4 shrink-0 text-[var(--holo-red)]" />
+        <span className="flex-1 text-sm font-semibold text-[var(--holo-text-strong)]">{title}</span>
         {badge}
         <ChevronDown
-          className={`h-4 w-4 shrink-0 text-[#999] transition-transform duration-200 ${
+          className={`h-4 w-4 shrink-0 text-[var(--holo-text-subtle)] transition-transform duration-200 ${
             open ? "rotate-180" : ""
           }`}
         />
       </button>
-      {open && <div className="border-t border-[#eee] p-4">{children}</div>}
+      {open && <div className="border-t border-[var(--holo-border)] p-4">{children}</div>}
     </div>
   );
 }
@@ -121,7 +121,7 @@ function CapabilityChip({ label, active, color }: { label: string; active: boole
   return (
     <span
       className={`rounded px-1.5 py-0.5 text-[10px] font-medium transition ${
-        active ? "text-white" : "bg-[#f1f1f1] text-[#bbb]"
+        active ? "text-white" : "bg-[var(--holo-surface-hover)] text-[var(--holo-text-subtle)]"
       }`}
       style={active ? { background: color ?? "#c20c0c" } : undefined}
       title={active ? `${label} 可解析` : `${label} 未声明`}
@@ -415,7 +415,7 @@ export default function SourceHubDrawer({
   return (
     <>
       <div className="fixed inset-0 z-[55] bg-black/30" onClick={onClose} />
-      <aside className="animate-slide-in fixed inset-y-0 right-0 z-[56] flex w-full max-w-[560px] flex-col bg-[#f5f5f5] shadow-2xl">
+      <aside className="animate-slide-in fixed inset-y-0 right-0 z-[56] flex w-full max-w-[560px] flex-col bg-[var(--holo-surface-hover)] shadow-2xl">
         {/* 头部 */}
         <header className="flex shrink-0 items-center gap-3 bg-gradient-to-r from-[#c20c0c] to-[#a00a0a] px-5 py-4 text-white">
           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15">
@@ -473,7 +473,7 @@ export default function SourceHubDrawer({
                 onChange={(e) => setAdminTokenInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleSaveToken()}
                 placeholder="ADMIN_TOKEN"
-                className="min-w-0 flex-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-amber-500"
+                className="min-w-0 flex-1 rounded-lg border border-amber-300 bg-[var(--holo-surface)] px-2.5 py-1.5 text-xs outline-none focus:border-amber-500"
               />
               <button
                 onClick={handleSaveToken}
@@ -494,13 +494,13 @@ export default function SourceHubDrawer({
         {/* 滚动内容区（抽屉自身不溢出） */}
         <div className="no-scrollbar flex-1 space-y-3 overflow-y-auto p-4">
           {/* 当前生效音源 */}
-          <div className="rounded-xl border border-[#f0d8d8] bg-gradient-to-br from-[#fff5f5] to-white p-4">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#c20c0c]">
+          <div className="rounded-xl border border-[var(--holo-red)]/25 bg-gradient-to-br from-[var(--holo-surface-active)] to-[var(--holo-surface)] p-4">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--holo-red)]">
               <ShieldCheck className="h-3.5 w-3.5" />
               当前已授权音源
             </div>
-            <p className="mt-1.5 truncate text-sm font-bold text-[#333]">{activeSource?.name ?? "暂无"}</p>
-            <p className="mt-0.5 line-clamp-2 text-[11px] text-[#888]">
+            <p className="mt-1.5 truncate text-sm font-bold text-[var(--holo-text-strong)]">{activeSource?.name ?? "暂无"}</p>
+            <p className="mt-0.5 line-clamp-2 text-[11px] text-[var(--holo-text-subtle)]">
               {activeSource?.description || "导入或新建一个 LX 音源脚本后会自动授权生效"}
             </p>
             <div className="mt-3 flex flex-wrap gap-1">
@@ -522,7 +522,7 @@ export default function SourceHubDrawer({
             open={sections.import}
             onToggle={() => toggleSection("import")}
             badge={
-              <span className="rounded-full bg-[#f1f1f1] px-2 py-0.5 text-[10px] text-[#888]">
+              <span className="rounded-full bg-[var(--holo-surface-hover)] px-2 py-0.5 text-[10px] text-[var(--holo-text-subtle)]">
                 URL / 文件 / 模板
               </span>
             }
@@ -531,14 +531,14 @@ export default function SourceHubDrawer({
               <div className="flex gap-2">
                 <button
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#ddd] bg-white px-3 py-2.5 text-xs font-medium text-[#555] transition hover:border-[#c20c0c] hover:text-[#c20c0c]"
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[var(--holo-border)] bg-[var(--holo-surface)] px-3 py-2.5 text-xs font-medium text-[var(--holo-text-muted)] transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)]"
                 >
                   <FileUp className="h-4 w-4" />
                   本地 .js 文件
                 </button>
                 <button
                   onClick={handleCreateNew}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#ddd] bg-white px-3 py-2.5 text-xs font-medium text-[#555] transition hover:border-[#c20c0c] hover:text-[#c20c0c]"
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[var(--holo-border)] bg-[var(--holo-surface)] px-3 py-2.5 text-xs font-medium text-[var(--holo-text-muted)] transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)]"
                 >
                   <Terminal className="h-4 w-4" />
                   新建模板
@@ -547,26 +547,26 @@ export default function SourceHubDrawer({
 
               <div className="flex gap-2">
                 <div className="relative flex-1">
-                  <Globe className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#bbb]" />
+                  <Globe className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--holo-text-subtle)]" />
                   <input
                     value={importUrl}
                     onChange={(e) => setImportUrl(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && handleUrlImport()}
                     placeholder="https://.../xxx.js"
-                    className="h-10 w-full rounded-lg border border-[#ddd] pl-8 pr-3 font-mono text-xs text-[#333] outline-none focus:border-[#c20c0c]"
+                    className="h-10 w-full rounded-lg border border-[var(--holo-border)] pl-8 pr-3 font-mono text-xs text-[var(--holo-text-strong)] outline-none focus:border-[var(--holo-red)]"
                   />
                 </div>
                 <button
                   onClick={handleUrlImport}
                   disabled={isImporting}
-                  className="flex items-center gap-1.5 rounded-lg bg-[#c20c0c] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#d51717] disabled:opacity-50"
+                  className="flex items-center gap-1.5 rounded-lg bg-[var(--holo-red)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--holo-red)] disabled:opacity-50"
                 >
                   {isImporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />}
                   拉取
                 </button>
               </div>
-              <p className="text-[11px] leading-relaxed text-[#999]">
-                导入后自动执行 LX 初始化校验，通过即<b className="text-[#c20c0c]">自动授权为生效音源</b>；
+              <p className="text-[11px] leading-relaxed text-[var(--holo-text-subtle)]">
+                导入后自动执行 LX 初始化校验，通过即<b className="text-[var(--holo-red)]">自动授权为生效音源</b>；
                 同时自动识别其声明的平台与音质，无需手动配置。
               </p>
             </div>
@@ -579,7 +579,7 @@ export default function SourceHubDrawer({
             open={sections.list}
             onToggle={() => toggleSection("list")}
             badge={
-              <span className="rounded-full bg-[#f1f1f1] px-2 py-0.5 text-[10px] text-[#888]">
+              <span className="rounded-full bg-[var(--holo-surface-hover)] px-2 py-0.5 text-[10px] text-[var(--holo-text-subtle)]">
                 {sources.filter((s) => s.enabled).length} 生效
               </span>
             }
@@ -593,18 +593,18 @@ export default function SourceHubDrawer({
                     key={s.id}
                     className={`rounded-lg border p-3 transition ${
                       isActive
-                        ? "border-[#c20c0c] bg-[#fff7f7]"
+                        ? "border-[var(--holo-red)] bg-[var(--holo-surface-active)]"
                         : isSelected
-                        ? "border-[#ddd] bg-[#fafafa]"
-                        : "border-[#eee] bg-white hover:border-[#ddd]"
+                        ? "border-[var(--holo-border)] bg-[var(--holo-surface-sunken)]"
+                        : "border-[var(--holo-border)] bg-[var(--holo-surface)] hover:border-[var(--holo-border)]"
                     }`}
                   >
                     <div className="flex items-start gap-2">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
-                          <span className="truncate text-sm font-semibold text-[#333]">{s.name}</span>
+                          <span className="truncate text-sm font-semibold text-[var(--holo-text-strong)]">{s.name}</span>
                           {s.isBuiltin && (
-                            <span className="shrink-0 rounded bg-[#f1f1f1] px-1 text-[10px] text-[#888]">内置</span>
+                            <span className="shrink-0 rounded bg-[var(--holo-surface-hover)] px-1 text-[10px] text-[var(--holo-text-subtle)]">内置</span>
                           )}
                           {isActive && (
                             <span className="flex shrink-0 items-center gap-0.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
@@ -613,11 +613,11 @@ export default function SourceHubDrawer({
                             </span>
                           )}
                         </div>
-                        <p className="mt-0.5 line-clamp-1 text-[11px] text-[#888]">
+                        <p className="mt-0.5 line-clamp-1 text-[11px] text-[var(--holo-text-subtle)]">
                           {s.description || "自定义音源脚本"}
                         </p>
                       </div>
-                      <span className="shrink-0 font-mono text-[10px] text-[#aaa]">v{s.version}</span>
+                      <span className="shrink-0 font-mono text-[10px] text-[var(--holo-text-subtle)]">v{s.version}</span>
                     </div>
 
                     {/* 能力可视化 */}
@@ -632,11 +632,11 @@ export default function SourceHubDrawer({
                       ))}
                     </div>
 
-                    <div className="mt-2.5 flex items-center gap-1.5 border-t border-[#f0f0f0] pt-2.5">
+                    <div className="mt-2.5 flex items-center gap-1.5 border-t border-[var(--holo-border)] pt-2.5">
                       {!isActive && (
                         <button
                           onClick={() => handleActivate(s)}
-                          className="rounded-md bg-[#c20c0c] px-2.5 py-1 text-[11px] font-medium text-white transition hover:bg-[#d51717]"
+                          className="rounded-md bg-[var(--holo-red)] px-2.5 py-1 text-[11px] font-medium text-white transition hover:bg-[var(--holo-red)]"
                         >
                           授权启用
                         </button>
@@ -646,14 +646,14 @@ export default function SourceHubDrawer({
                           selectScript(s);
                           setSections((p) => ({ ...p, editor: true }));
                         }}
-                        className="rounded-md border border-[#ddd] px-2.5 py-1 text-[11px] text-[#555] transition hover:border-[#c20c0c] hover:text-[#c20c0c]"
+                        className="rounded-md border border-[var(--holo-border)] px-2.5 py-1 text-[11px] text-[var(--holo-text-muted)] transition hover:border-[var(--holo-red)] hover:text-[var(--holo-red)]"
                       >
                         编辑
                       </button>
                       <button
                         onClick={() => handleTestSource(s)}
                         disabled={testingId === s.id}
-                        className="flex items-center gap-1 rounded-md border border-[#ddd] px-2.5 py-1 text-[11px] text-[#555] transition hover:border-emerald-500 hover:text-emerald-600 disabled:opacity-50"
+                        className="flex items-center gap-1 rounded-md border border-[var(--holo-border)] px-2.5 py-1 text-[11px] text-[var(--holo-text-muted)] transition hover:border-emerald-500 hover:text-emerald-600 disabled:opacity-50"
                       >
                         {testingId === s.id ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
@@ -664,7 +664,7 @@ export default function SourceHubDrawer({
                       </button>
                       <button
                         onClick={() => selectScript(s)}
-                        className="ml-auto rounded-md p-1 text-[#bbb] transition hover:bg-[#f5f5f5] hover:text-[#333]"
+                        className="ml-auto rounded-md p-1 text-[var(--holo-text-subtle)] transition hover:bg-[var(--holo-surface-hover)] hover:text-[var(--holo-text-strong)]"
                         title="查看源码"
                       >
                         <Braces className="h-3.5 w-3.5" />
@@ -672,7 +672,7 @@ export default function SourceHubDrawer({
                       {!s.isBuiltin && (
                         <button
                           onClick={() => handleDelete(s)}
-                          className="rounded-md p-1 text-[#bbb] transition hover:bg-rose-50 hover:text-rose-500"
+                          className="rounded-md p-1 text-[var(--holo-text-subtle)] transition hover:bg-rose-50 hover:text-rose-500"
                           title="删除"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -692,7 +692,7 @@ export default function SourceHubDrawer({
             open={sections.editor}
             onToggle={() => toggleSection("editor")}
             badge={
-              <span className="rounded-full bg-[#f1f1f1] px-2 py-0.5 text-[10px] text-[#888]">
+              <span className="rounded-full bg-[var(--holo-surface-hover)] px-2 py-0.5 text-[10px] text-[var(--holo-text-subtle)]">
                 {editingCode.length} 字符
               </span>
             }
@@ -703,11 +703,11 @@ export default function SourceHubDrawer({
                   value={scriptName}
                   onChange={(e) => setScriptName(e.target.value)}
                   placeholder="脚本名称"
-                  className="min-w-0 flex-1 rounded-lg border border-[#ddd] px-2.5 py-1.5 text-xs font-semibold text-[#333] outline-none focus:border-[#c20c0c]"
+                  className="min-w-0 flex-1 rounded-lg border border-[var(--holo-border)] px-2.5 py-1.5 text-xs font-semibold text-[var(--holo-text-strong)] outline-none focus:border-[var(--holo-red)]"
                 />
                 <button
                   onClick={() => navigator.clipboard.writeText(editingCode)}
-                  className="flex items-center gap-1 rounded-lg border border-[#ddd] px-2.5 py-1.5 text-[11px] text-[#555] hover:border-[#c20c0c] hover:text-[#c20c0c]"
+                  className="flex items-center gap-1 rounded-lg border border-[var(--holo-border)] px-2.5 py-1.5 text-[11px] text-[var(--holo-text-muted)] hover:border-[var(--holo-red)] hover:text-[var(--holo-red)]"
                 >
                   <Copy className="h-3 w-3" />
                   复制
@@ -723,13 +723,13 @@ export default function SourceHubDrawer({
                 <button
                   onClick={handleSave}
                   disabled={isSaving}
-                  className="rounded-lg bg-[#c20c0c] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#d51717] disabled:opacity-50"
+                  className="rounded-lg bg-[var(--holo-red)] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[var(--holo-red)] disabled:opacity-50"
                 >
                   {isSaving ? "保存中" : "保存"}
                 </button>
                 <button
                   onClick={handleExport}
-                  className="rounded-lg border border-[#ddd] p-1.5 text-[#555] hover:border-[#c20c0c]"
+                  className="rounded-lg border border-[var(--holo-border)] p-1.5 text-[var(--holo-text-muted)] hover:border-[var(--holo-red)]"
                   title="导出"
                 >
                   <Download className="h-3.5 w-3.5" />
@@ -780,7 +780,7 @@ export default function SourceHubDrawer({
                     <div className="space-y-1.5">
                       <p>{testOutput.error}</p>
                       {!!testOutput.suggestions?.length && (
-                        <ul className="list-inside list-disc text-[#a33]">
+                        <ul className="list-inside list-disc text-rose-400">
                           {testOutput.suggestions.map((item: string) => (
                             <li key={item}>{item}</li>
                           ))}
@@ -802,18 +802,18 @@ export default function SourceHubDrawer({
           </Section>
 
           {/* 兼容测试 · 试听台 */}
-          <div className="rounded-xl border border-[#e5e5e5] bg-gradient-to-br from-[#fff8f8] to-white p-4">
-            <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#333]">
-              <Search className="h-3.5 w-3.5 text-[#c20c0c]" />
+          <div className="rounded-xl border border-[var(--holo-border)] bg-[var(--holo-tint-5)] p-4">
+            <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[var(--holo-text-strong)]">
+              <Search className="h-3.5 w-3.5 text-[var(--holo-red)]" />
               兼容测试
             </div>
-            <p className="mb-3 text-[11px] leading-relaxed text-[#888]">
-              试听台会用平台适配器<b className="text-[#555]">实时搜索真实曲目</b>并自动填入平台原生 ID，
+            <p className="mb-3 text-[11px] leading-relaxed text-[var(--holo-text-subtle)]">
+              试听台会用平台适配器<b className="text-[var(--holo-text-muted)]">实时搜索真实曲目</b>并自动填入平台原生 ID，
               再交给指定音源解析，解析成功后可在台内直接试听验证是否真的出声。
             </p>
             <button
               onClick={onOpenBench}
-              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#c20c0c] bg-white px-3 py-2 text-xs font-semibold text-[#c20c0c] transition hover:bg-[#c20c0c] hover:text-white"
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--holo-red)] bg-[var(--holo-surface)] px-3 py-2 text-xs font-semibold text-[var(--holo-red)] transition hover:bg-[var(--holo-red)] hover:text-white"
             >
               <Radio className="h-3.5 w-3.5" />
               打开试听台
@@ -821,12 +821,12 @@ export default function SourceHubDrawer({
           </div>
 
           {/* 数据流说明 */}
-          <div className="rounded-xl border border-[#e5e5e5] bg-white p-4">
-            <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[#333]">
-              <Radio className="h-3.5 w-3.5 text-[#c20c0c]" />
+          <div className="rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)] p-4">
+            <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[var(--holo-text-strong)]">
+              <Radio className="h-3.5 w-3.5 text-[var(--holo-red)]" />
               Holo 职责边界
             </div>
-            <ol className="space-y-1 text-[11px] leading-relaxed text-[#666]">
+            <ol className="space-y-1 text-[11px] leading-relaxed text-[var(--holo-text-muted)]">
               <li>① 平台适配器：搜索 / 榜单 / 歌手 / 专辑 / 原生 ID / 封面</li>
               <li>② 自定义音源：musicUrl / lyric / pic / 临时 URL</li>
               <li>③ Music Holo：规范化 · 授权 · 队列 · 播放器 · 歌词舞台 · 3D</li>

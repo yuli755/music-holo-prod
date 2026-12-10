@@ -26,6 +26,7 @@ import {
   HeartPulse,
   Subtitles,
   MoreHorizontal,
+  RefreshCcw,
 } from "lucide-react";
 import type { MusicInfo, RawPlatformTrack } from "@/types/music";
 import { formatTime } from "@/lib/lrcParser";
@@ -67,6 +68,12 @@ interface PlayerBarProps {
   onOpenScript?: () => void;
   onToggleFav: () => void;
   onShowError: () => void;
+  /**
+   * 失败后直接重试当前曲目。
+   * 此前失败只有一个「详情」入口，用户必须先进诊断面板再点重试，
+   * 多一步且不直观；失败态下「重试」应是第一动作。
+   */
+  onRetry?: () => void;
   onArtistClick?: (name: string) => void;
   verified?: boolean;
   /** 实际解析到的音质（可能与请求音质不同：降级/升档） */
@@ -188,14 +195,14 @@ export default function PlayerBar(props: PlayerBarProps) {
     <>
     <footer
       /* 手机：让位给底部导航（含 iOS 安全区）；桌面：贴底 */
-      className="fixed inset-x-0 z-40 border-t border-white/75 bg-[rgba(250,251,255,0.95)] text-[#242638] shadow-[0_-14px_42px_rgba(28,33,66,0.14)] backdrop-blur-2xl bottom-[var(--holo-mobile-nav-h,3.5rem)] sm:bottom-0"
+      className="fixed inset-x-0 z-40 border-t border-[var(--holo-border)] bg-[var(--holo-surface-blur)] text-[var(--holo-text-strong)] shadow-[0_-14px_42px_rgba(28,33,66,0.14)] backdrop-blur-2xl bottom-[var(--holo-mobile-nav-h,3.5rem)] sm:bottom-0"
     >
       {/* 薄型全息进度条 */}
       <div
         {...dragSeek.handlers}
         onMouseMove={!isSeeking ? handleProgressMove : undefined}
         onMouseLeave={() => !isSeeking && dragSeek.setPreviewTime(null)}
-        className="group relative h-3 cursor-pointer touch-none select-none bg-[#e4e6ef] transition-[height] duration-200 hover:h-3.5"
+        className="group relative h-3 cursor-pointer touch-none select-none bg-[var(--holo-surface)] transition-[height] duration-200 hover:h-3.5"
         role="slider"
         aria-label="播放进度"
         aria-valuemin={0}
@@ -211,11 +218,11 @@ export default function PlayerBar(props: PlayerBarProps) {
           className="relative h-full rounded-r-full bg-gradient-to-r from-[#c20c0c] via-[#ed4861] to-[#9e6cff] transition-[width] duration-200"
           style={{ width: `${pct}%` }}
         >
-          <span className="absolute -right-1 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full border-2 border-white bg-[#d92c48] opacity-0 shadow-[0_0_12px_rgba(217,44,72,.65)] transition group-hover:opacity-100" />
+          <span className="absolute -right-1 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full border-2 border-white bg-[var(--holo-red)] opacity-0 shadow-[0_0_12px_rgba(217,44,72,.65)] transition group-hover:opacity-100" />
         </div>
         {dragPreview !== null && (
           <span
-            className="pointer-events-none absolute -top-8 -translate-x-1/2 rounded-md bg-[#191b2a] px-2 py-1 text-[10px] font-mono text-white shadow"
+            className="pointer-events-none absolute -top-8 -translate-x-1/2 rounded-md bg-[var(--holo-tooltip)] px-2 py-1 text-[10px] font-mono text-white shadow"
             style={{ left: `${(dragPreview / duration) * 100}%` }}
           >
             {formatTime(dragPreview)}
@@ -224,8 +231,10 @@ export default function PlayerBar(props: PlayerBarProps) {
       </div>
 
       {/* 主控制区：桌面端三列分布，移动端自适应紧凑。
-          手机端额外留 safe-area 底部内边距：内容整体上移，手势条不压播放键 */}
-      <div className="mx-auto flex h-[68px] max-w-[1440px] items-center justify-between gap-2 px-3 pb-[env(safe-area-inset-bottom,0px)] sm:h-[80px] sm:gap-4 sm:px-5 sm:pb-0">
+          手机端整条坐在底部导航之上（bottom: var(--holo-mobile-nav-h)），
+          导航已包含安全区，这里不能再叠一次内边距，否则内容被压进 68px 里。
+          平板/桌面（sm:）贴视口底，改为让高度自身增长去承接安全区。 */}
+      <div className="mx-auto flex h-[68px] max-w-[1180px] items-center justify-between gap-2 px-3 sm:h-[calc(80px+env(safe-area-inset-bottom,0px))] sm:gap-4 sm:px-5">
         {/* 左：封面与元信息 */}
         {/*
           歌名区保底 168px：封面 44px + 间距 10px 后，给文字留出约 114px，
@@ -239,7 +248,7 @@ export default function PlayerBar(props: PlayerBarProps) {
                歌词页打开时此按钮仍在 DOM，靠 stageOpen 传入的 vtActive 摘除命名，
                否则同名元素同时存在会让整次过渡被浏览器静默丢弃。 */
             style={props.stageOpen ? undefined : ({ ["view-transition-name"]: "holo-cover" } as React.CSSProperties)}
-            className="group relative h-11 w-11 sm:h-14 sm:w-14 shrink-0 overflow-hidden rounded-xl bg-[#e7e9f0] shadow-sm ring-1 ring-black/5"
+            className="group relative h-11 w-11 sm:h-14 sm:w-14 shrink-0 overflow-hidden rounded-xl bg-[var(--holo-surface)] shadow-sm ring-1 ring-black/5"
             title={track ? `展开《${track.name}》全屏歌词` : "展开全屏歌词"}
             aria-label="展开全屏歌词"
           >
@@ -270,23 +279,23 @@ export default function PlayerBar(props: PlayerBarProps) {
               <button
                 type="button"
                 onClick={props.onOpenStage}
-                className="truncate text-left text-[13px] font-bold tracking-tight text-[#25263a] transition-colors hover:text-[#c20c0c]"
+                className="truncate text-left text-[13px] font-bold tracking-tight text-[var(--holo-text-strong)] transition-colors hover:text-[var(--holo-red)]"
                 title={track ? `展开《${track.name}》播放器` : "展开播放器"}
               >
                 {track?.name ?? "未在播放"}
               </button>
               {track && (
-                <span className="hidden shrink-0 rounded border border-[#dfe1ea] bg-white/70 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[#81859b] sm:inline">
+                <span className="hidden shrink-0 rounded border border-[var(--holo-border)] bg-[var(--holo-surface)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[var(--holo-text-subtle)] sm:inline">
                   {track.platform}
                 </span>
               )}
             </div>
-            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-[#8b8ea1]">
+            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-[var(--holo-text-subtle)]">
               {props.currentLyric ? (
                 <button
                   type="button"
                   onClick={props.onOpenStage}
-                  className="truncate text-left transition-colors hover:text-[#c20c0c]"
+                  className="truncate text-left transition-colors hover:text-[var(--holo-red)]"
                   title="打开歌词播放器"
                 >
                   {props.currentLyric}
@@ -294,7 +303,7 @@ export default function PlayerBar(props: PlayerBarProps) {
               ) : track && props.onArtistClick ? (
                 <button
                   onClick={() => props.onArtistClick?.(track.artist.split(" / ")[0])}
-                  className="truncate transition-colors hover:text-[#c20c0c] hover:underline"
+                  className="truncate transition-colors hover:text-[var(--holo-red)] hover:underline"
                   title="打开歌手主页"
                 >
                   {track.artist}
@@ -321,23 +330,24 @@ export default function PlayerBar(props: PlayerBarProps) {
                 <button
                   onClick={props.onShowError}
                   title={error}
-                  className="inline-flex shrink-0 items-center rounded-full bg-rose-50 p-0.5 text-rose-600 ring-1 ring-rose-100 sm:hidden"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-50 px-2 py-1 text-[10px] font-medium text-rose-600 ring-1 ring-rose-100"
                   aria-label="查看解析失败详情"
                 >
-                  <AlertTriangle className="h-2.5 w-2.5" />
+                  <AlertTriangle className="h-3 w-3" />
+                  失败
                 </button>
               )}
             </div>
 
             {/* 桌面端第三行：音源 / 音质 / 换源 / 失败详情 */}
             <div className="mt-1 hidden items-center gap-1.5 sm:flex">
-              <span className="truncate text-[9px] text-[#aaadbb]">{sourceName}</span>
+              <span className="truncate text-[9px] text-[var(--holo-text-subtle)]">{sourceName}</span>
               {recoveryState === "recovering" && (
                 <span data-testid="source-recovery-indicator" role="status" aria-live="polite" className="inline-flex shrink-0 items-center rounded bg-amber-50 px-1 py-px text-[9px] font-medium text-amber-700">正在切换音源…</span>
               )}
               {track && props.actualQuality && (
                 <span
-                  className="inline-flex shrink-0 items-center rounded bg-[#eef0f7] px-1 py-px text-[9px] font-bold uppercase tracking-wide text-[#5b5f76]"
+                  className="inline-flex shrink-0 items-center rounded bg-[var(--holo-surface)] px-1 py-px text-[9px] font-bold uppercase tracking-wide text-[var(--holo-text-muted)]"
                   title={`实际播放音质：${props.actualQuality}${props.engine ? `（引擎：${props.engine}）` : ""}`}
                 >
                   {props.actualQuality}
@@ -352,14 +362,29 @@ export default function PlayerBar(props: PlayerBarProps) {
                 </span>
               )}
               {error && (
-                <button
-                  onClick={props.onShowError}
-                  title={error}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-50 px-1.5 py-0.5 text-[9px] font-medium text-rose-600 ring-1 ring-rose-100 transition hover:bg-rose-100"
-                >
-                  <AlertTriangle className="h-2.5 w-2.5" />
-                  详情
-                </button>
+                <>
+                  {/* 失败态的第一动作是重试；「详情」用于排查，放在次要位置 */}
+                  {props.onRetry && (
+                    <button
+                      onClick={props.onRetry}
+                      title="重新解析并播放当前曲目"
+                      data-testid="player-retry"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--holo-red)] px-2 py-0.5 text-[9px] font-bold text-white transition hover:opacity-90"
+                    >
+                      <RefreshCcw className="h-2.5 w-2.5" />
+                      重试
+                    </button>
+                  )}
+                  <button
+                    onClick={props.onShowError}
+                    title={error}
+                    data-testid="player-detail"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-50 px-1.5 py-0.5 text-[9px] font-medium text-rose-600 ring-1 ring-rose-100 transition hover:bg-rose-100"
+                  >
+                    <AlertTriangle className="h-2.5 w-2.5" />
+                    详情
+                  </button>
+                </>
               )}
             </div>
           </div>
@@ -368,7 +393,7 @@ export default function PlayerBar(props: PlayerBarProps) {
             onClick={props.onToggleFav}
             disabled={!track}
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition hover:bg-rose-50 active:scale-95 ${
-              isFav ? "text-[#d92c48]" : "text-[#afb2c0] hover:text-[#d92c48]"
+              isFav ? "text-[var(--holo-red)]" : "text-[var(--holo-text-subtle)] hover:text-[var(--holo-red)]"
             } disabled:opacity-30`}
             title={isFav ? "取消收藏" : "收藏到我的音乐"}
             aria-label={isFav ? "取消收藏" : "收藏"}
@@ -405,7 +430,7 @@ export default function PlayerBar(props: PlayerBarProps) {
               className={`hidden h-10 w-10 shrink-0 items-center justify-center rounded-full transition active:scale-95 sm:flex ${
                 playMode === "heartbeat"
                   ? "bg-rose-50 text-rose-500 shadow-2xs animate-pulse"
-                  : "text-[#9296a9] hover:bg-[#f0eff8] hover:text-[#7050cb]"
+                  : "text-[var(--holo-text-subtle)] hover:bg-[var(--holo-surface-hover)] hover:text-[var(--holo-violet)]"
               }`}
               title={MODE_LABEL[playMode]}
               aria-label={MODE_LABEL[playMode]}
@@ -415,7 +440,7 @@ export default function PlayerBar(props: PlayerBarProps) {
             <button
               onClick={props.onPrev}
               disabled={!track}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#55596c] transition hover:bg-[#f1f1f6] hover:text-[#c20c0c] active:scale-95 disabled:opacity-40 sm:h-9 sm:w-9"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--holo-text-muted)] transition hover:bg-[var(--holo-surface)] hover:text-[var(--holo-red)] active:scale-95 disabled:opacity-40 sm:h-9 sm:w-9"
               title="上一首"
               aria-label="上一首"
             >
@@ -438,7 +463,7 @@ export default function PlayerBar(props: PlayerBarProps) {
             <button
               onClick={props.onNext}
               disabled={!track}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#55596c] transition hover:bg-[#f1f1f6] hover:text-[#c20c0c] active:scale-95 disabled:opacity-40 sm:h-9 sm:w-9"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--holo-text-muted)] transition hover:bg-[var(--holo-surface)] hover:text-[var(--holo-red)] active:scale-95 disabled:opacity-40 sm:h-9 sm:w-9"
               title="下一首"
               aria-label="下一首"
             >
@@ -447,20 +472,20 @@ export default function PlayerBar(props: PlayerBarProps) {
           </div>
 
           {/* 移动端时间读数：居中放置在播放控制正下方，清晰舒适 */}
-          <div className="flex sm:hidden items-center justify-center font-mono text-[9.5px] tabular-nums text-[#8d91a3]">
-            <span className="font-semibold text-[#5a5e73]">{formatTime(currentTime)}</span>
-            <span className="mx-1 text-[#c2c5d4]">/</span>
+          <div className="flex sm:hidden items-center justify-center font-mono text-[9.5px] tabular-nums text-[var(--holo-text-subtle)]">
+            <span className="font-semibold text-[var(--holo-text-muted)]">{formatTime(currentTime)}</span>
+            <span className="mx-1 text-[var(--holo-text-subtle)]">/</span>
             <span>{formatTime(duration)}</span>
           </div>
 
           {/* 桌面端完整时间轴与进度条 */}
-          <div className="hidden sm:flex w-full items-center gap-2 text-[11px] text-[#9295a5]">
+          <div className="hidden sm:flex w-full items-center gap-2 text-[11px] text-[var(--holo-text-subtle)]">
             <span className="w-10 shrink-0 text-right font-mono tabular-nums">{formatTime(currentTime)}</span>
             <div
               {...dragSeek.handlers}
               onMouseMove={!isSeeking ? handleProgressMove : undefined}
               onMouseLeave={() => !isSeeking && dragSeek.setPreviewTime(null)}
-              className="group relative h-3 flex-1 cursor-pointer touch-none select-none rounded-full bg-[#e1e3ec] transition-all hover:h-3.5"
+              className="group relative h-3 flex-1 cursor-pointer touch-none select-none rounded-full bg-[var(--holo-surface)] transition-all hover:h-3.5"
               role="slider"
               aria-label="播放进度"
               aria-valuemin={0}
@@ -482,7 +507,7 @@ export default function PlayerBar(props: PlayerBarProps) {
               />
               {dragPreview !== null && (
                 <span
-                  className="pointer-events-none absolute -top-7 -translate-x-1/2 rounded-md bg-[#191b2a] px-2 py-0.5 text-[10px] font-mono text-white shadow"
+                  className="pointer-events-none absolute -top-7 -translate-x-1/2 rounded-md bg-[var(--holo-tooltip)] px-2 py-0.5 text-[10px] font-mono text-white shadow"
                   style={{ left: `${(dragPreview / duration) * 100}%` }}
                 >
                   {formatTime(dragPreview)}
@@ -496,7 +521,7 @@ export default function PlayerBar(props: PlayerBarProps) {
         {/* 右：音频参数 / 音量 / 播放队列（歌词与舞台入口已收进设置中心） */}
         <div className="flex shrink-0 items-center justify-end gap-1 sm:min-w-0 sm:flex-[2] sm:gap-2">
           {/* 1. 音频控制组（音质、倍速、定时关闭：小屏收起，交给设置中心） */}
-          <div className="hidden md:flex items-center gap-0.5 rounded-full border border-[#e8eaf2] bg-white/75 p-0.5 shadow-2xs">
+          <div className="hidden md:flex items-center gap-0.5 rounded-full border border-[var(--holo-border)] bg-[var(--holo-surface)] p-0.5 shadow-2xs">
             {/* 音质选择 */}
             <div ref={qualityRef} className="relative">
               <button
@@ -507,7 +532,7 @@ export default function PlayerBar(props: PlayerBarProps) {
                   setTimerOpen(false);
                 }}
                 className={`flex h-7 items-center gap-1 rounded-full px-2 text-xs font-semibold transition ${
-                  qualityOpen ? "bg-[#fdf0f0] text-[#c20c0c]" : "text-[#6b6f82] hover:bg-[#f2f3f7] hover:text-[#26283a]"
+                  qualityOpen ? "bg-[var(--holo-surface-active)] text-[var(--holo-red)]" : "text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface)] hover:text-[var(--holo-text-strong)]"
                 }`}
                 title={`音质选择 (当前: ${QUALITY_OPTIONS.find((o) => o.value === quality)?.label ?? quality})`}
                 aria-label="音质选择"
@@ -521,9 +546,9 @@ export default function PlayerBar(props: PlayerBarProps) {
               {qualityOpen && (
                 <div
                   role="listbox"
-                  className="animate-fade-in absolute bottom-full right-0 z-50 mb-2 min-w-[128px] overflow-hidden rounded-2xl border border-[#e8eaf1] bg-white py-1 shadow-[0_12px_36px_rgba(24,28,54,0.18)]"
+                  className="animate-fade-in absolute bottom-full right-0 z-50 mb-2 min-w-[128px] overflow-hidden rounded-2xl border border-[var(--holo-border)] bg-[var(--holo-surface)] py-1 shadow-[0_12px_36px_rgba(24,28,54,0.18)]"
                 >
-                  <div className="border-b border-[#f1f2f6] px-3 py-1.5 text-[10px] font-bold text-[#8b8fa3]">
+                  <div className="border-b border-[var(--holo-border)] px-3 py-1.5 text-[10px] font-bold text-[var(--holo-text-subtle)]">
                     音质选择
                   </div>
                   {QUALITY_OPTIONS.map((o) => {
@@ -537,11 +562,11 @@ export default function PlayerBar(props: PlayerBarProps) {
                           setQualityOpen(false);
                         }}
                         className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-xs transition ${
-                          active ? "bg-[#fdf0f0] font-bold text-[#c20c0c]" : "text-[#55586d] hover:bg-[#f6f7fb]"
+                          active ? "bg-[var(--holo-surface-active)] font-bold text-[var(--holo-red)]" : "text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface-hover)]"
                         }`}
                       >
                         <span>{o.label}</span>
-                        {active && <Check className="h-3 w-3 text-[#c20c0c]" />}
+                        {active && <Check className="h-3 w-3 text-[var(--holo-red)]" />}
                       </button>
                     );
                   })}
@@ -561,7 +586,7 @@ export default function PlayerBar(props: PlayerBarProps) {
                 className={`flex h-7 items-center gap-0.5 rounded-full px-2 text-xs transition ${
                   playbackRate !== 1 || speedOpen
                     ? "bg-amber-50 font-bold text-amber-700"
-                    : "text-[#6b6f82] hover:bg-[#f2f3f7] hover:text-[#26283a]"
+                    : "text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface)] hover:text-[var(--holo-text-strong)]"
                 }`}
                 title={`播放速度 (当前: ${playbackRate}x)`}
                 aria-label="播放速度"
@@ -573,9 +598,9 @@ export default function PlayerBar(props: PlayerBarProps) {
               {speedOpen && (
                 <div
                   role="listbox"
-                  className="animate-fade-in absolute bottom-full right-0 z-50 mb-2 min-w-[108px] overflow-hidden rounded-2xl border border-[#e8eaf1] bg-white py-1 shadow-[0_12px_36px_rgba(24,28,54,0.18)]"
+                  className="animate-fade-in absolute bottom-full right-0 z-50 mb-2 min-w-[108px] overflow-hidden rounded-2xl border border-[var(--holo-border)] bg-[var(--holo-surface)] py-1 shadow-[0_12px_36px_rgba(24,28,54,0.18)]"
                 >
-                  <div className="border-b border-[#f1f2f6] px-3 py-1.5 text-[10px] font-bold text-[#8b8fa3]">
+                  <div className="border-b border-[var(--holo-border)] px-3 py-1.5 text-[10px] font-bold text-[var(--holo-text-subtle)]">
                     播放速度
                   </div>
                   {SPEED_OPTIONS.map((r) => {
@@ -589,7 +614,7 @@ export default function PlayerBar(props: PlayerBarProps) {
                           setSpeedOpen(false);
                         }}
                         className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-xs transition ${
-                          active ? "bg-amber-50 font-bold text-amber-800" : "text-[#55586d] hover:bg-[#f6f7fb]"
+                          active ? "bg-amber-50 font-bold text-amber-800" : "text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface-hover)]"
                         }`}
                       >
                         <span>{r === 1 ? "1.0x 正常" : `${r}x`}</span>
@@ -609,7 +634,7 @@ export default function PlayerBar(props: PlayerBarProps) {
                 className={`flex h-7 items-center gap-1 rounded-full px-2 text-xs transition ${
                   props.overlayLyricOn
                     ? "bg-emerald-50 font-bold text-emerald-700"
-                    : "text-[#6b6f82] hover:bg-[#f2f3f7] hover:text-[#26283a]"
+                    : "text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface)] hover:text-[var(--holo-text-strong)]"
                 }`}
                 title={
                   props.overlayLyricOn
@@ -636,7 +661,7 @@ export default function PlayerBar(props: PlayerBarProps) {
                 className={`flex h-7 items-center gap-1 rounded-full px-2 text-xs transition ${
                   props.sleepMinutes > 0 || timerOpen
                     ? "bg-indigo-50 font-bold text-indigo-700"
-                    : "text-[#6b6f82] hover:bg-[#f2f3f7] hover:text-[#26283a]"
+                    : "text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface)] hover:text-[var(--holo-text-strong)]"
                 }`}
                 title={`定时关闭 (当前: ${props.sleepMinutes > 0 ? props.sleepMinutes + "分钟后暂停" : "关闭"})`}
                 aria-label="定时关闭"
@@ -648,9 +673,9 @@ export default function PlayerBar(props: PlayerBarProps) {
               {timerOpen && (
                 <div
                   role="listbox"
-                  className="animate-fade-in absolute bottom-full right-0 z-50 mb-2 min-w-[115px] overflow-hidden rounded-2xl border border-[#e8eaf1] bg-white py-1 shadow-[0_12px_36px_rgba(24,28,54,0.18)]"
+                  className="animate-fade-in absolute bottom-full right-0 z-50 mb-2 min-w-[115px] overflow-hidden rounded-2xl border border-[var(--holo-border)] bg-[var(--holo-surface)] py-1 shadow-[0_12px_36px_rgba(24,28,54,0.18)]"
                 >
-                  <div className="border-b border-[#f1f2f6] px-3 py-1.5 text-[10px] font-bold text-[#8b8fa3]">
+                  <div className="border-b border-[var(--holo-border)] px-3 py-1.5 text-[10px] font-bold text-[var(--holo-text-subtle)]">
                     定时关闭
                   </div>
                   {[
@@ -671,7 +696,7 @@ export default function PlayerBar(props: PlayerBarProps) {
                           setTimerOpen(false);
                         }}
                         className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-xs transition ${
-                          active ? "bg-indigo-50 font-bold text-indigo-700" : "text-[#55586d] hover:bg-[#f6f7fb]"
+                          active ? "bg-indigo-50 font-bold text-indigo-700" : "text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface-hover)]"
                         }`}
                       >
                         <span>{item.label}</span>
@@ -685,10 +710,10 @@ export default function PlayerBar(props: PlayerBarProps) {
           </div>
 
           {/* 2. 音量调节（移动端隐藏，由手机物理音量键接管） */}
-          <div data-testid="volume-control" className="hidden lg:flex items-center gap-1 rounded-full border border-[#e8e9f0] bg-white/60 px-1.5 py-1">
+          <div data-testid="volume-control" className="hidden lg:flex items-center gap-1 rounded-full border border-[var(--holo-border)] bg-[var(--holo-surface)] px-1.5 py-1">
             <button
               onClick={() => props.onVolume(volume === 0 ? 0.8 : 0)}
-              className="flex h-10 w-10 items-center justify-center rounded-full text-[#86899c] transition hover:bg-[#f0eff8] hover:text-[#c20c0c] active:scale-95"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--holo-text-subtle)] transition hover:bg-[var(--holo-surface-hover)] hover:text-[var(--holo-red)] active:scale-95"
               title={volume === 0 ? "取消静音" : "静音"}
               aria-label="切换静音"
               data-testid="mute-toggle"
@@ -711,14 +736,14 @@ export default function PlayerBar(props: PlayerBarProps) {
           {/* 3. 播放列表队列（放在最右侧，符合现代播放器惯例） */}
           <button
             onClick={props.onToggleQueue}
-            className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#86899c] transition hover:bg-[#f0eff8] hover:text-[#7050cb] active:scale-95"
+            className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--holo-text-subtle)] transition hover:bg-[var(--holo-surface-hover)] hover:text-[var(--holo-violet)] active:scale-95"
             aria-label={`播放列表 ${queueCount} 首`}
              data-testid="queue-toggle"
             title="播放列表"
           >
             <ListMusic className="h-4 w-4" />
             {queueCount > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#c20c0c] px-1 text-[9px] font-bold leading-none text-white shadow-xs">
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--holo-red)] px-1 text-[9px] font-bold leading-none text-white shadow-xs">
                 {queueCount > 99 ? "99+" : queueCount}
               </span>
             )}

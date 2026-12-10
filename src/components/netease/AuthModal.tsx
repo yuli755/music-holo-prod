@@ -71,31 +71,31 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
       className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div role="dialog" aria-modal="true" aria-label="账号登录" data-testid="auth-dialog" className="w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-black/5">
+      <div role="dialog" aria-modal="true" aria-label="账号登录" data-testid="auth-dialog" className="w-full max-w-sm overflow-hidden rounded-2xl bg-[var(--holo-surface)] shadow-2xl ring-1 ring-black/5">
         {/* 头部 */}
-        <div className="flex items-center justify-between border-b border-[#f0f1f5] px-5 py-4">
+        <div className="flex items-center justify-between border-b border-[var(--holo-border)] px-5 py-4">
           <div className="flex items-center gap-2">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--holo-red)]/10 text-[var(--holo-red)]">
               {tab === "login" ? <LogIn className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
             </span>
             <div>
-              <h3 className="text-sm font-bold text-[#26283a]">
+              <h3 className="text-sm font-bold text-[var(--holo-text-strong)]">
                 {tab === "login" ? "账号登录" : "创建新账号"}
               </h3>
-              <p className="text-[11px] text-[#8e92a4]">多端同步收藏、歌单与播放历史</p>
+              <p className="text-[11px] text-[var(--holo-text-subtle)]">多端同步收藏、歌单与播放历史</p>
             </div>
           </div>
           <button
             onClick={onClose}
              data-testid="auth-close"
-            className="flex h-10 w-10 items-center justify-center rounded-full p-1 text-[#8e92a4] active:scale-95 hover:bg-[#f3f4f8] hover:text-[#26283a]"
+            className="flex h-10 w-10 items-center justify-center rounded-full p-1 text-[var(--holo-text-subtle)] active:scale-95 hover:bg-[var(--holo-surface-hover)] hover:text-[var(--holo-text-strong)]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* 切换 Tab */}
-        <div className="flex border-b border-[#f0f1f5] bg-[#fafbfe]">
+        <div className="flex border-b border-[var(--holo-border)] bg-[var(--holo-surface-sunken)]">
           <button
             type="button"
             data-testid="auth-tab-login"
@@ -106,8 +106,8 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
             }}
             className={`flex-1 py-2.5 text-center text-xs font-semibold transition ${
               tab === "login"
-                ? "border-b-2 border-[var(--holo-red)] bg-white text-[var(--holo-red)]"
-                : "text-[#777b8f] hover:text-[#33354a]"
+                ? "border-b-2 border-[var(--holo-red)] bg-[var(--holo-surface)] text-[var(--holo-red)]"
+                : "text-[var(--holo-text-muted)] hover:text-[var(--holo-text-strong)]"
             }`}
           >
             登录
@@ -121,8 +121,8 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
             }}
             className={`flex-1 py-2.5 text-center text-xs font-semibold transition ${
               tab === "register"
-                ? "border-b-2 border-[var(--holo-red)] bg-white text-[var(--holo-red)]"
-                : "text-[#777b8f] hover:text-[#33354a]"
+                ? "border-b-2 border-[var(--holo-red)] bg-[var(--holo-surface)] text-[var(--holo-red)]"
+                : "text-[var(--holo-text-muted)] hover:text-[var(--holo-text-strong)]"
             }`}
           >
             注册
@@ -138,9 +138,9 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
           )}
 
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-[#65697d]">用户名</label>
+            <label className="mb-1 block text-[11px] font-medium text-[var(--holo-text-muted)]">用户名</label>
             <div className="relative flex items-center">
-              <User className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[#9da1b4]" />
+              <User className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[var(--holo-text-subtle)]" />
               <input
                 autoFocus
                 type="text"
@@ -148,35 +148,35 @@ export default function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="2-24 位字母、数字或中文"
                  data-testid="auth-username"
-                className="h-9 w-full rounded-xl border border-[#dfe1ec] bg-white pl-9 pr-3 text-xs text-[#26283a] outline-none transition focus:border-[var(--holo-red)] focus:ring-2 focus:ring-[var(--holo-red)]/15"
+                className="h-9 w-full rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)] pl-9 pr-3 text-xs text-[var(--holo-text-strong)] outline-none transition focus:border-[var(--holo-red)] focus:ring-2 focus:ring-[var(--holo-red)]/15"
               />
             </div>
           </div>
 
           {tab === "register" && (
             <div>
-              <label className="mb-1 block text-[11px] font-medium text-[#65697d]">昵称（可选）</label>
+              <label className="mb-1 block text-[11px] font-medium text-[var(--holo-text-muted)]">昵称（可选）</label>
               <input
                 type="text"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder="显示的昵称"
-                className="h-9 w-full rounded-xl border border-[#dfe1ec] bg-white px-3 text-xs text-[#26283a] outline-none transition focus:border-[var(--holo-red)] focus:ring-2 focus:ring-[var(--holo-red)]/15"
+                className="h-9 w-full rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)] px-3 text-xs text-[var(--holo-text-strong)] outline-none transition focus:border-[var(--holo-red)] focus:ring-2 focus:ring-[var(--holo-red)]/15"
               />
             </div>
           )}
 
           <div>
-            <label className="mb-1 block text-[11px] font-medium text-[#65697d]">密码</label>
+            <label className="mb-1 block text-[11px] font-medium text-[var(--holo-text-muted)]">密码</label>
             <div className="relative flex items-center">
-              <Lock className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[#9da1b4]" />
+              <Lock className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[var(--holo-text-subtle)]" />
               <input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="至少 6 位"
                  data-testid="auth-password"
-                className="h-9 w-full rounded-xl border border-[#dfe1ec] bg-white pl-9 pr-3 text-xs text-[#26283a] outline-none transition focus:border-[var(--holo-red)] focus:ring-2 focus:ring-[var(--holo-red)]/15"
+                className="h-9 w-full rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)] pl-9 pr-3 text-xs text-[var(--holo-text-strong)] outline-none transition focus:border-[var(--holo-red)] focus:ring-2 focus:ring-[var(--holo-red)]/15"
               />
             </div>
           </div>

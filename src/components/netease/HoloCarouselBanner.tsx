@@ -129,7 +129,7 @@ export default function HoloCarouselBanner({
           <div className="flex items-center gap-3">
             <button
               onClick={() => onPlayBanner(slide.searchKeyword)}
-              className="holo-button flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-bold text-[#1f2937] shadow-[0_8px_24px_rgba(0,0,0,.2)] transition hover:scale-105 active:scale-95 sm:px-6 sm:text-sm"
+              className="holo-button flex items-center gap-2 rounded-full bg-[var(--holo-surface)] px-5 py-2.5 text-xs font-bold text-[var(--holo-text-strong)] dark:bg-white shadow-[0_8px_24px_rgba(0,0,0,.2)] transition hover:scale-105 active:scale-95 sm:px-6 sm:text-sm"
               style={{ color: slide.accent === "#42d9ff" ? "#0369a1" : "#991b1b" }}
             >
               <Play className="h-4 w-4 fill-current" />
@@ -152,7 +152,7 @@ export default function HoloCarouselBanner({
                 key={s.id}
                 onClick={() => setCurrent(idx)}
                 className={`h-2 rounded-full transition-all duration-300 ${
-                  idx === current ? "w-6 bg-white" : "w-2 bg-white/40 hover:bg-white/70"
+                  idx === current ? "w-6 bg-[var(--holo-surface)]" : "w-2 bg-white/40 hover:bg-white/60"
                 }`}
                 title={s.title}
                 aria-label={`跳转到第 ${idx + 1} 张轮播`}

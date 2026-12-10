@@ -166,7 +166,7 @@ export default function PwaPrompts() {
           <span className="min-w-0 flex-1 text-[12px] leading-snug">新版本已就绪，刷新后生效</span>
           <button
             onClick={applying}
-            className="shrink-0 rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-[#1b1d2b]"
+            className="shrink-0 rounded-lg bg-[var(--holo-surface)] px-2.5 py-1 text-[11px] font-bold text-[#1b1d2b]"
           >
             刷新
           </button>
@@ -188,7 +188,7 @@ export default function PwaPrompts() {
           </div>
           <button
             onClick={acceptInstall}
-            className="shrink-0 rounded-lg bg-[#d72436] px-3 py-1.5 text-[12px] font-bold text-white"
+            className="shrink-0 rounded-lg bg-[var(--holo-red)] px-3 py-1.5 text-[12px] font-bold text-white"
           >
             安装
           </button>

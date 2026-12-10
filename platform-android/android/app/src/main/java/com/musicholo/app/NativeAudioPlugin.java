@@ -590,6 +590,34 @@ public class NativeAudioPlugin extends Plugin {
         call.resolve(state());
     }
 
+    /**
+     * 网页端音量 / 倍速同步到原生播放器。
+     *
+     * 背景（真机 2026-12-08 复核）：设置页拖动音量、切换播放倍速时，
+     * 旧代码只改了 WebView 里的 HTMLAudioElement —— 而 App 内的音频由
+     * Media3/ExoPlayer 直接播放，那个元素根本不存在。结果是「按钮数值变了，
+     * 音量/倍速没变」，用户侧表现为设置项失控。
+     *
+     * 这里把网页侧的取值透传给 ExoPlayer，两条链路从此一致。
+     */
+    @PluginMethod public void setVolume(PluginCall call) {
+        Double raw = call.getDouble("volume");
+        float volume = raw == null ? 1f : (float) Math.max(0d, Math.min(1d, raw));
+        final ExoPlayer p = player;
+        if (p != null) onPlayerThread(p, () -> p.setVolume(volume));
+        Log.i(TAG, "volume set: " + volume);
+        call.resolve(state());
+    }
+
+    @PluginMethod public void setPlaybackRate(PluginCall call) {
+        Double raw = call.getDouble("rate");
+        float rate = raw == null ? 1f : (float) Math.max(0.25d, Math.min(3d, raw));
+        final ExoPlayer p = player;
+        if (p != null) onPlayerThread(p, () -> p.setPlaybackSpeed(rate));
+        Log.i(TAG, "playback speed set: " + rate);
+        call.resolve(state());
+    }
+
     @Override protected void handleOnDestroy() {
         if (handler != null) handler.removeCallbacksAndMessages(null);
         final ExoPlayer p = player;

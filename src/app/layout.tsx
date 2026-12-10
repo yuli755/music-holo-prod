@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import GlobalErrorBootstrap from "@/components/GlobalErrorBootstrap";
 import ServiceWorkerRegistrar from "@/components/ServiceWorkerRegistrar";
 import PwaPrompts from "@/components/PwaPrompts";
+import FirstRunGuide from "@/components/FirstRunGuide";
 import { COLOR_SCHEME_BOOTSTRAP } from "@/components/ColorSchemeSync";
 import "./globals.css";
 
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {children}
         <GlobalErrorBootstrap />
         <ServiceWorkerRegistrar />
+        <FirstRunGuide />
         <PwaPrompts />
       </body>
     </html>

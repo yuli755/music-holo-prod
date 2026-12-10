@@ -44,6 +44,8 @@ export default function PwaPrompts() {
    * LyricStage 开关时派发 holo-stage-open 事件，这里订阅即可，两组件互不 import。
    */
   const [stageOpen, setStageOpen] = useState(false);
+  /** 首次引导打开时让位，避免安装浮条与价值主张连续打断用户。 */
+  const [guideOpen, setGuideOpen] = useState(false);
 
   /* ---------- ① 安装引导 ---------- */
   useEffect(() => {
@@ -140,8 +142,16 @@ export default function PwaPrompts() {
       const detail = (e as CustomEvent<{ open?: boolean }>).detail;
       setStageOpen(Boolean(detail?.open));
     };
+    const onGuide = (e: Event) => {
+      const detail = (e as CustomEvent<{ open?: boolean }>).detail;
+      setGuideOpen(Boolean(detail?.open));
+    };
     window.addEventListener("holo-stage-open", onStage);
-    return () => window.removeEventListener("holo-stage-open", onStage);
+    window.addEventListener("holo-guide-open", onGuide);
+    return () => {
+      window.removeEventListener("holo-stage-open", onStage);
+      window.removeEventListener("holo-guide-open", onGuide);
+    };
   }, []);
 
   const applying = useCallback(() => {
@@ -153,7 +163,7 @@ export default function PwaPrompts() {
     <>
       {/* 离线条：最顶部一条细提示，不遮挡底部播放控制 */}
       {offline && (
-        <div className="fixed inset-x-0 top-0 z-[80] flex h-7 items-center justify-center gap-1.5 bg-amber-500 px-3 text-[11px] font-medium text-white shadow-sm">
+        <div className="fixed inset-x-0 top-0 z-[80] flex h-[calc(1.75rem+env(safe-area-inset-top,0px))] items-center justify-center gap-1.5 bg-amber-500 px-3 pt-[env(safe-area-inset-top,0px)] text-[11px] font-medium text-white shadow-sm">
           <WifiOff className="h-3.5 w-3.5" />
           网络已断开 · 正在播放的歌曲会继续，切歌需联网
         </div>
@@ -161,7 +171,7 @@ export default function PwaPrompts() {
 
       {/* 更新提示：底部浮条，避开播放条 */}
       {updateReady && (
-        <div className="fixed inset-x-3 bottom-[128px] z-[75] flex items-center gap-2 rounded-xl border border-white/15 bg-[#1b1d2b]/95 px-3 py-2.5 text-white shadow-xl backdrop-blur sm:inset-x-auto sm:right-4 sm:w-80">
+        <div className="fixed inset-x-3 bottom-[calc(var(--holo-mobile-nav-h)+4.25rem+0.5rem)] z-[75] flex items-center gap-2 rounded-xl border border-white/15 bg-[#1b1d2b]/95 px-3 py-2.5 text-white shadow-xl backdrop-blur sm:inset-x-auto sm:right-4 sm:w-80">
           <RefreshCw className="h-4 w-4 shrink-0 text-cyan-300" />
           <span className="min-w-0 flex-1 text-[12px] leading-snug">新版本已就绪，刷新后生效</span>
           <button
@@ -177,8 +187,8 @@ export default function PwaPrompts() {
       )}
 
       {/* 安装引导（Android / 桌面 Chrome）；舞台开着时让位给沉浸体验 */}
-      {showInstall && installEvt && !stageOpen && (
-        <div className="fixed inset-x-3 bottom-[132px] z-[76] flex items-center gap-2.5 rounded-2xl border border-white/15 bg-[#1b1d2b]/95 p-3 text-white shadow-2xl backdrop-blur sm:inset-x-auto sm:right-4 sm:w-96">
+      {showInstall && installEvt && !stageOpen && !guideOpen && (
+        <div className="fixed inset-x-3 bottom-[calc(var(--holo-mobile-nav-h)+4.25rem+0.5rem)] z-[76] flex items-center gap-2.5 rounded-2xl border border-white/15 bg-[#1b1d2b]/95 p-3 text-white shadow-2xl backdrop-blur sm:inset-x-auto sm:right-4 sm:w-96">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#ff1e42] via-[#e6005c] to-[#6710db]">
             <Download className="h-5 w-5" />
           </span>
@@ -199,8 +209,8 @@ export default function PwaPrompts() {
       )}
 
       {/* 安装引导（iOS Safari 手动指引）；同样在舞台开着时让位 */}
-      {showIosHint && !stageOpen && (
-        <div className="fixed inset-x-3 bottom-[132px] z-[76] rounded-2xl border border-white/15 bg-[#1b1d2b]/95 p-3.5 text-white shadow-2xl backdrop-blur sm:inset-x-auto sm:right-4 sm:w-96">
+      {showIosHint && !stageOpen && !guideOpen && (
+        <div className="fixed inset-x-3 bottom-[calc(var(--holo-mobile-nav-h)+4.25rem+0.5rem)] z-[76] rounded-2xl border border-white/15 bg-[#1b1d2b]/95 p-3.5 text-white shadow-2xl backdrop-blur sm:inset-x-auto sm:right-4 sm:w-96">
           <div className="flex items-start gap-2.5">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#ff1e42] via-[#e6005c] to-[#6710db]">
               <Download className="h-4 w-4" />

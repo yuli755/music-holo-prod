@@ -137,7 +137,7 @@ export default function PlaylistSquare({ onSelectPlaylist, onQuickPlay }: Playli
                 }}
                 className={`flex h-7 shrink-0 items-center rounded-full px-3 text-xs font-medium transition ${
                   active
-                    ? "bg-[var(--holo-red)] font-bold text-white shadow-sm"
+                    ? "bg-[var(--holo-fill)] font-bold text-white shadow-sm"
                     : "border border-[var(--holo-border)] bg-[var(--holo-surface)]/70 text-[var(--holo-text-muted)] hover:border-[var(--holo-red)]/35 hover:text-[var(--holo-text-strong)]"
                 }`}
               >
@@ -160,11 +160,11 @@ export default function PlaylistSquare({ onSelectPlaylist, onQuickPlay }: Playli
           ))}
         </div>
       ) : error ? (
-        <div className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--holo-border)] p-6 text-center">
+        <div role="alert" className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--holo-border)] p-6 text-center">
           <p className="text-xs text-[var(--holo-text-subtle)]">{error}</p>
           <button
             onClick={() => setReloadTick((t) => t + 1)}
-            className="mt-3 rounded-full bg-[var(--holo-red)] px-4 py-1.5 text-xs font-semibold text-white shadow-sm"
+            className="mt-3 rounded-full bg-[var(--holo-fill)] px-4 py-1.5 text-xs font-semibold text-white shadow-sm"
           >
             重试
           </button>
@@ -199,7 +199,7 @@ export default function PlaylistSquare({ onSelectPlaylist, onQuickPlay }: Playli
                         e.stopPropagation();
                         onQuickPlay(pl.id);
                       }}
-                      className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--holo-red)] text-white opacity-0 shadow-lg transition-all duration-200 hover:scale-110 group-hover:opacity-100"
+                      className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--holo-fill)] text-white opacity-0 shadow-lg transition-all duration-200 hover:scale-110 group-hover:opacity-100"
                       title="立即播放歌单"
                     >
                       <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
@@ -260,7 +260,7 @@ export default function PlaylistSquare({ onSelectPlaylist, onQuickPlay }: Playli
                       }}
                       className={`flex h-7 w-7 items-center justify-center rounded-lg text-xs font-bold transition ${
                         active
-                          ? "bg-[var(--holo-red)] text-white shadow-xs"
+                          ? "bg-[var(--holo-fill)] text-white shadow-xs"
                           : "text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface-hover)]"
                       }`}
                     >
@@ -326,6 +326,8 @@ export function PublicPlaylistDetail({
   } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** 重试用：失败后自增，重新拉取详情（不重载页面、不退出当前详情） */
+  const [retryNonce, setRetryNonce] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -347,7 +349,7 @@ export function PublicPlaylistDetail({
     return () => {
       cancelled = true;
     };
-  }, [playlistId]);
+  }, [playlistId, retryNonce]);
 
   const name = detail?.name || initialInfo?.name || "歌单详情";
   const cover = detail?.cover || initialInfo?.cover || "";
@@ -444,7 +446,7 @@ export function PublicPlaylistDetail({
               <button
                 onClick={() => tracks.length > 0 && onPlayAll(tracks)}
                 disabled={loading || tracks.length === 0}
-                className="holo-button flex items-center gap-1.5 rounded-full bg-[var(--holo-red)] px-4 py-2 text-xs font-bold text-white shadow-[0_4px_16px_rgba(215,36,54,0.3)] transition hover:brightness-105 disabled:opacity-50"
+                className="holo-button flex items-center gap-1.5 rounded-full bg-[var(--holo-fill)] px-4 py-2 text-xs font-bold text-white shadow-[0_4px_16px_rgba(215,36,54,0.3)] transition hover:brightness-105 disabled:opacity-50"
               >
                 <PlayCircle className="h-4 w-4 fill-white text-[var(--holo-red)]" />
                 <span>播放全部 ({tracks.length})</span>
@@ -460,8 +462,16 @@ export function PublicPlaylistDetail({
           正在加载歌曲列表…
         </div>
       ) : error ? (
-        <div className="holo-card p-6 text-center text-xs text-rose-500 rounded-2xl">
-          {error}
+        <div role="alert" className="holo-card flex flex-col items-center gap-2 rounded-2xl p-6 text-center">
+          <p className="text-xs text-rose-500">{error}</p>
+          <button
+            type="button"
+            onClick={() => setRetryNonce((n) => n + 1)}
+            className="holo-button inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--holo-border)] bg-[var(--holo-surface)] px-4 text-xs font-semibold text-[var(--holo-text-muted)] transition hover:border-[var(--holo-red)]/40 hover:text-[var(--holo-text-strong)]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            重试
+          </button>
         </div>
       ) : (
         <TrackList

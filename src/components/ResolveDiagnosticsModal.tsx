@@ -259,7 +259,7 @@ export default function ResolveDiagnosticsModal({
             </button>
             <button
               onClick={onRetry128}
-              className="flex items-center gap-2 rounded-lg bg-[var(--holo-red)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--holo-red)]"
+              className="flex items-center gap-2 rounded-lg bg-[var(--holo-fill)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--holo-fill)]"
             >
               <RefreshCcw className="h-4 w-4" /> 用 128k 重试
             </button>

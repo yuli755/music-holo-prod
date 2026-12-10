@@ -9,6 +9,7 @@ import { findNeteaseEquivalentDetailed } from "@/lib/crossPlatform";
 import { sizeMatchesDuration, verifyNeteaseIdentity, type RealSongInfo } from "@/lib/identity";
 import type { MusicInfo, ResolveAttempt, ResolvedAudioResult } from "@/types/music";
 import { ERROR_CODE, ERROR_META, inferErrorCode, type ErrorCode } from "@/lib/errors";
+import { isHealthCircuitOpen, recordHealthEvent } from "@/lib/healthEvents";
 
 const guessFormat = (url: string) => {
   const m = url.match(/\.(flac|m4a|mp3|ogg|aac|wav)(?:$|\?)/i);
@@ -191,6 +192,11 @@ export async function POST(request: Request) {
       lxInfo?: any;
     }> => {
       const localAttempts: typeof attempts = [];
+      const circuitId = `source:${src.id ?? src.name ?? "custom"}`;
+      if (isHealthCircuitOpen(circuitId)) {
+        localAttempts.push({ sourceId: src.id, sourceName: src.name, quality: preferred, success: false, error: "音源处于冷却熔断状态，等待恢复探测" });
+        return { ok: false, attempts: localAttempts };
+      }
       try {
         if (!isLxScript(src.code)) {
           const legacy = await executeSourceScript(src.code, musicInfo);
@@ -205,6 +211,7 @@ export async function POST(request: Request) {
               success: false,
               error: `直链探针未通过：${legacyProbe.reason ?? "非音频响应"}`,
             });
+            void recordHealthEvent({ endpointId: `source:${src.id ?? "custom"}`, scope: "resolve", ok: false, latencyMs: Date.now() - startedAt, error: localAttempts.at(-1)?.error, platform: musicInfo.platform, quality: preferred });
             return { ok: false, attempts: localAttempts };
           }
           localAttempts.push({ sourceId: src.id, sourceName: src.name, quality: legacy.quality, success: true });

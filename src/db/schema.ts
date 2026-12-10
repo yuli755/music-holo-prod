@@ -12,9 +12,97 @@ export const users = pgTable(
     displayName: text("display_name"),
     avatar: text("avatar"),
     isAdmin: boolean("is_admin").notNull().default(false),
+    /** 密码重置/改密后递增；会话 token 版本不匹配时立即失效。 */
+    tokenVersion: integer("token_version").notNull().default(1),
+    /** 密保问题（方案 4） */
+    securityQuestion: text("security_question"),
+    /** 密保答案的 scrypt 哈希（方案 4） */
+    securityAnswerHash: text("security_answer_hash"),
+    /** 账号状态：active / disabled（管理控制台可禁用） */
+    status: text("status").notNull().default("active"),
+    /** 禁用原因（管理员填写） */
+    disabledReason: text("disabled_reason"),
+    /** 临时禁用截止时间；为空表示永久禁用，到期后自动恢复 */
+    disabledUntil: timestamp("disabled_until"),
+    /** 最后登录时间 */
+    lastLoginAt: timestamp("last_login_at"),
+    /** 资料最后变更时间 */
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => [uniqueIndex("users_username_idx").on(t.username)]
+);
+
+/**
+ * 管理控制台操作审计
+ * ------------------------------------------------------------------
+ * 只记录「谁、何时、对谁、做了什么」，绝不保存密码、恢复码或任何哈希。
+ */
+/** P2 系统配置（管理员可在线调整的非机密配置）。 */
+/** 服务端音源/端点健康事件（旁路数据，可定期清理）。 */
+export const healthEvents = pgTable(
+  "health_events",
+  {
+    id: serial("id").primaryKey(),
+    endpointId: text("endpoint_id").notNull(),
+    scope: text("scope").notNull(),
+    platform: text("platform"),
+    quality: text("quality"),
+    ok: boolean("ok").notNull(),
+    latencyMs: integer("latency_ms").notNull().default(0),
+    status: integer("status"),
+    error: text("error"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [index("health_events_created_idx").on(t.createdAt), index("health_events_endpoint_idx").on(t.endpointId, t.createdAt)],
+);
+
+export const systemSettings = pgTable(
+  "system_settings",
+  {
+    key: text("key").primaryKey(),
+    value: jsonb("value").notNull().default({}),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+);
+
+export const adminAuditLogs = pgTable(
+  "admin_audit_logs",
+  {
+    id: serial("id").primaryKey(),
+    adminUserId: integer("admin_user_id").references(() => users.id, { onDelete: "set null" }),
+    action: text("action").notNull(),
+    /** 目标用户 id；账号被删除后仍保留痕迹 */
+    targetUserId: integer("target_user_id"),
+    detail: jsonb("detail").$type<Record<string, unknown>>().default({}),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [index("admin_audit_logs_created_idx").on(t.createdAt)]
+);
+
+/**
+ * 密码找回凭证（方案 1 / 2 共用）
+ * - recovery_code：用户离线保存的一次性恢复码，长期有效直到被使用或重新生成
+ * - admin_link：管理员生成的 15 分钟临时重置链接
+ * 表中只保存凭证 SHA-256 摘要，不保存原文。
+ */
+export const passwordResetTokens = pgTable(
+  "password_reset_tokens",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    tokenType: text("token_type").notNull(),
+    expiresAt: timestamp("expires_at"),
+    usedAt: timestamp("used_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [
+    index("password_reset_tokens_user_type_idx").on(t.userId, t.tokenType),
+    uniqueIndex("password_reset_tokens_token_hash_idx").on(t.tokenHash),
+  ]
 );
 
 /* ============================ 音源 ============================ */

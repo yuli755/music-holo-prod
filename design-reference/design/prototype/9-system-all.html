@@ -47,7 +47,7 @@
 .q-tag.dev{background:#f2f4f9;color:#707487}
 .q-tag.none{background:#f6f7fb;color:#b6b9c8}
 
-/* ---------- 桌面歌词悬浮窗 ---------- */
+/* ---------- Android 跨应用悬浮窗 ---------- */
 .app-bg{
   position:absolute;inset:0;z-index:0;
   background:linear-gradient(170deg,#f5f6fa,#e9ecf5 60%,#e4e8f2);
@@ -124,11 +124,33 @@
 }
 .poster-foot .meta{font-size:10px;color:rgba(255,255,255,.78);line-height:1.6}
 .poster-foot .meta b{display:block;font-size:13px;font-weight:800;color:#fff;margin-bottom:3px}
-.poster-qr{
-  width:40px;height:40px;border-radius:6px;background:rgba(255,255,255,.9);
-  display:grid;place-items:center;flex-shrink:0;
+/* 海报实现不含二维码：分享由下载 PNG 后交给系统或用户完成 */
+.poster-spec{
+  position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 92px);
+  text-align:center;font-size:9.5px;color:rgba(255,255,255,.4);letter-spacing:.04em;
 }
-.poster-qr svg{width:26px;height:26px;color:#1b1d2b}
+.poster-tpl{display:flex;gap:6px;justify-content:center;margin-bottom:10px}
+.poster-tpl button{
+  border:0;border-radius:999px;padding:4px 10px;font-size:10px;font-family:inherit;cursor:pointer;
+  background:rgba(255,255,255,.1);color:rgba(255,255,255,.7);
+}
+.poster-tpl button.on{background:#fff;color:#12101a;font-weight:800}
+
+/* 系统歌词三种路径对照 */
+.path-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin:0 0 18px}
+.path-card{background:#fff;border-radius:14px;padding:14px 15px;box-shadow:var(--shadow);border-left:3px solid #10b981}
+.path-card.android{border-left-color:#f59e0b}
+.path-card.pip{border-left-color:#42d9ff}
+.path-card h3{font-size:12px;margin:0 0 6px}
+.path-card p{font-size:10.5px;line-height:1.6;color:var(--ink-3);margin:0}
+.path-card .tag{
+  display:inline-flex;margin-bottom:7px;border-radius:999px;padding:3px 8px;
+  background:#e7f7ef;color:#087b55;font-size:9px;font-weight:800;
+}
+.path-card.android .tag{background:#fff3e0;color:#8a5a00}
+.path-card.pip .tag{background:#e8f6ff;color:#1d6b8f}
+.path-card .flow{margin-top:9px;padding:8px 10px;border-radius:9px;background:#f6f7fb;font-size:9.5px;line-height:1.55;color:var(--ink-3)}
+.path-card .flow b{color:var(--ink-2)}
 
 /* ---------- 通知栏 ---------- */
 .sys-bar{
@@ -219,7 +241,7 @@
 <body>
 <div class="wrap">
   <h1>系统级页面 · 第二批</h1>
-  <p class="lead">音质选择、桌面歌词悬浮窗、歌词海报、通知栏与锁屏控制。这些是「App 离开前台之后」的体验，之前完全没体现。</p>
+  <p class="lead">音质选择、系统歌词（页面浮窗 / 画中画 / Android 跨应用 / 通知栏与锁屏）、歌词海报。这四条歌词路径各自的运行环境与授权条件都不同，不能合并成一个“桌面歌词”开关。歌词主规范见 <a href="20-lyrics-web-app.html">20 · 歌词体验规范</a>。</p>
 
   <div class="section-title">音质 / 音源选择</div>
   <div class="grid">
@@ -273,7 +295,7 @@
       <div class="ph-label">音质选择</div>
     </div>
 
-    <!-- 桌面歌词悬浮窗 -->
+    <!-- Android 跨应用悬浮窗 -->
     <div>
       <div class="phone"><div class="notch"></div><div class="screen">
         <div class="app-bg">
@@ -298,7 +320,8 @@
           <div class="f-bar"><i></i></div>
         </div>
       </div></div>
-      <div class="ph-label">桌面歌词悬浮窗（其他应用之上）</div>
+      <div class="ph-label">Android 跨应用悬浮窗（已授权）</div>
+      <div class="ph-note">需系统「显示在其他应用上层」授权；未授权时先说明并跳转授权页</div>
     </div>
 
     <!-- 歌词海报 -->
@@ -318,39 +341,61 @@
                 <b>晴天</b>
                 周杰伦 · 叶惠美
               </div>
-              <div class="poster-qr">
-                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 3h7v7H3zm2 2v3h3V5zM14 3h7v7h-7zm2 2v3h3V5zM3 14h7v7H3zm2 2v3h3v-3z"/><path d="M14 14h2v2h-2zM18 14h3v2h-3zM14 18h2v3h-2zM18 18h3v3h-3z"/></svg>
-              </div>
             </div>
           </div>
         </div>
+        <div class="poster-spec">1080 × 1440 · 3:4 · 本地 Canvas 生成 PNG</div>
         <div style="flex-shrink:0;padding:0 24px calc(env(safe-area-inset-bottom,0px) + 22px);display:flex;justify-content:space-around">
           <button style="border:0;background:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:7px;color:rgba(255,255,255,.62);font-size:10px;font-family:inherit">
             <span style="width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.08);display:grid;place-items:center">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4M12 2v13"/></svg>
             </span>
-            保存图片
-          </button>
-          <button style="border:0;background:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:7px;color:rgba(255,255,255,.62);font-size:10px;font-family:inherit">
-            <span style="width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.08);display:grid;place-items:center">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>
-            </span>
-            分享
+            下载 PNG
           </button>
           <button style="border:0;background:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:7px;color:rgba(255,255,255,.62);font-size:10px;font-family:inherit">
             <span style="width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.08);display:grid;place-items:center">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>
             </span>
-            换样式
+            换模板
           </button>
         </div>
       </div></div>
-      <div class="ph-label">歌词海报</div>
+      <div class="ph-label">歌词海报 · 下载与模板切换</div>
+      <div class="ph-note">无二维码 / 无原型内分享动作；分享由下载后系统或用户完成</div>
+    </div>
+  </div>
+
+  <div class="section-title">系统歌词的四条路径与权限条件</div>
+  <p class="section-note">实现时必须按环境分别开关与授权，不能合并为一个「桌面歌词」开关。</p>
+  <div class="path-grid">
+    <div class="path-card">
+      <span class="tag">Web · 页面内浮窗</span>
+      <h3>当前网页内容之上</h3>
+      <p>浮在 Music Holo 页面内，可拖动、缩放与配置排版。关闭后页面内不再显示浮层；不覆盖浏览器其它站点。</p>
+      <div class="flow"><b>开关</b>：页面悬浮歌词 · <b>范围</b>：仅当前页面 · <b>依赖</b>：无系统权限</div>
+    </div>
+    <div class="path-card pip">
+      <span class="tag">Web · 画中画</span>
+      <h3>切到后台后仍在</h3>
+      <p>浏览器支持时进入系统画中画小窗；优先 DOM PiP 以保留逐字染色，不支持时回退兼容方案。不可描述为任意应用上层悬浮。</p>
+      <div class="flow"><b>开关</b>：后台小窗 / DOM 悬浮窗 · <b>范围</b>：桌面浏览器 · <b>依赖</b>：浏览器能力与用户授权</div>
+    </div>
+    <div class="path-card android">
+      <span class="tag">Android · 跨应用</span>
+      <h3>其它应用之上</h3>
+      <p>原生悬浮窗单独开关。未授权时先说明用途并跳转系统「显示在其他应用上层」设置页；返回后再更新为已授权。开启后页面浮层自动让位，避免两层叠加。</p>
+      <div class="flow"><b>开关</b>：跨应用歌词 · <b>范围</b>：Android App · <b>依赖</b>：系统悬浮窗权限（需手动授权）</div>
+    </div>
+    <div class="path-card">
+      <span class="tag">全平台 · 系统媒体控件</span>
+      <h3>通知栏与锁屏歌词</h3>
+      <p>通过 MediaSession 把当前句（可选 1/2 行）写入系统媒体控件；可显示曲名、艺人、专辑、封面、进度与播放控制。与浮窗是独立开关。</p>
+      <div class="flow"><b>开关</b>：锁屏歌词 + 行数 · <b>范围</b>：系统媒体面板 · <b>依赖</b>：系统媒体会话</div>
     </div>
   </div>
 
   <div class="section-title">通知栏 / 锁屏</div>
-  <p class="section-note">这两个是原生层体验，用户离开 App 后唯一能看到产品的地方。</p>
+  <p class="section-note">这两个是系统媒体控件（MediaSession）体验。副标题位显示当前歌词，专辑与艺人信息放在第三级文本位；歌词行数由「锁屏歌词」设置决定（1 行当前句 / 2 行加下一句预告）。</p>
   <div class="grid">
     <!-- 通知栏 -->
     <div>
@@ -376,7 +421,7 @@
               <div class="notif-cov"></div>
               <div class="notif-info">
                 <div class="nt">晴天</div>
-                <div class="na">周杰伦 · 叶惠美</div>
+                <div class="na">好不容易 又能再多爱一天</div>
               </div>
             </div>
             <div class="notif-bar"><i></i></div>
@@ -395,7 +440,7 @@
           </div>
         </div>
       </div></div>
-      <div class="ph-label">通知栏播放控制</div>
+      <div class="ph-label">通知栏播放控制 · 副标题为当前歌词</div>
     </div>
 
     <!-- 锁屏 -->
@@ -412,7 +457,7 @@
               <div class="l-cov"></div>
               <div class="l-info">
                 <div class="nt">晴天</div>
-                <div class="na">周杰伦 · 叶惠美</div>
+                <div class="na">好不容易 又能再多爱一天</div>
               </div>
             </div>
             <div class="l-prog"><i></i></div>
@@ -428,7 +473,7 @@
           <div class="l-bottom">上滑解锁</div>
         </div>
       </div></div>
-      <div class="ph-label">锁屏播放控制</div>
+      <div class="ph-label">锁屏播放控制 · 副标题为当前歌词</div>
     </div>
   </div>
 
@@ -440,16 +485,16 @@
         <div class="v">五档音质带体积估算（1MB / 10MB / 30MB / 60MB），用户按流量和网速自己选。全部免费——面板顶部直接写明「不设会员墙」。不可用只剩两种：设备不支持、该曲没有此版本，用中性标签说明，不使用会员锁。</div>
       </div>
       <div class="annot-item">
-        <div class="k">桌面歌词：产品最独特的差异化</div>
-        <div class="v">悬浮在其他 App 之上，半透明毛玻璃，带当前句 + 下一句 + 进度。这比锁屏歌词更实用 —— 用户刷微信时也能看词。</div>
+        <div class="k">系统歌词：四条路径分开建模</div>
+        <div class="v">页面内浮窗（仅当前页面）、浏览器画中画（切后台）、Android 跨应用悬浮窗（需系统授权）、系统媒体控件（通知栏/锁屏）。各自的开关、权限与降级路径都不同，实现时不得合并成一个「桌面歌词」。</div>
       </div>
       <div class="annot-item">
-        <div class="k">歌词海报：天然的传播入口</div>
-        <div class="v">三行歌词 + 曲目信息 + 二维码。保存成图片发朋友圈是真实场景，成本很低但用户很吃这套。</div>
+        <div class="k">歌词海报：本地生成，可直接分享</div>
+        <div class="v">1080×1440 三模板（全息 / 极简 / 磁带），当前句 + 前后文 + 曲目信息，本地 Canvas 生成 PNG。封面加载失败时用模板底图占位仍可导出；不含二维码与原型内分享动作。</div>
       </div>
       <div class="annot-item">
         <div class="k">通知栏 / 锁屏：离开 App 后的唯一触点</div>
-        <div class="v">两个都按系统规范做：通知栏五个动作（收藏/上一首/播放/下一首/关闭），锁屏四个动作 + 进度。锁屏刻意不用毛玻璃背景，用纯渐变更贴近系统样式。</div>
+        <div class="v">两者都按系统媒体控件规范做：曲名为标题、当前歌词写入副标题位（可选 1/2 行）、专辑信息在第三级文本位；通知栏五个动作，锁屏四个动作 + 进度。</div>
       </div>
     </div>
   </div>

@@ -81,7 +81,7 @@ export default function PagerBar({
                 disabled={disabled}
                 aria-current={active ? "page" : undefined}
                 className={`flex h-7 w-7 items-center justify-center rounded-lg text-xs font-bold transition ${
-                  active ? "bg-[var(--holo-red)] text-white shadow-xs" : "text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface-hover)]"
+                  active ? "bg-[var(--holo-fill)] text-white shadow-xs" : "text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface-hover)]"
                 }`}
               >
                 {n}

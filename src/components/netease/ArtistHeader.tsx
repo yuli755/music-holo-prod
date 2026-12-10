@@ -61,7 +61,7 @@ function AlbumGrid({ albums, onSelect }: { albums: ArtistAlbumView[]; onSelect: 
                 </span>
               )}
               <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
-              <span className="absolute bottom-1.5 right-1.5 flex h-7 w-7 translate-y-1 items-center justify-center rounded-full bg-[var(--holo-red)] text-white opacity-0 shadow-lg transition duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+              <span className="absolute bottom-1.5 right-1.5 flex h-7 w-7 translate-y-1 items-center justify-center rounded-full bg-[var(--holo-fill)] text-white opacity-0 shadow-lg transition duration-300 group-hover:translate-y-0 group-hover:opacity-100">
                 <Play className="h-3 w-3 fill-current" />
               </span>
             </div>
@@ -103,7 +103,7 @@ export default function ArtistHeader({ artist, onPlayAll, onClose, activeAlbumId
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <span className="rounded-full bg-[var(--holo-red)] px-2 py-0.5 text-[10px] font-semibold text-white shadow-sm">歌手</span>
+                <span className="rounded-full bg-[var(--holo-fill)] px-2 py-0.5 text-[10px] font-semibold text-white shadow-sm">歌手</span>
                 <h2 className="mt-1.5 text-2xl font-bold text-[var(--holo-text-strong)]">{artist.name}</h2>
               </div>
               <button
@@ -134,7 +134,7 @@ export default function ArtistHeader({ artist, onPlayAll, onClose, activeAlbumId
                 <button
                   onClick={() => onSelectAlbum(null)}
                   className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
-                    activeAlbumId === null ? "bg-[var(--holo-red)] text-white shadow-sm" : "text-[var(--holo-text-muted)] hover:text-[var(--holo-text-strong)]"
+                    activeAlbumId === null ? "bg-[var(--holo-fill)] text-white shadow-sm" : "text-[var(--holo-text-muted)] hover:text-[var(--holo-text-strong)]"
                   }`}
                 >
                   热门歌曲
@@ -143,7 +143,7 @@ export default function ArtistHeader({ artist, onPlayAll, onClose, activeAlbumId
                   <button
                     onClick={() => onSelectAlbum(artist.albums![0].id)}
                     className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
-                      activeAlbumId !== null ? "bg-[var(--holo-red)] text-white shadow-sm" : "text-[var(--holo-text-muted)] hover:text-[var(--holo-text-strong)]"
+                      activeAlbumId !== null ? "bg-[var(--holo-fill)] text-white shadow-sm" : "text-[var(--holo-text-muted)] hover:text-[var(--holo-text-strong)]"
                     }`}
                   >
                     专辑 {artist.albums!.length}

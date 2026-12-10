@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
@@ -13,16 +14,26 @@ import { hashPassword } from "@/lib/session";
  *   2) /api/auth 的 GET / POST 首次请求（兜底，兼容 serverless 等无启动钩子的环境）
  *
  * 行为约定：
- *   - 未显式配置 ADMIN_USERNAME / ADMIN_PASSWORD 时，回退到内置默认值，
- *     保证「全新容器开箱即用」，不再出现无法登录的情况；
+ *   - 账号名未显式配置时回退到内置默认值（admin）；
+ *   - **口令永不内置**：优先用环境变量 ADMIN_PASSWORD；未配置时在首次建号
+ *     那一刻随机生成一个强口令，并打印到容器日志（只此一次）。
+ *     旧实现把公开默认值写死在代码里，管理员账号一旦被误删重建，
+ *     任何人都能用仓库里的公开口令登录 —— 随机化从根上消除这个后门；
  *   - 若同名账号已存在，则完全不动（绝不覆盖用户自行修改过的密码）；
  *   - 若数据库尚无该管理员账号（含空库、或只有普通注册用户），则补建为超管；
  *   - 失败（例如数据库尚未就绪、表还没建好）不缓存结果，下次调用自动重试。
  */
 
 const DEFAULT_ADMIN_USERNAME = DEFAULT_SERVER_CONFIG.adminUsername;
-const DEFAULT_ADMIN_PASSWORD = DEFAULT_SERVER_CONFIG.adminPassword;
 const DEFAULT_ADMIN_DISPLAY_NAME = DEFAULT_SERVER_CONFIG.adminDisplayName;
+
+/**
+ * 生成一次性初始口令（未配置 ADMIN_PASSWORD 时使用）。
+ * 24 字节随机数 → base64url，长度约 32 位，满足账号密码强度要求。
+ */
+function generateInitialPassword(): string {
+  return `Holo-${randomBytes(24).toString("base64url")}`;
+}
 
 /** 进行中/已完成的初始化任务；失败时会被置空以便重试 */
 let seedPromise: Promise<void> | null = null;
@@ -34,9 +45,10 @@ async function runSeed(): Promise<void> {
   await ensureSchemaReady();
 
   const username = process.env.ADMIN_USERNAME?.trim() || DEFAULT_ADMIN_USERNAME;
-  const password = process.env.ADMIN_PASSWORD?.trim() || DEFAULT_ADMIN_PASSWORD;
   const displayName = process.env.ADMIN_DISPLAY_NAME?.trim() || DEFAULT_ADMIN_DISPLAY_NAME;
   const usingBuiltinPassword = !process.env.ADMIN_PASSWORD?.trim();
+  // 口令来源优先级：环境变量 > 首次建号时随机生成（永不内置公开默认值）。
+  const initialSecret = process.env.ADMIN_PASSWORD?.trim() || generateInitialPassword();
 
   // 1) 同名账号已存在 —— 不做任何修改（尊重用户已修改的密码）
   const [sameName] = await db
@@ -58,7 +70,7 @@ async function runSeed(): Promise<void> {
 
   await db.insert(users).values({
     username,
-    passwordHash: hashPassword(password),
+    passwordHash: hashPassword(initialSecret),
     displayName,
     isAdmin: true,
   });
@@ -70,8 +82,10 @@ async function runSeed(): Promise<void> {
   }
 
   if (usingBuiltinPassword) {
+    // 随机口令只在建号这一刻打印一次；请立刻登录并改密。
     console.warn(
-      `[Seed] 当前使用内置默认密码初始化 ${username}，公网部署前请设置 ADMIN_PASSWORD 环境变量，或在设置中心修改密码。`
+      `[Seed] 未配置 ADMIN_PASSWORD，已为 ${username} 生成随机临时口令：${initialSecret}\n` +
+        `       请立刻用该口令登录并修改密码；此口令只显示这一次。`,
     );
   }
 }

@@ -52,6 +52,13 @@
 .pl-row .more{color:#c3c6d4;flex-shrink:0}
 .pl-row .more svg{width:16px;height:16px}
 
+/* 失败分支文案表 */
+.state-table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:var(--shadow);font-size:10.5px}
+.state-table th,.state-table td{padding:9px 11px;text-align:left;border-bottom:1px solid #eceef4;vertical-align:top;line-height:1.55}
+.state-table th{background:#f0f1f7;color:#555b70;font-size:9.5px}
+.state-table tr:last-child td{border-bottom:0}
+.state-table code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:9.5px;color:#6245b8;background:#f2eefe;border-radius:4px;padding:1px 4px}
+
 /* 说明 */
 .why{width:330px;flex-shrink:0;padding-top:6px}
 .why h2{font-size:14px;margin:0 0 12px}
@@ -180,6 +187,61 @@
       <div class="ph-note">结果就地反馈，新歌单出现在列表首位</div>
     </div>
 
+    <!-- 导入失败态 -->
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▲ 5G ▮▮▮ 82%</span></div>
+        <div class="body">
+          <div class="card" style="margin-top:12px">
+            <div class="card-hd">
+              <h3>我的歌单 <span style="font-size:10px;color:#a3a6b6;font-weight:600;margin-left:4px">6</span></h3>
+              <button class="more">排序</button>
+            </div>
+
+            <!-- 导入：失败态（输入框保留内容，便于改后重试） -->
+            <div class="inline-panel">
+              <div class="inline-row">
+                <input placeholder="歌单 ID 或分享链接" value="https://music.163.com/playlist?id=999999999">
+                <button>导入</button>
+              </div>
+              <div class="inline-msg err"><b>导入失败：</b>歌单不存在、已删除或已设为隐私</div>
+            </div>
+
+            <button class="dash-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+              创建歌单
+            </button>
+            <button class="dash-btn" style="margin-top:0">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7"/><path d="M16 6l-4-4-4 4M12 2v13"/></svg>
+              导入歌单
+            </button>
+
+            <div class="pl-row"><span class="pc"></span><div class="pm"><b>我喜欢的音乐</b><span>128 首 · 默认收藏</span></div><span class="more"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></span></div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><h3>导入失败怎么办</h3></div>
+            <div style="padding:0 14px 14px;font-size:10.5px;color:var(--ink-4);line-height:1.7">
+              失败时<b style="color:var(--ink-2)">保留输入内容</b>，改后可直接重试；错误文案给的是服务端真实原因，不是统一的「导入失败」。需要登录时提示登录，未登录不要先花几秒抓歌单再报错。
+            </div>
+          </div>
+        </div>
+        <div class="player">
+          <div class="pbar"><span class="cov"></span><span class="pm"><div class="pt">晴天</div><div class="ps">网易云 · 无损 FLAC</div></span>
+            <span class="pctrl"><button class="pp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button></span>
+          </div>
+        </div>
+        <div class="nav">
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m15 9-2 5-5 2 2-5z"/></svg>发现</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V9m5 10V5m5 14v-7m5 7V8"/></svg>音乐库</button>
+          <button class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/></svg>我的</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a2 2 0 0 0-1.9-.3 1 1 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A2 2 0 0 0 9 19.4a1 1 0 0 0-1.9.3 2 2 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a2 2 0 0 0-1-1.5 1 1 0 0 0-1.9-.3 2 2 0 0 0-1.9.3L3 21a2 2 0 1 1-2.8-2.8l.1-.1a1 1 0 0 0 .3-1.9 2 2 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A2 2 0 0 0 4.6 9a1 1 0 0 0-.3-1.9 2 2 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A2 2 0 0 0 4.6 3a1 1 0 0 0 1.9.3 2 2 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a2 2 0 0 0 1 1.5 2 2 0 0 0 1.9-.3 2 2 0 0 0 1.9.3L21 3a2 2 0 1 1 2.8 2.8l-.1.1a1 1 0 0 0-.3 1.9 2 2 0 0 0 1.5 1H25a2 2 0 1 1 0 4h-.1a2 2 0 0 0-1.5 1Z"/></svg>设置</button>
+        </div>
+      </div></div>
+      <div class="ph-label">导入歌单 · 失败态</div>
+      <div class="ph-note">输入保留可改后重试；错误文案为服务端真实原因</div>
+    </div>
+
     <!-- 说明 -->
     <div class="why">
       <h2>这两个态为什么必须画</h2>
@@ -197,6 +259,23 @@
       </div>
     </div>
   </div>
+
+  <div class="section-title">导入失败分支：文案与恢复动作</div>
+  <p class="section-note">以下为服务端与前端已有的真实错误口径，实现时直接复用，不要统一成一句「导入失败」。</p>
+  <table class="state-table">
+    <thead><tr><th>分支</th><th>页面文案</th><th>恢复动作</th><th>来源</th></tr></thead>
+    <tbody>
+      <tr><td>需要登录</td><td>导入歌单需先登录，请点击右上角头像登录后再试</td><td>调起登录弹层</td><td>登录态缺失</td></tr>
+      <tr><td>内容无法识别</td><td>无法识别歌单：请粘贴歌单 ID、分享链接或 163cn.tv 短链（分享文案可整段粘贴）</td><td>保留输入，改后重试</td><td>ID 解析失败</td></tr>
+      <tr><td>短链跳转失败</td><td>短链解析失败：网络异常或跳转超时，请稍后重试，或改为粘贴歌单 ID / 完整链接</td><td>重试或换粘贴方式</td><td>短链跟随跳转超时</td></tr>
+      <tr><td>歌单不可用</td><td>歌单不存在、已删除或已设为隐私</td><td>保留输入，改 ID 重试</td><td>歌单详情拉取失败</td></tr>
+      <tr><td>歌单为空</td><td>歌单内没有可导入的曲目</td><td>保留输入，改歌单重试</td><td>曲目快照为空</td></tr>
+      <tr><td>上游异常</td><td>导入失败：{具体错误}</td><td>重试；必要时去诊断</td><td>未捕获异常</td></tr>
+    </tbody>
+  </table>
+  <p class="lead" style="margin-top:12px">
+    导入上限 500 首：超出时歌单描述会写明「共 N 首，已导入前 M 首」，成功提示仍以实际导入数为准。
+  </p>
 </div>
 </body>
 </html>

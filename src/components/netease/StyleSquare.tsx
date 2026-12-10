@@ -107,7 +107,7 @@ export default function StyleSquare({ onSelectPlaylist, onQuickPlay }: StyleSqua
                 }}
                 className={`flex h-7 shrink-0 items-center rounded-full px-3 text-xs font-medium transition ${
                   active
-                    ? "bg-[var(--holo-red)] font-bold text-white shadow-sm"
+                    ? "bg-[var(--holo-fill)] font-bold text-white shadow-sm"
                     : "border border-[var(--holo-border)] bg-[var(--holo-surface)]/70 text-[var(--holo-text-muted)] hover:border-[var(--holo-red)]/35 hover:text-[var(--holo-text-strong)]"
                 }`}
               >
@@ -146,11 +146,11 @@ export default function StyleSquare({ onSelectPlaylist, onQuickPlay }: StyleSqua
           ))}
         </div>
       ) : error ? (
-        <div className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--holo-border)] p-6 text-center">
+        <div role="alert" className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--holo-border)] p-6 text-center">
           <p className="text-xs text-[var(--holo-text-subtle)]">{error}</p>
           <button
             onClick={() => setReloadTick((t) => t + 1)}
-            className="mt-3 rounded-full bg-[var(--holo-red)] px-4 py-1.5 text-xs font-semibold text-white shadow-sm"
+            className="mt-3 rounded-full bg-[var(--holo-fill)] px-4 py-1.5 text-xs font-semibold text-white shadow-sm"
           >
             重试
           </button>
@@ -185,7 +185,7 @@ export default function StyleSquare({ onSelectPlaylist, onQuickPlay }: StyleSqua
                         e.stopPropagation();
                         onQuickPlay(pl.id);
                       }}
-                      className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--holo-red)] text-white opacity-0 shadow-lg transition-all duration-200 hover:scale-110 group-hover:opacity-100"
+                      className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-[var(--holo-fill)] text-white opacity-0 shadow-lg transition-all duration-200 hover:scale-110 group-hover:opacity-100"
                       title="立即播放歌单"
                     >
                       <Play className="ml-0.5 h-3.5 w-3.5 fill-current" />
@@ -237,7 +237,7 @@ export default function StyleSquare({ onSelectPlaylist, onQuickPlay }: StyleSqua
                       }}
                       className={`flex h-7 w-7 items-center justify-center rounded-lg text-xs font-bold transition ${
                         active
-                          ? "bg-[var(--holo-red)] text-white shadow-xs"
+                          ? "bg-[var(--holo-fill)] text-white shadow-xs"
                           : "text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface-hover)]"
                       }`}
                     >

@@ -26,6 +26,14 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => ({}));
     const rawInput = String(body?.id ?? body?.playlistId ?? body?.url ?? "").trim();
 
+    // 鉴权放在最前面：未登录就该立刻得到「需要登录」，而不是先花几秒去抓上游歌单
+    // 再被拒。（旧顺序把这段检查放在 tracks 拉完之后，用户观感是「点了导入转很久才说没权限」。）
+    const hasUsers = await hasAnyUser();
+    const sessionUser = hasUsers ? await getSessionUser(request) : null;
+    if (hasUsers && !sessionUser) {
+      return NextResponse.json({ success: false, error: "需要登录后使用", code: "AUTH_REQUIRED" }, { status: 401 });
+    }
+
     const playlistId = await resolveNeteasePlaylistId(rawInput);
     if (!playlistId) {
       // 贴了链接却解析不出 ID：多半是短链跳转遇到瞬时网络故障（已实测容器冷启动首跳 TLS 偶发断开）
@@ -57,13 +65,7 @@ export async function POST(request: Request) {
     }
 
     // ===== 新建本地歌单 + 批量写快照 =====
-    // 归属当前登录用户；系统尚无用户（本地开放模式）时为 null 共享
-    const hasUsers = await hasAnyUser();
-    const sessionUser = hasUsers ? await getSessionUser(request) : null;
-    if (hasUsers && !sessionUser) {
-      return NextResponse.json({ success: false, error: "需要登录后使用", code: "AUTH_REQUIRED" }, { status: 401 });
-    }
-
+    // 归属当前登录用户（上方已鉴权）；系统尚无用户（本地开放模式）时为 null 共享
     // 歌单封面优先用首个曲目的封面：外部封面常被防盗链拦截，曲目封面走 /api/img 白名单更稳
     const cover = tracks[0]?.picUrl || meta.cover;
 

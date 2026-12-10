@@ -247,7 +247,7 @@ export default function PlayerBar(props: PlayerBarProps) {
                （播放条封面「长到」全屏歌词页）。名字全局唯一：
                歌词页打开时此按钮仍在 DOM，靠 stageOpen 传入的 vtActive 摘除命名，
                否则同名元素同时存在会让整次过渡被浏览器静默丢弃。 */
-            style={props.stageOpen ? undefined : ({ ["view-transition-name"]: "holo-cover" } as React.CSSProperties)}
+            style={props.stageOpen ? undefined : { viewTransitionName: "holo-cover" }}
             className="group relative h-11 w-11 sm:h-14 sm:w-14 shrink-0 overflow-hidden rounded-xl bg-[var(--holo-surface)] shadow-sm ring-1 ring-black/5"
             title={track ? `展开《${track.name}》全屏歌词` : "展开全屏歌词"}
             aria-label="展开全屏歌词"

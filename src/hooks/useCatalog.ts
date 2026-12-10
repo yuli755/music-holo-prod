@@ -41,6 +41,8 @@ export function useCatalog(notify: (tone: ToastTone, text: string) => void) {
   const [artistTab, setArtistTabState] = useState<{ albumId: string | null }>({ albumId: null });
   const [albumTracks, setAlbumTracks] = useState<RawPlatformTrack[]>([]);
   const [albumLoading, setAlbumLoading] = useState(false);
+  /** 专辑曲目加载失败原因（页面上可见并可重试，不能只靠 toast 一闪而过） */
+  const [albumError, setAlbumError] = useState<string | null>(null);
 
   /** 拉取指定榜单曲目 */
   const fetchChartTracks = useCallback(async (p: PlatformId, chartId?: string | null) => {
@@ -118,6 +120,7 @@ export function useCatalog(notify: (tone: ToastTone, text: string) => void) {
     setArtist(null);
     setArtistTabState({ albumId: null });
     setAlbumTracks([]);
+    setAlbumError(null);
     setIsLoading(true);
     setError(null);
     const res = await catalogService.artist(clean);
@@ -133,6 +136,7 @@ export function useCatalog(notify: (tone: ToastTone, text: string) => void) {
   const backFromAlbum = useCallback(() => {
     setArtistTabState({ albumId: null });
     setAlbumTracks([]);
+    setAlbumError(null);
   }, []);
 
   /** 歌手页「专辑」页签：加载指定专辑的真实曲目 */
@@ -140,17 +144,29 @@ export function useCatalog(notify: (tone: ToastTone, text: string) => void) {
     async (albumId: string) => {
       setArtistTabState({ albumId });
       setAlbumLoading(true);
+      setAlbumError(null);
       const res = await catalogService.albumTracks(albumId);
       if (res.ok) {
         setAlbumTracks(res.data);
+        setAlbumError(null);
       } else {
         setAlbumTracks([]);
-        notify("err", res.error?.title ?? "专辑曲目加载失败");
+        // 失败原因同时给 toast 与页面内联状态：toast 一闪即逝，
+        // 用户若当时没看到就无从判断「为什么专辑是空的」。
+        const reason = res.error?.detail || res.error?.title || "专辑曲目加载失败";
+        setAlbumError(reason);
+        notify("err", reason);
       }
       setAlbumLoading(false);
     },
     [notify]
   );
+
+  /** 专辑曲目重试：复用 openAlbum，失败后用户可在原地再试一次 */
+  const retryAlbum = useCallback(() => {
+    const albumId = artistTab.albumId;
+    if (albumId) void openAlbum(albumId);
+  }, [artistTab.albumId, openAlbum]);
 
   const changeView = useCallback(
     (v: ViewKey, onFavorites?: () => void, onHistory?: () => void) => {
@@ -206,11 +222,13 @@ export function useCatalog(notify: (tone: ToastTone, text: string) => void) {
     artistTab,
     albumTracks,
     albumLoading,
+    albumError,
     loadCharts,
     selectChart,
     search,
     openArtist,
     openAlbum,
+    retryAlbum,
     backFromAlbum,
     changeView,
     changePlatform,

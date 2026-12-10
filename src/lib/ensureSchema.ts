@@ -21,15 +21,72 @@ import { db } from "@/db";
 /** 用户与音源：基础表 */
 const DDL_TABLES = `
 CREATE TABLE IF NOT EXISTS users (
-  id            serial PRIMARY KEY,
-  username      text NOT NULL,
-  password_hash text NOT NULL,
-  display_name  text,
-  avatar        text,
-  is_admin      boolean DEFAULT false NOT NULL,
-  created_at    timestamp DEFAULT now() NOT NULL
+  id                   serial PRIMARY KEY,
+  username             text NOT NULL,
+  password_hash        text NOT NULL,
+  display_name         text,
+  avatar               text,
+  is_admin             boolean DEFAULT false NOT NULL,
+  token_version        integer DEFAULT 1 NOT NULL,
+  security_question    text,
+  security_answer_hash text,
+  status               text DEFAULT 'active' NOT NULL,
+  disabled_reason      text,
+  disabled_until       timestamp,
+  last_login_at        timestamp,
+  updated_at           timestamp DEFAULT now() NOT NULL,
+  created_at           timestamp DEFAULT now() NOT NULL
 );
 ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar text;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version integer DEFAULT 1 NOT NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS security_question text;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS security_answer_hash text;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS status text DEFAULT 'active' NOT NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS disabled_reason text;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS disabled_until timestamp;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login_at timestamp;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at timestamp DEFAULT now() NOT NULL;
+
+CREATE TABLE IF NOT EXISTS health_events (
+  id          serial PRIMARY KEY,
+  endpoint_id text NOT NULL,
+  scope       text NOT NULL,
+  platform    text,
+  quality     text,
+  ok          boolean NOT NULL,
+  latency_ms  integer DEFAULT 0 NOT NULL,
+  status      integer,
+  error       text,
+  created_at  timestamp DEFAULT now() NOT NULL
+);
+-- 旧卷健康表没有维度列：按平台/音质聚合依赖这两列，必须幂等补齐
+ALTER TABLE health_events ADD COLUMN IF NOT EXISTS platform text;
+ALTER TABLE health_events ADD COLUMN IF NOT EXISTS quality text;
+
+CREATE TABLE IF NOT EXISTS system_settings (
+  key        text PRIMARY KEY,
+  value      jsonb NOT NULL DEFAULT '{}'::jsonb,
+  updated_at timestamp DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS admin_audit_logs (
+  id             serial PRIMARY KEY,
+  admin_user_id  integer,
+  action         text NOT NULL,
+  target_user_id integer,
+  detail         jsonb DEFAULT '{}'::jsonb,
+  created_at     timestamp DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  id         serial PRIMARY KEY,
+  user_id    integer NOT NULL,
+  token_hash text NOT NULL,
+  token_type text NOT NULL,
+  expires_at timestamp,
+  used_at    timestamp,
+  created_at timestamp DEFAULT now() NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS custom_sources (
   id                  serial PRIMARY KEY,
@@ -107,6 +164,11 @@ CREATE TABLE IF NOT EXISTS favorite_playlists (
 /** 索引 */
 const DDL_INDEXES = `
 CREATE UNIQUE INDEX IF NOT EXISTS users_username_idx ON users (username);
+CREATE INDEX IF NOT EXISTS health_events_created_idx ON health_events (created_at);
+CREATE INDEX IF NOT EXISTS health_events_endpoint_idx ON health_events (endpoint_id, created_at);
+CREATE INDEX IF NOT EXISTS admin_audit_logs_created_idx ON admin_audit_logs (created_at);
+CREATE INDEX IF NOT EXISTS password_reset_tokens_user_type_idx ON password_reset_tokens (user_id, token_type);
+CREATE UNIQUE INDEX IF NOT EXISTS password_reset_tokens_token_hash_idx ON password_reset_tokens (token_hash);
 CREATE INDEX IF NOT EXISTS user_playlists_user_idx ON user_playlists (user_id);
 CREATE INDEX IF NOT EXISTS playlist_tracks_playlist_idx ON playlist_tracks (playlist_id);
 CREATE INDEX IF NOT EXISTS play_history_user_idx ON play_history (user_id);
@@ -155,6 +217,14 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'track_play_stats_user_id_users_id_fk') THEN
     ALTER TABLE track_play_stats ADD CONSTRAINT track_play_stats_user_id_users_id_fk
       FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'password_reset_tokens_user_id_users_id_fk') THEN
+    ALTER TABLE password_reset_tokens ADD CONSTRAINT password_reset_tokens_user_id_users_id_fk
+      FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'admin_audit_logs_admin_user_id_users_id_fk') THEN
+    ALTER TABLE admin_audit_logs ADD CONSTRAINT admin_audit_logs_admin_user_id_users_id_fk
+      FOREIGN KEY (admin_user_id) REFERENCES users (id) ON DELETE SET NULL;
   END IF;
 END $$;
 `;

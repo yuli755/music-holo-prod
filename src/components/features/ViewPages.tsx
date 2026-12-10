@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 /**
  * 页面组合层：
@@ -54,6 +54,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { Alert, SectionHeader, SegmentedControl, Surface } from "@/components/ui";
+import AccountRecoveryPanel from "@/components/features/AccountRecoveryPanel";
 import HoloThemeSwitch from "@/components/netease/HoloThemeSwitch";
 import { FloatingLyricConfig, LyricStageConfig } from "@/components/netease/FloatingLyricSettings";
 import { SCENE_LIBRARY_GROUPS } from "@/components/netease/LyricScene";
@@ -65,7 +66,7 @@ import { QUALITY_OPTIONS, type PlayMode, type QualityKey } from "@/lib/platforms
 import { EQ_PRESETS } from "@/lib/audioEq";
 import { DATA_FLOW_STEPS, HISTORY_MODE, PLAY_MODE, RESOLVE_STRATEGY, type HistoryMode } from "@/lib/constants";
 import { errMsg } from "@/lib/errors";
-import { isAppRuntime, clearLocalAuth, appFetch, readLocalAvatar, writeLocalAvatar } from "@/lib/appRuntime";
+import { isAppRuntime, appFetch, readLocalAvatar, writeLocalAvatar } from "@/lib/appRuntime";
 import { useLocalHour } from "@/hooks/useLocalTime";
 import type { ViewId } from "@/components/netease/NeteaseHeader";
 
@@ -285,7 +286,7 @@ export function MeView({
               onClick={() => onTab(t.id)}
               className={`flex shrink-0 flex-1 items-center justify-center gap-1 rounded-full px-2 py-1.5 text-[12px] whitespace-nowrap transition-all duration-200 sm:gap-1.5 sm:px-3 sm:py-2 sm:text-[13px] ${
                 active
-                  ? "bg-[var(--holo-red)] font-bold text-white shadow-[0_4px_14px_color-mix(in_srgb,var(--holo-red)_35%,transparent)]"
+                  ? "bg-[var(--holo-fill)] font-bold text-white shadow-[0_4px_14px_color-mix(in_srgb,var(--holo-red)_35%,transparent)]"
                   : "text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface-hover)]"
               }`}
             >
@@ -693,8 +694,6 @@ export function SettingsPage({
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
 
   // 管理员开关状态
-  const [publicRegisterEnabled, setPublicRegisterEnabled] = useState(true);
-
   React.useEffect(() => {
     if (typeof navigator !== "undefined" && navigator.mediaDevices?.enumerateDevices) {
       navigator.mediaDevices.enumerateDevices().then((devs) => {
@@ -718,7 +717,6 @@ export function SettingsPage({
     setDeleteSubmitting(true);
     setDeleteMsg(null);
     try {
-      if (isAppRuntime) { clearLocalAuth(); alert("本机账号及数据已清除"); window.location.reload(); return; }
       const res = await appFetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "deleteAccount", password: deletePassword }) });
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -747,7 +745,6 @@ export function SettingsPage({
     setPwdSubmitting(true);
     setPwdMsg(null);
     try {
-      if (isAppRuntime) { setPwdMsg({ type: "ok", text: "本地模式无需服务器密码，设置已保留在本机" }); setOldPassword(""); setNewPassword(""); return; }
       const res = await appFetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "changePassword", oldPassword, newPassword }) });
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -900,7 +897,7 @@ export function SettingsPage({
                 animSpeed={appSettings.stageAnimSpeed}
                 lyricSize={appSettings.stageLyricSize}
                 showTranslation={appSettings.stageShowTranslation}
-                wordFlow={appSettings.stageLyricWave}
+                wordFlow={appSettings.stageWordFlow}
                 lyricWave={appSettings.stageLyricWave}
                 /* 配色/形态是否「跟随场景」：选了具体 key 就不再跟随 */
                 sceneColor={!appSettings.stageLyricColorKey || appSettings.stageLyricColorKey === "scene"}
@@ -915,7 +912,7 @@ export function SettingsPage({
                 onAnimSpeed={(v) => patchSettings({ stageAnimSpeed: v })}
                 onLyricSize={(v) => patchSettings({ stageLyricSize: v })}
                 onShowTranslation={(v) => patchSettings({ stageShowTranslation: v })}
-                onWordFlow={(v) => patchSettings({ stageLyricWave: v })}
+                onWordFlow={(v) => patchSettings({ stageWordFlow: v })}
                 onLyricWave={(v) => patchSettings({ stageLyricWave: v })}
                 onSceneColor={(v) => patchSettings({ stageLyricColorKey: v ? "scene" : "cyan" })}
                 onSceneForm={(v) => patchSettings({ lyricSceneForm: v })}
@@ -1050,7 +1047,7 @@ export function SettingsPage({
             <SettingRow
               icon={Waves}
               title="音效均衡器"
-              desc={EQ_PRESETS.find((p) => p.id === appSettings.eqPreset)?.hint ?? "三段均衡 · 切换即时生效"}
+              desc={isNativeShell ? "当前 Android 原生播放器暂不支持均衡器预设" : EQ_PRESETS.find((p) => p.id === appSettings.eqPreset)?.hint ?? "三段均衡 · 切换即时生效"}
             >
               <div className="flex flex-wrap gap-1.5">
                 {EQ_PRESETS.map((p) => (
@@ -1225,7 +1222,7 @@ export function SettingsPage({
                 <div className="flex gap-1.5">
                   <button
                     onClick={onOpenHub}
-                    className="holo-button rounded-lg bg-[var(--holo-red)] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:brightness-110"
+                    className="holo-button rounded-lg bg-[var(--holo-fill)] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:brightness-110"
                   >
                     音源中枢
                   </button>
@@ -1296,7 +1293,7 @@ export function SettingsPage({
                   <button
                     onClick={onOpenAuth}
                      data-testid="settings-login"
-                    className="holo-button rounded-lg bg-[var(--holo-red)] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:brightness-110"
+                    className="holo-button rounded-lg bg-[var(--holo-fill)] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:brightness-110"
                   >
                     立即登录 / 注册
                   </button>
@@ -1316,7 +1313,7 @@ export function SettingsPage({
                   <button
                     onClick={() => onNicknameChange(draftName.trim() || "音乐旅人")}
                      data-testid="save-nickname"
-                    className="rounded-lg bg-[var(--holo-red)] px-3 text-[11px] font-semibold text-white transition hover:brightness-110"
+                    className="rounded-lg bg-[var(--holo-fill)] px-3 text-[11px] font-semibold text-white transition hover:brightness-110"
                   >
                     保存昵称
                   </button>
@@ -1384,7 +1381,7 @@ export function SettingsPage({
                         <button
                           type="submit"
                           disabled={pwdSubmitting}
-                          className="rounded-lg bg-[var(--holo-red)] px-3 py-1.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-40"
+                          className="rounded-lg bg-[var(--holo-fill)] px-3 py-1.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-40"
                         >
                           {pwdSubmitting ? "正在更新…" : "确认修改密码"}
                         </button>
@@ -1394,7 +1391,12 @@ export function SettingsPage({
                 </div>
               )}
 
-              {/* 4. 登录设备管理 */}
+              {/* 4. 账号找回：一次性恢复码、密保问题、管理员临时重置链接 */}
+              {authUser && !isAppRuntime && (
+                <AccountRecoveryPanel userId={authUser.id} />
+              )}
+
+              {/* 5. 登录设备管理 */}
               <div className="border-t border-[var(--holo-border)] p-4">
                 <div className="mb-2 flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -1421,34 +1423,8 @@ export function SettingsPage({
                 </div>
               </div>
 
-              {/* 5. 管理员专用开关（仅管理员展示） */}
-              {authUser?.isAdmin && (
-                <div className="border-t border-[var(--holo-border)] p-4 bg-amber-50/40">
-                  <div className="mb-2 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Shield className="h-4 w-4 text-amber-700" />
-                      <span className="text-xs font-bold text-amber-900">管理员专用管控开关</span>
-                    </div>
-                    <span className="text-[10px] text-amber-700">仅站长可见</span>
-                  </div>
-                  <div className="flex items-center justify-between rounded-xl bg-[var(--holo-surface)] border border-amber-200/70 p-3">
-                    <div>
-                      <p className="font-semibold text-xs text-[var(--holo-text-strong)]">开放公网访客自主注册</p>
-                      <p className="text-[10px] text-[var(--holo-text-subtle)]">关闭后系统将转为私密审核模式，仅管理员可通过控制台开通账号</p>
-                    </div>
-                    <Toggle
-                      on={publicRegisterEnabled}
-                      onChange={(v) => {
-                        setPublicRegisterEnabled(v);
-                        alert(v ? "已开启公网自主注册" : "已限制注册，新用户需联系站长");
-                      }}
-                      label="开放公网注册开关"
-                    />
-                  </div>
-                </div>
-              )}
 
-              {/* 6. 注销账号危险区域 */}
+              {/* 7. 注销账号危险区域 */}
               {authUser && (
                 <div className="border-t border-rose-100 bg-rose-50/30 p-4">
                   <div className="flex items-center justify-between">
@@ -1555,7 +1531,7 @@ export function SettingsPage({
                     />
                     <button
                       onClick={applyServerUrl}
-                      className="h-8 shrink-0 rounded-lg bg-[var(--holo-red)] px-3 text-[11px] font-bold text-white transition hover:opacity-90"
+                      className="h-8 shrink-0 rounded-lg bg-[var(--holo-fill)] px-3 text-[11px] font-bold text-white transition hover:opacity-90"
                     >
                       保存并重启
                     </button>
@@ -1592,7 +1568,7 @@ export function SettingsPage({
 
             {/* 本地数据备份：App 内收藏与歌单只存在本机，系统清数据就没了，
                 这里给一个能导出成文件的出口，换机或清缓存后可自行恢复。 */}
-            <Surface className="overflow-hidden">
+            {isNativeShell ? <Surface className="overflow-hidden">
               <CollapsibleCard
                 icon={DatabaseBackup}
                 title="本地数据备份与恢复"
@@ -1609,7 +1585,7 @@ export function SettingsPage({
                   <div className="flex items-center gap-1.5">
                     <button
                       onClick={exportBackup}
-                      className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[var(--holo-red)] px-3 text-[11px] font-bold text-white transition hover:opacity-90"
+                      className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[var(--holo-fill)] px-3 text-[11px] font-bold text-white transition hover:opacity-90"
                     >
                       <Download className="h-3.5 w-3.5" />
                       导出备份
@@ -1648,7 +1624,9 @@ export function SettingsPage({
                   )}
                 </div>
               </CollapsibleCard>
-            </Surface>
+            </Surface> : <Surface className="p-4 text-xs text-[var(--holo-text-muted)]">
+              网页版收藏、歌单与历史保存在登录账号的服务器数据库中。请由站点管理员备份数据库；本机 JSON 备份用于 Android 本地个人库。
+            </Surface>}
 
             {/* 运行诊断：采集/解析失败的端侧账本。
                 用户反馈「有时取不到歌曲资料」时，没有这份记录只能靠口述复现；
@@ -1670,7 +1648,7 @@ export function SettingsPage({
                   <div className="flex items-center gap-1.5">
                     <button
                       onClick={exportDiagnostics}
-                      className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[var(--holo-red)] px-3 text-[11px] font-bold text-white transition hover:opacity-90"
+                      className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[var(--holo-fill)] px-3 text-[11px] font-bold text-white transition hover:opacity-90"
                     >
                       <Download className="h-3.5 w-3.5" />
                       导出诊断

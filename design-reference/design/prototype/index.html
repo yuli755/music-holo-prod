@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Music Holo · 原型总览</title>
+<title>Music Holo · 高保真原型</title>
 <link rel="stylesheet" href="proto.css">
 <style>
 .idx{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-top:18px}
@@ -16,71 +16,87 @@
 .idx .t{font-size:15px;font-weight:800;margin:5px 0 4px;letter-spacing:-.01em}
 .idx .d{font-size:11.5px;color:var(--ink-3);line-height:1.6}
 .idx .c{font-size:10.5px;color:var(--ink-4);margin-top:8px}
+.idx .flag{display:inline-block;margin-left:6px;border-radius:5px;padding:1px 5px;font-size:8.5px;font-weight:800;vertical-align:middle}
+.flag.base{background:#fde8ed;color:#ac304b}
+.flag.spec{background:#fff4d9;color:#866000}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>Music Holo · 移动端高保真原型</h1>
+  <h1>Music Holo · 高保真原型</h1>
   <p class="lead">
-    19 个文件 · 89 屏，按「产品已实现的入口」逐项对齐：8 个视图、发现页 9 个模块、播放舞台、16 个弹层、6 类运行态、6 个分支页。<br>
-    配色与现有设计令牌一致（红韵 #c20c0c / 紫 #9872ff / 青 #42d9ff）。覆盖核对见
-    <code>project-documentation/docs/plans/2026-12-06-prototype-coverage-matrix.md</code>。
+    <b>17 个文件 · 80 屏</b>（2026-12-09 去重 + 补缺 + 桌面规范后）。歌词相关页面以 <a href="20-lyrics-web-app.html"><b>20 · 歌词体验规范</b></a> 为唯一实现基准。<br>
+    配色与现有设计令牌一致（红韵 #c20c0c / 紫 #9872ff / 青 #42d9ff）。覆盖核对与「已实现 / 待接入 / 待实现规格」状态见
+    <code>project-documentation/docs/plans/2026-12-06-prototype-coverage-matrix.md</code>。<br>
+    <b>防腐化：</b><code>operations-deployment/deploy/tests/prototypeMatrix.test.mjs</code> 会在每次跑测试时校验「原型文件数 / 屏数 / 断链 / 已删除稿引用 / 判定与代码现状是否一致」，防止原型再次与实现脱节。
   </p>
 
   <div class="idx">
-    <a href="19-ui-optimization.html" style="border-left-color:#10b981">
-      <div class="n" style="color:#10b981">19 · 建议</div>
-      <div class="t">UI 优化建议（现状 vs 建议）</div>
-      <div class="d">曲目行对比度 2.7:1→4.9:1、行内热区 30px→44px、底部安全区、深色模式。每条给文件与色值，可按 P0/P1/P2 挑着做</div>
-      <div class="c">4 组对照 · 7 屏</div>
+    <a href="20-lyrics-web-app.html" style="border-left-color:#c20c0c">
+      <div class="n" style="color:#c20c0c">20 · 实现基准<span class="flag base">基准</span></div>
+      <div class="t">歌词体验规范（Web / 窄屏 / Android）</div>
+      <div class="d">歌词体系的唯一当前依据：桌面双栏、窄屏上下分区、Android 歌词详情层；加载/可用/无词/失败四态；设置归属、海报三模板、系统歌词四条路径；跨屏、无障碍与离线边界</div>
+      <div class="c">2 屏 + 6 组规范</div>
     </a>
     <a href="18-gap-fill.html" style="border-left-color:#e84b61">
-      <div class="n" style="color:#e84b61">18 · 最新</div>
-      <div class="t">缺口补齐 · 六个分支</div>
-      <div class="d">搜索平台 scope 与计数、歌手专辑内页、歌词海报三模版、音源脚本编辑器、翻页条、相似歌曲与相似艺人</div>
-      <div class="c">9 屏</div>
+      <div class="n" style="color:#e84b61">18</div>
+      <div class="t">缺口补齐 · 四个分支</div>
+      <div class="d">搜索平台 scope 与计数、歌手专辑内页、音源脚本编辑器（成功 + 失败）、最近播放翻页条、相似歌曲与相似艺人</div>
+      <div class="c">7 屏</div>
     </a>
     <a href="17-playlist-inline.html" style="border-left-color:#e84b61">
-      <div class="n" style="color:#e84b61">17 · 最新</div>
+      <div class="n" style="color:#e84b61">17</div>
       <div class="t">我的歌单 · 创建 / 导入 展开态</div>
-      <div class="d">真实实现是内联展开：虚线按钮原位长出输入框，回车提交、Esc 收起；导入结果就地反馈</div>
-      <div class="c">2 屏</div>
+      <div class="d">真实实现是内联展开：虚线按钮原位长出输入框，回车提交、Esc 收起；导入成功与失败均就地反馈，失败保留输入可改后重试</div>
+      <div class="c">3 屏 + 失败分支表</div>
     </a>
     <a href="16-runtime-states.html" style="border-left-color:#f59e0b">
-      <div class="n" style="color:#f59e0b">16 · 最新</div>
+      <div class="n" style="color:#f59e0b">16</div>
       <div class="t">运行态：断网 / 更新 / 待重试</div>
-      <div class="d">断网顶条（播放不断）、新版本就绪浮条、联网后待重试队列 —— 全局失败与单曲失败分开呈现</div>
+      <div class="d">断网顶条（播放不断）、新版本就绪浮条、联网后待重试队列 —— 全局失败与单曲失败分开呈现，并区分「已下载」与「仅目录缓存」</div>
       <div class="c">3 屏</div>
     </a>
     <a href="15-discover-complete.html" style="border-left-color:#c20c0c">
-      <div class="n" style="color:#c20c0c">15 · 最新</div>
-      <div class="t">发现页补全</div>
-      <div class="d">轮播横幅（多张 + 指示点）、六格快捷入口、猜你喜欢（含冷启动）、每日博客、风格猜你喜欢</div>
+      <div class="n" style="color:#c20c0c">15</div>
+      <div class="t">发现页完整态</div>
+      <div class="d">轮播横幅（多张 + 指示点）、六格快捷入口、猜你喜欢（含冷启动）、每日博客、风格猜你喜欢；1 号稿是同一页面的骨架版</div>
       <div class="c">3 屏</div>
     </a>
-    <a href="14-product-vs-netease.html" style="border-left-color:#10b981">
-      <div class="n" style="color:#10b981">14 · 最新</div>
-      <div class="t">复刻取舍三页</div>
-      <div class="d">和网易云有什么不同（对比页）、音质四档全免费面板、关于·承诺清单 —— 只复刻好体验，明确剔除广告/会员墙/试听限制</div>
-      <div class="c">3 屏 · 深色 + 浅色</div>
-    </a>
-    <a href="13-netease-faithful.html" style="border-left-color:#e8343f">
-      <div class="n" style="color:#e8343f">13 · 最新</div>
-      <div class="t">网易云结构复刻（去商业化版）</div>
-      <div class="d">首页 / 黑胶唱片 / 全屏封面 / 歌词舞台。结构照搬，VIP 横幅、Soul 广告、"免费听"角标、"免/续时长"限制标签全部删除</div>
-      <div class="c">4 屏 · 390×844</div>
-    </a>
-    <a href="12-stage-v2.html" style="border-left-color:#a06bff">
-      <div class="n" style="color:#a06bff">STAGE v2</div>
-      <div class="t">歌词舞台 · 重做版</div>
-      <div class="d">四层沉浸视觉（极光/透视网格/浮尘/光晕）+ 逐字点亮 + 七级歌词景深。结构仍是网易云原版</div>
-      <div class="c">2 屏 · 推荐</div>
-    </a>
     <a href="11-interactions.html" style="border-left-color:#10b981">
-      <div class="n" style="color:#10b981">11</div>
+      <div class="n">11</div>
       <div class="t">交互细节</div>
       <div class="d">拖拽排序、Toast 三种语义、下拉刷新、相似歌曲、歌手专区详情、试听台展开态</div>
       <div class="c">6 屏</div>
+    </a>
+    <a href="9-system-all.html" style="border-left-color:#10b981">
+      <div class="n">09</div>
+      <div class="t">系统级页面</div>
+      <div class="d">音质选择、系统歌词（页面浮窗 / 画中画 / Android 跨应用 / 通知栏与锁屏）四条路径、歌词海报 1080×1440 三模板</div>
+      <div class="c">5 屏 + 路径对照</div>
+    </a>
+    <a href="10-finals-all.html" style="border-left-color:#6366f1">
+      <div class="n">10</div>
+      <div class="t">收尾页</div>
+      <div class="d">本地播放器（已接入独立路由，含权限 / 空库 / 读取失败分支）、雷达漫游、错误页、多选编辑（待实现规格）、PWA 提示</div>
+      <div class="c">6 屏 + 状态表</div>
+    </a>
+    <a href="8-misc-all.html" style="border-left-color:#f59e0b">
+      <div class="n">08</div>
+      <div class="t">评论 / 搜索 / 空态 / 引导</div>
+      <div class="d">评论面板（有内容 / 加载骨架 / 加载失败）、搜索建议、空状态、首次引导三步（待实现规格）</div>
+      <div class="c">8 屏</div>
+    </a>
+    <a href="7-settings-all.html" style="border-left-color:#42d9ff">
+      <div class="n">07</div>
+      <div class="t">设置中心全分区</div>
+      <div class="d">主题外观（含明暗三态）、播放（倍速 / 均衡器 / 睡眠定时 / 输出声卡）、歌词、音源与解析、账号与安全、关于·排障；歌词详细设置以 20 号稿为基准</div>
+      <div class="c">6 屏</div>
+    </a>
+    <a href="6-me-all.html" style="border-left-color:#9872ff">
+      <div class="n">06</div>
+      <div class="t">个人中心</div>
+      <div class="d">听歌排行、我的收藏、本地音乐（已接入独立路由 /local-music，入口在本页）</div>
+      <div class="c">3 屏</div>
     </a>
     <a href="5-discover-all.html" style="border-left-color:#c20c0c">
       <div class="n">05</div>
@@ -88,86 +104,80 @@
       <div class="d">歌手专区、风格广场、歌单详情（广场进入）</div>
       <div class="c">3 屏</div>
     </a>
-    <a href="6-me-all.html" style="border-left-color:#9872ff">
-      <div class="n">06</div>
-      <div class="t">个人中心补全</div>
-      <div class="d">听歌排行（前三名分级）、我的收藏、本地音乐</div>
-      <div class="c">3 屏</div>
-    </a>
-    <a href="7-settings-all.html" style="border-left-color:#42d9ff">
-      <div class="n">07</div>
-      <div class="t">设置中心全分区</div>
-      <div class="d">主题外观、歌词、音源与解析、账号与安全、关于·排障</div>
-      <div class="c">5 屏</div>
-    </a>
-    <a href="8-misc-all.html" style="border-left-color:#f59e0b">
-      <div class="n">08</div>
-      <div class="t">评论 / 搜索 / 空态 / 引导</div>
-      <div class="d">评论面板、搜索建议、空状态、首次引导三步</div>
-      <div class="c">6 屏</div>
-    </a>
-    <a href="9-system-all.html" style="border-left-color:#10b981">
-      <div class="n">09</div>
-      <div class="t">系统级页面</div>
-      <div class="d">音质选择、桌面歌词悬浮窗、歌词海报、通知栏、锁屏</div>
-      <div class="c">5 屏</div>
-    </a>
-    <a href="10-finals-all.html" style="border-left-color:#6366f1">
-      <div class="n">10</div>
-      <div class="t">收尾页</div>
-      <div class="d">本地播放器、雷达漫游、错误页、多选编辑、PWA 提示</div>
-      <div class="c">5 屏</div>
-    </a>
     <a href="4-detail-pages.html" style="border-left-color:#ec4899">
-      <div class="n">DETAIL</div>
+      <div class="n">04</div>
       <div class="t">内容详情页</div>
       <div class="d">歌单详情、专辑详情（封面模糊铺底 + 渐变遮罩）</div>
       <div class="c">2 屏</div>
     </a>
-    <a href="1-main-nav.html">
-      <div class="n">01–04</div>
-      <div class="t">主导航四页</div>
-      <div class="d">发现音乐（推荐 / 排行榜 / 歌单广场）、音乐库、个人中心（最近播放 / 歌单）、设置中心</div>
-      <div class="c">6 屏</div>
-    </a>
-    <a href="2-content-pages.html">
-      <div class="n">05–06</div>
-      <div class="t">内容页与播放舞台</div>
-      <div class="d">搜索结果（正常 / 加载中 / 部分失败）、歌手主页（模糊封面版）、榜单详情</div>
-      <div class="c">6 屏</div>
-    </a>
-    <a href="3-overlays.html">
-      <div class="n">07–08</div>
+    <a href="3-overlays.html" style="border-left-color:#10b981">
+      <div class="n">03</div>
       <div class="t">弹层与抽屉</div>
-      <div class="d">登录、音源中枢、歌曲操作、播放队列、添加到歌单、试听台、播放诊断</div>
-      <div class="c">7 屏</div>
+      <div class="d">登录 / 注册、找回密码（恢复码 / 密保 / 临时链接）、注册成功的一次性恢复码、音源、操作、队列、加歌单、试听台、诊断</div>
+      <div class="c">9 屏</div>
+    </a>
+    <a href="2-content-pages.html" style="border-left-color:#9872ff">
+      <div class="n">02</div>
+      <div class="t">内容页</div>
+      <div class="d">搜索结果（正常 / 加载骨架 / 部分失败）、歌手主页（热门 / 专辑网格）、榜单详情</div>
+      <div class="c">6 屏</div>
+    </a>
+    <a href="1-main-nav.html" style="border-left-color:#c20c0c">
+      <div class="n">01</div>
+      <div class="t">主导航四页</div>
+      <div class="d">发现音乐（推荐 / 排行榜 / 歌单广场）、音乐库、个人中心（最近播放 / 我的歌单）、设置中心（总览 / 播放分区）</div>
+      <div class="c">8 屏</div>
     </a>
   </div>
 
-  <div class="section-title">本次优化的核心改动</div>
+  <a href="21-desktop-layouts.html" style="border-left-color:#2563eb">
+      <div class="n" style="color:#2563eb">21 · 桌面规范</div>
+      <div class="t">三页宽屏布局（榜单 / 歌单 / 设置）</div>
+      <div class="d">≥1024px 左侧导航 / 主次双栏 / 1180px 容器；低于断点退化为横向页签或上下结构；只定义宽屏信息架构，不复制移动端状态</div>
+      <div class="c">3 个宽屏稿 · D1</div>
+    </a>
+
+  <div class="section-title">本轮（P0 / P1 / P2）修订与去重要点</div>
   <div class="grid" style="justify-content:flex-start">
     <div class="annot" style="width:100%;max-width:1180px;padding-top:0">
       <div class="annot-item">
-        <div class="k">① 失败状态可见、可点、可自助恢复</div>
-        <div class="v">列表行用「⚠ 失败」胶囊替代裸图标并可点击查看诊断；播放器失败态整块淡红底，动作条以「重试」为主按钮。</div>
+        <div class="k">P0 · 歌词成为独立状态机</div>
+        <div class="v">新增 <code>20-lyrics-web-app.html</code> 作为歌词唯一实现基准；桌面双栏 / 窄屏上下 / Android 详情层三套布局分开。歌词请求独立于音频解析，失败不再显示成「纯音乐」，并提供只重试歌词的操作。</div>
       </div>
       <div class="annot-item">
-        <div class="k">② 诊断面板结论先行</div>
-        <div class="v">顶部直接回答「什么问题 + 怎么办」；尝试轨迹压缩为单行；技术 JSON 默认折叠；改为底部抽屉，单手可达。</div>
+        <div class="k">P0 · 设置入口与字段连线归位</div>
+        <div class="v">舞台齿轮直达「主题外观」，悬浮歌词直达「歌词」；逐字流转读写 <code>stageWordFlow</code>，频谱波动读写 <code>stageLyricWave</code>，两个开关不再互相覆盖。</div>
       </div>
       <div class="annot-item">
-        <div class="k">③ 跨平台信息透明</div>
-        <div class="v">歌词来自其他平台时，在舞台右上角固定标注「歌词来自 QQ音乐」，不与滚动歌词抢空间。</div>
+        <div class="k">P1 · 系统能力按环境拆分</div>
+        <div class="v">页面浮窗 / 浏览器画中画 / Android 跨应用悬浮窗 / 通知栏锁屏四条路径分别建模；海报去掉二维码与原型内分享，改为 1080×1440 三模板本地导出 PNG。</div>
       </div>
       <div class="annot-item">
-        <div class="k">④ 缓存状态带操作</div>
-        <div class="v">「已命中缓存，正在后台刷新」与「重试」放在同一条提示里，用户不必再判断网络到底通不通。</div>
+        <div class="k">P1 · 高频失败分支补齐</div>
+        <div class="v">评论（骨架 / 失败）、歌单导入（登录 / 无法识别 / 短链失败 / 歌单不可用 / 空歌单）、脚本测试失败、本地音乐（权限 / 空库 / 读取失败）均给出真实文案与恢复动作。</div>
+      </div>
+      <div class="annot-item">
+        <div class="k">P2 · 跨屏、无障碍与离线边界</div>
+        <div class="v">补齐断点表（≥1280 / 1024–1279 / <1024 / 横屏 / 超大字号 / 长内容）、焦点顺序与读屏语义、减少动态效果降级，以及「目录缓存 ≠ 已下载」的离线边界。</div>
+      </div>
+      <div class="annot-item">
+        <div class="k">去重 · 删除 4 份冗余稿（-19 屏）</div>
+        <div class="v">删除 12（视觉稿，被 20 取代）、13（第三方复刻稿，含产品不采用的元素）、14（营销页规格，代码中不存在且与 9 号稿重复）、19（历史对照，改动已落地且记录在覆盖矩阵）。另将 18 号稿中与 2/9/20 号稿重复的 3 屏归并，并顺手修正 2 号稿的专辑年份错误。</div>
+      </div>
+      <div class="annot-item">
+        <div class="k">补缺 · 新增 3 屏（+3 屏）</div>
+        <div class="v">账号找回三方式（恢复码 / 密保答案 / 管理员 15 分钟临时链接）与注册成功的一次性恢复码展示（3 号稿，安全关键路径，代码已有而原型空白）；设置「播放」分区的倍速 / 均衡器 / 睡眠定时 / 输出声卡 / 自动续播（7 号稿，均为已实现项）。</div>
+      </div>
+      <div class="annot-item">
+        <div class="k">状态标注 · 不再混淆已实现与待实现</div>
+        <div class="v">本地音乐标「已接入」；多选编辑 / 首次引导标「待实现规格」；歌曲百科明确「本期不做（缺数据源）」，避免后续按「已上线」实现。</div>
       </div>
     </div>
   </div>
 
   <p class="lead" style="text-align:center;margin-top:34px">
-    纯 HTML/CSS 静态原型，无外部依赖；可直接在浏览器打开逐页查看。
+    纯 HTML/CSS 静态原型，无外部依赖；可直接在浏览器打开逐页查看。<br>
+    <b>后续实现顺序建议：</b>先按 20 号稿实现歌词主线，再按各页的「运行态」小节补失败分支，最后按覆盖矩阵的「待实现 / 本期不做」两列收尾。
   </p>
 </div>
 </body>

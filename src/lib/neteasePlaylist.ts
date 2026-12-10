@@ -122,6 +122,10 @@ export function inputContainsUrl(raw: string): boolean {
  * 跟随短链取最终 URL。
  * 优先 HEAD（省流量），部分服务不接受 HEAD 时回退 GET（只读响应头，不下载正文）。
  * 用 `redirect: "manual"` 手动逐跳，避免被带到站外时读取正文。
+ *
+ * 必须走 fetchRetry：App 内页面在 WebView 里，原生 fetch 请求外部域名会被
+ * CORS 拦截，歌单导入会直接失败；fetchRetry 在原生环境自动改用 CapacitorHttp。
+ * CapacitorHttp 默认不自动跟随重定向，同样能拿到 3xx 与 Location 头。
  */
 async function followShortLink(startUrl: string, maxHops = MAX_REDIRECT_HOPS): Promise<string> {
   let current = startUrl;
@@ -129,13 +133,17 @@ async function followShortLink(startUrl: string, maxHops = MAX_REDIRECT_HOPS): P
     let next = "";
     for (const method of ["HEAD", "GET"] as const) {
       try {
-        const res = await fetch(current, {
-          method,
-          redirect: "manual",
-          cache: "no-store",
-          headers: NE_HEADERS,
-          signal: AbortSignal.timeout(10000),
-        });
+        const res = await fetchRetry(
+          current,
+          {
+            method,
+            redirect: "manual",
+            cache: "no-store",
+            headers: NE_HEADERS,
+            signal: AbortSignal.timeout(10000),
+          },
+          { attempts: 2, baseDelayMs: 200, label: "playlist-shortlink" }
+        );
         const location = res.headers.get("location");
         if (location) {
           next = new URL(location, current).toString();

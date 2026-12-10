@@ -80,13 +80,13 @@ export default function StyleSquare({ onSelectPlaylist, onQuickPlay }: StyleSqua
             <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 text-white shadow-sm">
               <Radio className="h-4 w-4" />
             </span>
-            <h2 className="text-lg font-black tracking-tight text-[#26283a]">风格大厅</h2>
-            <span className="text-xs text-[#9598a8]">· 按音乐流派探索世界</span>
+            <h2 className="text-lg font-black tracking-tight text-[var(--holo-text-strong)]">风格大厅</h2>
+            <span className="text-xs text-[var(--holo-text-subtle)]">· 按音乐流派探索世界</span>
           </div>
 
           <button
             onClick={() => setReloadTick((t) => t + 1)}
-            className="flex items-center gap-1 text-xs text-[#828699] hover:text-[var(--holo-red)] transition"
+            className="flex items-center gap-1 text-xs text-[var(--holo-text-subtle)] hover:text-[var(--holo-red)] transition"
             title="刷新内容"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
@@ -108,7 +108,7 @@ export default function StyleSquare({ onSelectPlaylist, onQuickPlay }: StyleSqua
                 className={`flex h-7 shrink-0 items-center rounded-full px-3 text-xs font-medium transition ${
                   active
                     ? "bg-[var(--holo-red)] font-bold text-white shadow-sm"
-                    : "border border-[#e7e9f1] bg-white/70 text-[#676b7e] hover:border-[var(--holo-red)]/35 hover:text-[#26283a]"
+                    : "border border-[var(--holo-border)] bg-[var(--holo-surface)]/70 text-[var(--holo-text-muted)] hover:border-[var(--holo-red)]/35 hover:text-[var(--holo-text-strong)]"
                 }`}
               >
                 {style.name}
@@ -139,15 +139,15 @@ export default function StyleSquare({ onSelectPlaylist, onQuickPlay }: StyleSqua
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
           {Array.from({ length: 12 }).map((_, i) => (
             <div key={i} className="animate-pulse space-y-2">
-              <div className="aspect-square w-full rounded-2xl bg-[#ebeef5]" />
-              <div className="h-3.5 w-4/5 rounded bg-[#ebeef5]" />
-              <div className="h-2.5 w-1/2 rounded bg-[#ebeef5]" />
+              <div className="aspect-square w-full rounded-2xl bg-[var(--holo-surface-hover)]" />
+              <div className="h-3.5 w-4/5 rounded bg-[var(--holo-surface-hover)]" />
+              <div className="h-2.5 w-1/2 rounded bg-[var(--holo-surface-hover)]" />
             </div>
           ))}
         </div>
       ) : error ? (
-        <div className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-[#d8dbe5] p-6 text-center">
-          <p className="text-xs text-[#8c90a2]">{error}</p>
+        <div className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--holo-border)] p-6 text-center">
+          <p className="text-xs text-[var(--holo-text-subtle)]">{error}</p>
           <button
             onClick={() => setReloadTick((t) => t + 1)}
             className="mt-3 rounded-full bg-[var(--holo-red)] px-4 py-1.5 text-xs font-semibold text-white shadow-sm"
@@ -165,7 +165,7 @@ export default function StyleSquare({ onSelectPlaylist, onQuickPlay }: StyleSqua
                 className="group relative flex cursor-pointer flex-col space-y-2 transition-transform duration-200 hover:-translate-y-1"
               >
                 {/* 封面容器 */}
-                <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-[#f0f1f5] shadow-xs group-hover:shadow-md transition">
+                <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-[var(--holo-surface-hover)] shadow-xs group-hover:shadow-md transition">
                   <HoloImage
                     src={pl.cover}
                     alt={pl.name}
@@ -194,7 +194,7 @@ export default function StyleSquare({ onSelectPlaylist, onQuickPlay }: StyleSqua
                 </div>
 
                 {/* 标题 */}
-                <h3 className="line-clamp-2 text-xs font-semibold leading-snug text-[#2a2c3d] group-hover:text-[var(--holo-red)] transition">
+                <h3 className="line-clamp-2 text-xs font-semibold leading-snug text-[var(--holo-text-strong)] group-hover:text-[var(--holo-red)] transition">
                   {pl.name}
                 </h3>
               </div>
@@ -202,9 +202,9 @@ export default function StyleSquare({ onSelectPlaylist, onQuickPlay }: StyleSqua
           </div>
 
           {/* 分页控制栏 */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#f0f2f7]">
-            <span className="text-xs text-[#8c90a2]">
-              共找到 <b className="font-semibold text-[#333]">{total}</b> 个【{activeStyle.name}】相关歌单 · 第 {page} / {maxPage} 页
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--holo-border)]">
+            <span className="text-xs text-[var(--holo-text-subtle)]">
+              共找到 <b className="font-semibold text-[var(--holo-text-strong)]">{total}</b> 个【{activeStyle.name}】相关歌单 · 第 {page} / {maxPage} 页
             </span>
 
             <div className="flex items-center gap-1.5">
@@ -214,7 +214,7 @@ export default function StyleSquare({ onSelectPlaylist, onQuickPlay }: StyleSqua
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
                 disabled={page <= 1 || loading}
-                className="holo-button flex h-8 items-center gap-1 rounded-xl border border-[#dfe2ed] bg-white px-3 text-xs font-semibold text-[#5a5d71] shadow-2xs hover:bg-[#f6f7fb] disabled:cursor-not-allowed disabled:opacity-40"
+                className="holo-button flex h-8 items-center gap-1 rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)] px-3 text-xs font-semibold text-[var(--holo-text-muted)] shadow-2xs hover:bg-[var(--holo-surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
                 <span>上一页</span>
@@ -238,7 +238,7 @@ export default function StyleSquare({ onSelectPlaylist, onQuickPlay }: StyleSqua
                       className={`flex h-7 w-7 items-center justify-center rounded-lg text-xs font-bold transition ${
                         active
                           ? "bg-[var(--holo-red)] text-white shadow-xs"
-                          : "text-[#62667a] hover:bg-[#eef0f6]"
+                          : "text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface-hover)]"
                       }`}
                     >
                       {pNum}
@@ -253,7 +253,7 @@ export default function StyleSquare({ onSelectPlaylist, onQuickPlay }: StyleSqua
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
                 disabled={page >= maxPage || loading}
-                className="holo-button flex h-8 items-center gap-1 rounded-xl border border-[#dfe2ed] bg-white px-3 text-xs font-semibold text-[#5a5d71] shadow-2xs hover:bg-[#f6f7fb] disabled:cursor-not-allowed disabled:opacity-40"
+                className="holo-button flex h-8 items-center gap-1 rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)] px-3 text-xs font-semibold text-[var(--holo-text-muted)] shadow-2xs hover:bg-[var(--holo-surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <span>下一页</span>
                 <ChevronRight className="h-3.5 w-3.5" />

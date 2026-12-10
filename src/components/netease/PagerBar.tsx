@@ -57,13 +57,13 @@ export default function PagerBar({
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const btn =
-    "holo-button flex h-8 items-center gap-1 rounded-xl border border-[#dfe2ed] bg-white px-3 text-xs font-semibold text-[#5a5d71] shadow-2xs hover:bg-[#f6f7fb] disabled:cursor-not-allowed disabled:opacity-40";
+    "holo-button flex h-8 items-center gap-1 rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)] px-3 text-xs font-semibold text-[var(--holo-text-muted)] shadow-2xs hover:bg-[var(--holo-surface-hover)] disabled:cursor-not-allowed disabled:opacity-40";
 
   return (
     <div
-      className={`flex flex-wrap items-center justify-between gap-3 border-t border-[#f0f2f7] pt-3 ${className ?? ""}`}
+      className={`flex flex-wrap items-center justify-between gap-3 border-t border-[var(--holo-border)] pt-3 ${className ?? ""}`}
     >
-      <span className="text-xs text-[#8c90a2]">{summary}</span>
+      <span className="text-xs text-[var(--holo-text-subtle)]">{summary}</span>
 
       <div className="flex items-center gap-1.5">
         <button onClick={() => go(page - 1)} disabled={page <= 1 || disabled} className={btn} aria-label={prevLabel}>
@@ -81,7 +81,7 @@ export default function PagerBar({
                 disabled={disabled}
                 aria-current={active ? "page" : undefined}
                 className={`flex h-7 w-7 items-center justify-center rounded-lg text-xs font-bold transition ${
-                  active ? "bg-[var(--holo-red)] text-white shadow-xs" : "text-[#62667a] hover:bg-[#eef0f6]"
+                  active ? "bg-[var(--holo-red)] text-white shadow-xs" : "text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface-hover)]"
                 }`}
               >
                 {n}

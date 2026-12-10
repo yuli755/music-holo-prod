@@ -18,11 +18,11 @@ export const cx = (...parts: Array<string | false | null | undefined>) =>
 type SurfaceTone = "glass" | "solid" | "sunken" | "accent";
 
 const SURFACE_TONE: Record<SurfaceTone, string> = {
-  glass: "border border-white/80 bg-white/82 backdrop-blur-xl shadow-[0_8px_28px_rgba(28,35,66,.055)]",
-  solid: "border border-[#eceef5] bg-white shadow-[0_2px_10px_rgba(28,35,66,.04)]",
-  sunken: "border border-[#e9ebf3] bg-[#fafbff]",
+  glass: "border border-[var(--holo-border)] bg-[var(--holo-surface)]/82 backdrop-blur-xl shadow-[0_8px_28px_rgba(28,35,66,.055)]",
+  solid: "border border-[var(--holo-border)] bg-[var(--holo-surface)] shadow-[0_2px_10px_rgba(28,35,66,.04)]",
+  sunken: "border border-[var(--holo-border)] bg-[var(--holo-surface-sunken)]",
   accent:
-    "border border-[color-mix(in_srgb,var(--holo-red)_18%,transparent)] bg-[color-mix(in_srgb,var(--holo-red)_5%,white)]",
+    "border border-[color-mix(in_srgb,var(--holo-red)_18%,transparent)] bg-[var(--holo-tint-5)]",
 };
 
 export function Surface({
@@ -82,12 +82,12 @@ export function SectionHeader({
         )}
         <div className="min-w-0">
           {eyebrow && (
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#a3a6b6]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--holo-text-subtle)]">
               {eyebrow}
             </p>
           )}
-          <h2 className="truncate text-base font-bold tracking-tight text-[#2a2c3e]">{title}</h2>
-          {hint && <p className="mt-0.5 truncate text-[11px] text-[#9a9dad]">{hint}</p>}
+          <h2 className="truncate text-base font-bold tracking-tight text-[var(--holo-text-strong)]">{title}</h2>
+          {hint && <p className="mt-0.5 truncate text-[11px] text-[var(--holo-text-subtle)]">{hint}</p>}
         </div>
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
@@ -102,10 +102,10 @@ type BtnSize = "xs" | "sm" | "md";
 const BTN_VARIANT: Record<BtnVariant, string> = {
   primary:
     "holo-primary-button text-white shadow-[0_6px_18px_color-mix(in_srgb,var(--holo-red)_26%,transparent)] hover:brightness-105",
-  secondary: "bg-[#f1f2f8] text-[#50536a] hover:bg-[#e8eaf3]",
-  ghost: "text-[#7b7f93] hover:bg-[#f3f4fa] hover:text-[var(--holo-red)]",
+  secondary: "bg-[var(--holo-surface-hover)] text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface-hover)]",
+  ghost: "text-[var(--holo-text-subtle)] hover:bg-[var(--holo-surface-sunken)] hover:text-[var(--holo-red)]",
   outline:
-    "border border-[#e2e4ee] bg-white/70 text-[#5b5f74] hover:border-[var(--holo-red)] hover:text-[var(--holo-red)]",
+    "border border-[var(--holo-border)] bg-[var(--holo-surface)]/70 text-[var(--holo-text-muted)] hover:border-[var(--holo-red)] hover:text-[var(--holo-red)]",
   danger: "bg-rose-50 text-rose-600 ring-1 ring-rose-100 hover:bg-rose-100",
 };
 
@@ -173,11 +173,11 @@ export function IconButton({
 }) {
   const toneCls = active
     ? tone === "violet"
-      ? "text-[#7050cb] bg-violet-50"
+      ? "text-[var(--holo-violet)] bg-violet-50 dark:bg-violet-500/15"
       : "text-[var(--holo-red)] bg-[color-mix(in_srgb,var(--holo-red)_9%,transparent)]"
     : tone === "violet"
-    ? "text-[#9296a9] hover:text-[#7050cb] hover:bg-violet-50"
-    : "text-[#9296a9] hover:text-[var(--holo-red)] hover:bg-[#f5f5fb]";
+    ? "text-[var(--holo-text-subtle)] hover:text-[var(--holo-violet)] hover:bg-violet-50 dark:bg-violet-500/15"
+    : "text-[var(--holo-text-subtle)] hover:text-[var(--holo-red)] hover:bg-[var(--holo-surface-sunken)]";
   return (
     <button
       title={label}
@@ -200,7 +200,7 @@ export function IconButton({
 type BadgeTone = "neutral" | "success" | "warning" | "danger" | "info" | "accent";
 
 const BADGE_TONE: Record<BadgeTone, string> = {
-  neutral: "bg-[#f1f2f7] text-[#898da0]",
+  neutral: "bg-[var(--holo-surface-hover)] text-[var(--holo-text-subtle)]",
   success: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100",
   warning: "bg-amber-50 text-amber-700 ring-1 ring-amber-100",
   danger: "bg-rose-50 text-rose-600 ring-1 ring-rose-100",
@@ -242,7 +242,7 @@ export function StatusDot({ ok, title }: { ok: boolean; title?: string }) {
   return (
     <span
       title={title}
-      className={cx("h-1.5 w-1.5 shrink-0 rounded-full", ok ? "bg-emerald-500" : "bg-[#ccd0dc]")}
+      className={cx("h-1.5 w-1.5 shrink-0 rounded-full", ok ? "bg-emerald-500" : "bg-[var(--holo-surface-hover)]")}
     />
   );
 }
@@ -268,11 +268,11 @@ export function EmptyState({
         className
       )}
     >
-      <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#f1f2f8] to-white text-[#a4a7b8] shadow-inner">
+      <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#f1f2f8] to-[var(--holo-surface)] text-[var(--holo-text-subtle)] shadow-inner">
         <Icon className="h-6 w-6" />
       </span>
-      <p className="max-w-[440px] text-sm font-semibold text-[#565a6d]">{title}</p>
-      {hint && <p className="mt-1.5 max-w-[440px] text-xs leading-relaxed text-[#a0a3b2]">{hint}</p>}
+      <p className="max-w-[440px] text-sm font-semibold text-[var(--holo-text-muted)]">{title}</p>
+      {hint && <p className="mt-1.5 max-w-[440px] text-xs leading-relaxed text-[var(--holo-text-muted)]">{hint}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -403,7 +403,7 @@ export function ModalShell({
     >
       <div
         className={cx(
-          "animate-fade-in flex max-h-[94vh] w-full flex-col overflow-hidden rounded-2xl bg-[#f7f8fc] shadow-[0_30px_80px_rgba(16,19,40,.38)]",
+          "animate-fade-in flex max-h-[94vh] w-full flex-col overflow-hidden rounded-2xl bg-[var(--holo-surface-sunken)] shadow-[0_30px_80px_rgba(16,19,40,.38)]",
           maxWidth
         )}
       >
@@ -478,8 +478,8 @@ export function SegmentedControl<T extends string>({
             className={cx(
               "flex items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] transition-all duration-200",
               active
-                ? "border-[var(--holo-red)] bg-[color-mix(in_srgb,var(--holo-red)_7%,white)] font-semibold text-[var(--holo-red)]"
-                : "border-[#e6e8f0] text-[#6b6f83] hover:border-[#ced2e0]"
+                ? "border-[var(--holo-red)] bg-[var(--holo-tint-7)] font-semibold text-[var(--holo-red)]"
+                : "border-[var(--holo-border)] text-[var(--holo-text-muted)] hover:border-[var(--holo-border)]"
             )}
           >
             {Icon && <Icon className="h-3 w-3" />}

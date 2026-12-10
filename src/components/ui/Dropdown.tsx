@@ -68,18 +68,18 @@ export default function Dropdown<T extends string | number>({
         aria-label={ariaLabel ?? title}
         aria-expanded={open}
         aria-haspopup="listbox"
-        className={`flex w-full items-center justify-between gap-1 rounded-lg border border-[#e4e5ec] bg-white/80 px-2 font-medium text-[#5f6379] outline-none transition hover:border-[var(--holo-red)]/40 hover:text-[#333] focus-visible:ring-2 focus-visible:ring-[var(--holo-red)]/25 ${h}`}
+        className={`flex w-full items-center justify-between gap-1 rounded-lg border border-[var(--holo-border)] bg-[var(--holo-surface)]/80 px-2 font-medium text-[var(--holo-text-muted)] outline-none transition hover:border-[var(--holo-red)]/40 hover:text-[var(--holo-text-strong)] focus-visible:ring-2 focus-visible:ring-[var(--holo-red)]/25 ${h}`}
       >
         <span className="truncate">{selected?.label ?? "请选择"}</span>
         <ChevronDown
-          className={`h-3 w-3 shrink-0 text-[#9a9dae] transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+          className={`h-3 w-3 shrink-0 text-[var(--holo-text-subtle)] transition-transform duration-200 ${open ? "rotate-180" : ""}`}
         />
       </button>
 
       {open && (
         <div
           role="listbox"
-          className={`animate-fade-in absolute right-0 z-50 max-h-56 min-w-[130px] overflow-y-auto rounded-xl border border-[#e8eaf1] bg-white py-1 shadow-[0_10px_34px_rgba(24,28,54,0.16)] ${
+          className={`animate-fade-in absolute right-0 z-50 max-h-56 min-w-[130px] overflow-y-auto rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)] py-1 shadow-[0_10px_34px_rgba(24,28,54,0.16)] ${
             dropUp ? "bottom-full mb-1.5" : "top-full mt-1.5"
           }`}
         >
@@ -96,12 +96,12 @@ export default function Dropdown<T extends string | number>({
                   setOpen(false);
                 }}
                 className={`flex w-full items-center gap-1.5 px-3 py-1.5 text-left text-[11px] transition ${
-                  active ? "bg-[#fdf0f0] font-semibold text-[var(--holo-red)]" : "text-[#5f6379] hover:bg-[#f6f7fb]"
+                  active ? "bg-[var(--holo-surface-active)] font-semibold text-[var(--holo-red)]" : "text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface-hover)]"
                 }`}
               >
                 <Check className={`h-3 w-3 shrink-0 ${active ? "opacity-100" : "opacity-0"}`} />
                 <span className="truncate">{o.label}</span>
-                {o.hint && <span className="ml-auto shrink-0 text-[9px] text-[#b0b3c0]">{o.hint}</span>}
+                {o.hint && <span className="ml-auto shrink-0 text-[9px] text-[var(--holo-text-subtle)]">{o.hint}</span>}
               </button>
             );
           })}

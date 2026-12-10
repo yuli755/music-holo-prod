@@ -51,16 +51,16 @@ interface HoloThemeSwitchProps {
 
 export default function HoloThemeSwitch({ value, onChange }: HoloThemeSwitchProps) {
   return (
-    <div className="overflow-hidden rounded-xl border border-white/80 bg-white/82 p-4 shadow-[0_8px_28px_rgba(28,35,66,.055)] backdrop-blur-xl">
+    <div className="overflow-hidden rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)]/85 p-4 shadow-[var(--holo-shadow)] backdrop-blur-xl">
       <div className="mb-3 flex items-center justify-between">
         <div>
-          <h4 className="flex items-center gap-1.5 text-sm font-bold text-[#303247]">
+          <h4 className="flex items-center gap-1.5 text-sm font-bold text-[var(--holo-text-strong)]">
             <Palette className="h-3.5 w-3.5 text-[var(--holo-red)]" />
             全息主题
           </h4>
-          <p className="mt-0.5 text-[10px] text-[#a0a3b2]">本机保存 · 即时切换</p>
+          <p className="mt-0.5 text-[10px] text-[var(--holo-text-muted)]">本机保存 · 即时切换</p>
         </div>
-        <span className="rounded-full bg-[#f2f2f7] px-2 py-0.5 text-[9px] font-mono text-[#9093a4]">3 THEMES</span>
+        <span className="rounded-full bg-[var(--holo-surface-hover)] px-2 py-0.5 text-[9px] font-mono text-[var(--holo-text-subtle)]">3 THEMES</span>
       </div>
       <div className="space-y-2">
         {HOLO_THEMES.map((theme) => {
@@ -71,7 +71,7 @@ export default function HoloThemeSwitch({ value, onChange }: HoloThemeSwitchProp
               onClick={() => onChange(theme.id)}
               aria-pressed={active}
               className={`group flex w-full items-center gap-2.5 rounded-xl border p-2 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm focus-visible:ring-2 ${
-                active ? "border-[#d6d2f6] bg-[#faf9ff]" : "border-[#ececf2] bg-white/70 hover:border-[#d9dbe6]"
+                active ? "border-[var(--holo-red)]/35 bg-[var(--holo-surface-active)]" : "border-[var(--holo-border)] bg-[var(--holo-surface)]/70 hover:border-[var(--holo-border)]"
               }`}
               style={active ? { boxShadow: `0 0 0 1px ${theme.primary}25, 0 6px 18px ${theme.primary}12` } : undefined}
             >
@@ -84,8 +84,8 @@ export default function HoloThemeSwitch({ value, onChange }: HoloThemeSwitchProp
                 {active && <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-white text-[var(--holo-red)]"><Check className="h-2.5 w-2.5" /></span>}
               </span>
               <span className="min-w-0 flex-1">
-                <span className={`block text-xs font-semibold ${active ? "text-[#303247]" : "text-[#55596b]"}`}>{theme.name}</span>
-                <span className="mt-0.5 block truncate text-[10px] text-[#a0a3b1]">{theme.description}</span>
+                <span className={`block text-xs font-semibold ${active ? "text-[var(--holo-text-strong)]" : "text-[var(--holo-text-muted)]"}`}>{theme.name}</span>
+                <span className="mt-0.5 block truncate text-[10px] text-[var(--holo-text-subtle)]">{theme.description}</span>
               </span>
               <span className="flex shrink-0 gap-0.5">
                 {[theme.primary, theme.secondary, theme.glow].map((color) => <i key={color} className="h-2 w-2 rounded-full" style={{ background: color }} />)}

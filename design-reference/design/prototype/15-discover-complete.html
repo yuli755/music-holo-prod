@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Holo · 发现页补全（轮播 / 快捷入口 / 猜你喜欢 / 每日博客 / 风格）</title>
+<link rel="stylesheet" href="proto.css">
+<style>
+/* ==========================================================
+   发现页补全：对应 src/components/netease 里已实现、
+   但原型集一直没画出来的五个模块。
+   样式沿用 proto.css 的令牌与卡片规格，不改产品视觉。
+   ========================================================== */
+
+/* ---------- 轮播横幅 ---------- */
+.carousel{position:relative;margin:12px 12px 0;border-radius:16px;overflow:hidden;height:138px;box-shadow:var(--shadow)}
+.carousel .slide{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:14px 16px;color:#fff}
+.carousel .slide.a{background:linear-gradient(135deg,#c20c0c,#7b2ff7)}
+.carousel .slide.b{background:linear-gradient(135deg,#0f6fd4,#42d9ff)}
+.carousel .slide.c{background:linear-gradient(135deg,#8a1f5c,#e84b61)}
+.carousel .slide::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.42))}
+.carousel .k,.carousel .t,.carousel .d,.carousel .cta{position:relative;z-index:2}
+.carousel .k{font-size:9.5px;font-weight:800;letter-spacing:.1em;opacity:.88}
+.carousel .t{font-size:17px;font-weight:900;margin-top:4px;letter-spacing:-.01em;line-height:1.25}
+.carousel .d{font-size:10px;opacity:.82;margin-top:4px}
+.carousel .cta{
+  align-self:flex-start;margin-top:8px;border:0;cursor:pointer;font-family:inherit;
+  background:rgba(255,255,255,.2);backdrop-filter:blur(8px);color:#fff;
+  border-radius:16px;padding:5px 12px;font-size:10.5px;font-weight:700;
+  display:inline-flex;align-items:center;gap:5px;
+}
+.carousel .cta svg{width:10px;height:10px}
+.carousel .dots{position:absolute;right:14px;bottom:12px;display:flex;gap:4px;z-index:3}
+.carousel .dots i{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.42);display:block}
+.carousel .dots i.on{width:14px;border-radius:3px;background:#fff}
+.carousel .arrows{position:absolute;right:12px;top:12px;display:flex;gap:6px;z-index:3}
+.carousel .arrows span{
+  width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.26);backdrop-filter:blur(6px);
+  display:grid;place-items:center;color:rgba(255,255,255,.9);
+}
+.carousel .arrows svg{width:12px;height:12px}
+
+/* ---------- 快捷入口（6 项） ---------- */
+.quick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:11px}
+.quick a{text-decoration:none;border-radius:12px;padding:9px 9px;color:#fff;position:relative;overflow:hidden;display:block}
+.quick a::after{content:"";position:absolute;right:-14px;top:-18px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.14)}
+.quick .q-ic{width:22px;height:22px;border-radius:8px;background:rgba(255,255,255,.22);display:grid;place-items:center;margin-bottom:6px;position:relative;z-index:1}
+.quick .q-ic svg{width:12px;height:12px}
+.quick b{display:block;font-size:11.5px;font-weight:800;position:relative;z-index:1}
+.quick span{display:block;font-size:8.5px;opacity:.8;margin-top:1px;position:relative;z-index:1}
+.q-daily{background:linear-gradient(135deg,#ff6b6b,#ee5253)}
+.q-heart{background:linear-gradient(135deg,#ff7675,#d63031)}
+.q-chart{background:linear-gradient(135deg,#0984e3,#74b9ff)}
+.q-pl{background:linear-gradient(135deg,#6c5ce7,#a29bfe)}
+.q-art{background:linear-gradient(135deg,#fdcb6e,#e17055)}
+.q-style{background:linear-gradient(135deg,#00b894,#55efc4)}
+
+/* ---------- 猜你喜欢 ---------- */
+.rec-hd{display:flex;align-items:center;gap:9px;padding:13px 14px 10px}
+.rec-hd .ic{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;color:#fff;flex-shrink:0;background:linear-gradient(135deg,#ff9d9d,#e84b61)}
+.rec-hd .ic.cold{background:linear-gradient(135deg,#a8c0ff,#7fa0e8)}
+.rec-hd .ic svg{width:15px;height:15px}
+.rec-hd .tx{flex:1;min-width:0}
+.rec-hd .tx h3{font-size:13.5px;font-weight:800;display:flex;align-items:center;gap:4px}
+.rec-hd .tx h3 em{font-style:normal;font-size:11px;color:var(--red)}
+.rec-hd .tx p{font-size:10px;color:var(--ink-4);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rec-play{
+  flex-shrink:0;border:0;border-radius:15px;background:#f0f1f6;color:#55596c;
+  font-size:11px;font-weight:700;padding:6px 12px;cursor:pointer;font-family:inherit;
+  display:inline-flex;align-items:center;gap:4px;
+}
+.rec-play svg{width:11px;height:11px}
+.rec-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;padding:0 14px 14px}
+.rec-card{position:relative;cursor:pointer}
+.rec-cover{width:100%;aspect-ratio:1;border-radius:11px;overflow:hidden;position:relative;background:linear-gradient(135deg,#e8eaf2,#d5d8e6)}
+.rec-cover::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(0,0,0,.42),transparent 52%)}
+.rec-cover .eq{position:absolute;left:7px;bottom:7px;display:flex;align-items:flex-end;gap:2px;z-index:2;height:10px}
+.rec-cover .eq i{width:2.5px;background:#fff;border-radius:1px;display:block}
+.rec-cover .eq i:nth-child(1){height:6px}
+.rec-cover .eq i:nth-child(2){height:10px}
+.rec-cover .eq i:nth-child(3){height:4px}
+.rec-name{font-size:11px;font-weight:600;color:var(--ink-2);margin-top:6px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rec-sub{font-size:9.5px;color:var(--ink-4);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cold-tip{
+  margin:0 14px 12px;padding:9px 11px;border-radius:10px;
+  background:#f4f7ff;border:1px solid #dbe6fb;font-size:10.5px;line-height:1.55;color:#3d5a8a;
+  display:flex;gap:7px;align-items:flex-start;
+}
+.cold-tip svg{width:13px;height:13px;flex-shrink:0;margin-top:1px}
+
+/* ---------- 每日博客（compact 右栏） ---------- */
+.blog{background:linear-gradient(135deg,#181a27,#242238 55%,#1a1c2b);border-radius:16px;margin:12px;padding:15px;color:#fff;box-shadow:0 10px 26px rgba(24,26,39,.24)}
+.blog .b-top{display:flex;align-items:center;gap:6px}
+.blog .b-top i{width:20px;height:20px;border-radius:50%;background:rgba(251,191,36,.2);color:#fbbf24;display:grid;place-items:center;flex-shrink:0}
+.blog .b-top svg{width:11px;height:11px}
+.blog .b-top span{font-size:9px;font-weight:700;letter-spacing:.06em;color:#fbbf24}
+.blog h4{font-size:13.5px;font-weight:800;margin-top:9px;line-height:1.4;letter-spacing:-.01em}
+.blog p{font-size:10px;line-height:1.62;color:rgba(255,255,255,.68);margin-top:6px;font-style:italic;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.blog .b-btn{
+  margin-top:12px;width:100%;border:0;border-radius:16px;cursor:pointer;font-family:inherit;
+  background:linear-gradient(90deg,#42d9ff,#5b9dff);color:#0c1829;
+  font-size:11px;font-weight:800;padding:9px 0;display:flex;align-items:center;justify-content:center;gap:5px;
+}
+.blog .b-btn svg{width:11px;height:11px}
+
+/* ---------- 风格猜你喜欢（compact） ---------- */
+.style-card{margin:12px;border-radius:16px;background:#fff;padding:14px;box-shadow:var(--shadow)}
+.style-hd{display:flex;gap:9px;padding-bottom:10px;border-bottom:1px solid #edf0f5}
+.style-hd .ic{width:28px;height:28px;border-radius:9px;background:#f3f0ff;color:#7b5bd6;display:grid;place-items:center;flex-shrink:0}
+.style-hd .ic svg{width:14px;height:14px}
+.style-hd h3{font-size:12.5px;font-weight:800;color:#2a2c3e}
+.style-hd p{font-size:9.5px;color:var(--ink-4);margin-top:2px}
+.style-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:11px}
+.style-tag{position:relative;border-radius:11px;padding:10px;color:#fff;overflow:hidden;cursor:pointer}
+.style-tag b{display:block;font-size:11.5px;font-weight:800;letter-spacing:.02em}
+.style-tag span{display:flex;align-items:center;gap:3px;font-size:8.5px;color:rgba(255,255,255,.86);margin-top:5px}
+.style-tag span svg{width:9px;height:9px}
+.style-tag .hot{position:absolute;right:6px;top:6px;background:rgba(255,255,255,.26);border-radius:8px;padding:1px 5px;font-size:7.5px;font-weight:800;backdrop-filter:blur(4px)}
+.style-tag.on{outline:2px solid rgba(194,12,12,.5);outline-offset:1px}
+.st-1{background:linear-gradient(135deg,#c20c0c,#e84b61)}
+.st-2{background:linear-gradient(135deg,#6c5ce7,#a29bfe)}
+.st-3{background:linear-gradient(135deg,#0984e3,#42d9ff)}
+.st-4{background:linear-gradient(135deg,#0a8f6a,#55efc4)}
+
+/* ---------- 滚动渐隐（示意「下面还有内容」） ---------- */
+.scroll-fade{
+  position:absolute;left:0;right:0;bottom:130px;height:44px;z-index:15;pointer-events:none;
+  background:linear-gradient(180deg,rgba(247,248,252,0),rgba(247,248,252,.92));
+}
+
+/* ---------- 说明 ---------- */.why{width:330px;flex-shrink:0;padding-top:6px}.why h2{font-size:14px;margin:0 0 12px}
+.why .it{background:#fff;border-radius:12px;padding:11px 13px;margin-bottom:9px;box-shadow:var(--shadow);border-left:3px solid var(--red)}
+.why .it b{display:block;font-size:11.5px;font-weight:800;margin-bottom:4px}
+.why .it span{display:block;font-size:10.5px;line-height:1.62;color:var(--ink-3)}
+.why .it span .src{display:inline;font-size:9.5px;line-height:inherit}
+.why .it span .w{display:inline;color:var(--red);font-weight:700}
+.why .it .src{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:9.5px;color:#7b5bd6;background:#f6f3ff;border-radius:5px;padding:1px 5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>发现页补全 · 五个已实现但没画过的模块</h1>
+  <p class="lead">
+    对应 <code>src/components/netease</code> 里已经在跑的组件：轮播横幅、六格快捷入口、猜你喜欢、每日博客、风格猜你喜欢。<br>
+    <b>不改任何视觉规格</b>，只把真实结构补进原型集 —— 这是「最小程度修改」原则：新增页面、复用令牌，不动已定稿的部分。
+  </p>
+
+  <div class="section-title">① 发现首页完整版（轮播 + 快捷入口 + 猜你喜欢）</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▲ 5G ▮▮▮ 82%</span></div>
+        <div class="body">
+          <div class="topbar">
+            <div class="searchrow">
+              <div class="logo">H</div>
+              <div class="searchbox">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input placeholder="搜索歌曲、歌手" readonly>
+              </div>
+              <button class="iconbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
+            </div>
+            <div class="tabs under">
+              <button class="tab on">推荐</button>
+              <button class="tab">排行榜</button>
+              <button class="tab">歌单广场</button>
+              <button class="tab">歌手</button>
+              <button class="tab">风格</button>
+            </div>
+          </div>
+
+          <!-- 轮播横幅 -->
+          <div class="carousel">
+            <div class="slide a">
+              <div class="k">每日推荐 · 6:00 更新</div>
+              <div class="t">听见今天的风</div>
+              <div class="d">四平台一起推 · 不重复、不截断</div>
+              <button class="cta"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 3v18l15-9z"/></svg>播放全部</button>
+            </div>
+            <div class="arrows">
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 5l-7 7 7 7"/></svg></span>
+              <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 5l7 7-7 7"/></svg></span>
+            </div>
+            <div class="dots"><i class="on"></i><i></i><i></i></div>
+          </div>
+
+          <!-- 快捷入口 -->
+          <div class="card" style="padding:0">
+            <div class="quick">
+              <a class="q-daily"><span class="q-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 11h18"/></svg></span><b>每日推荐</b><span>今日精选</span></a>
+              <a class="q-heart"><span class="q-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11Z"/></svg></span><b>心动模式</b><span>漫游电台</span></a>
+              <a class="q-chart"><span class="q-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V9m5 10V5m5 14v-7m5 7V8"/></svg></span><b>排行榜</b><span>去音乐库</span></a>
+              <a class="q-pl"><span class="q-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h11M4 12h11M4 18h7"/><circle cx="18" cy="16" r="2.5"/><path d="M20.5 16V9"/></svg></span><b>歌单广场</b><span>潮流收录</span></a>
+              <a class="q-art"><span class="q-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9.5" r="2.4"/><path d="M14.5 20a5 5 0 0 1 7.5-3.2"/></svg></span><b>歌手专区</b><span>名家荟萃</span></a>
+              <a class="q-style"><span class="q-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg></span><b>风格频道</b><span>华语·欧美</span></a>
+            </div>
+          </div>
+
+          <!-- 猜你喜欢 -->
+          <div class="card" style="padding:0">
+            <div class="rec-hd">
+              <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/></svg></span>
+              <div class="tx">
+                <h3>猜你喜欢 <em>✦</em></h3>
+                <p>因你听过 周杰伦、陈奕迅 等歌手推荐</p>
+              </div>
+              <button class="rec-play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 3v18l15-9z"/></svg>播放</button>
+            </div>
+            <div class="rec-grid">
+              <div class="rec-card"><div class="rec-cover"><div class="eq"><i></i><i></i><i></i></div></div><div class="rec-name">晴天</div><div class="rec-sub">周杰伦</div></div>
+              <div class="rec-card"><div class="rec-cover"></div><div class="rec-name">十年</div><div class="rec-sub">陈奕迅</div></div>
+              <div class="rec-card"><div class="rec-cover"></div><div class="rec-name">年少有为</div><div class="rec-sub">李荣浩</div></div>
+              <div class="rec-card"><div class="rec-cover"></div><div class="rec-name">光年之外</div><div class="rec-sub">邓紫棋</div></div>
+              <div class="rec-card"><div class="rec-cover"></div><div class="rec-name">夜曲</div><div class="rec-sub">周杰伦</div></div>
+              <div class="rec-card"><div class="rec-cover"></div><div class="rec-name">富士山下</div><div class="rec-sub">陈奕迅</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="scroll-fade"></div>
+        <div class="player">
+          <div class="pbar">
+            <span class="cov"></span>
+            <span class="pm"><div class="pt">晴天</div><div class="ps">网易云 · 无损 FLAC</div></span>
+            <span class="pctrl"><button class="pp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button></span>
+          </div>
+          <div class="progress"><span>1:23</span><div class="bar"><i style="width:31%"></i></div><span>4:29</span></div>
+        </div>
+        <div class="nav">
+          <button class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m15 9-2 5-5 2 2-5z"/></svg>发现</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V9m5 10V5m5 14v-7m5 7V8"/></svg>音乐库</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/></svg>我的</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>设置</button>
+        </div>
+      </div></div>
+      <div class="ph-label">发现 · 完整首屏</div>
+      <div class="ph-note">轮播 → 六格入口 → 猜你喜欢，三段垂直节奏</div>
+    </div>
+
+    <!-- 冷启动态 -->
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▲ 5G ▮▮▮ 82%</span></div>
+        <div class="body">
+          <div class="topbar">
+            <div class="searchrow">
+              <div class="logo">H</div>
+              <div class="searchbox">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input placeholder="搜索歌曲、歌手" readonly>
+              </div>
+              <button class="iconbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
+            </div>
+            <div class="tabs under">
+              <button class="tab on">推荐</button>
+              <button class="tab">排行榜</button>
+              <button class="tab">歌单广场</button>
+              <button class="tab">歌手</button>
+              <button class="tab">风格</button>
+            </div>
+          </div>
+
+          <div class="card" style="padding:0;margin-top:12px">
+            <div class="rec-hd">
+              <span class="ic cold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l5-6 4 4 4-7 5 9"/></svg></span>
+              <div class="tx">
+                <h3>热门精选</h3>
+                <p>还没有足够的收听记录 · 先从热门开始</p>
+              </div>
+              <button class="rec-play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 3v18l15-9z"/></svg>播放</button>
+            </div>
+            <div class="cold-tip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".9" fill="currentColor"/></svg>
+              <span>收藏 3 首或听完 5 首后，「猜你喜欢」会替换成按你口味生成的版本。</span>
+            </div>
+            <div class="rec-grid">
+              <div class="rec-card"><div class="rec-cover"></div><div class="rec-name">起风了</div><div class="rec-sub">买辣椒也用券</div></div>
+              <div class="rec-card"><div class="rec-cover"></div><div class="rec-name">孤勇者</div><div class="rec-sub">陈奕迅</div></div>
+              <div class="rec-card"><div class="rec-cover"></div><div class="rec-name">漠河舞厅</div><div class="rec-sub">柳爽</div></div>
+              <div class="rec-card"><div class="rec-cover"></div><div class="rec-name">七里香</div><div class="rec-sub">周杰伦</div></div>
+              <div class="rec-card"><div class="rec-cover"></div><div class="rec-name">后来</div><div class="rec-sub">刘若英</div></div>
+              <div class="rec-card"><div class="rec-cover"></div><div class="rec-name">爱情转移</div><div class="rec-sub">陈奕迅</div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><h3>推荐歌单</h3><button class="more">更多 ›</button></div>
+            <div class="mgrid">
+              <div class="mcard"><div class="mimg"></div><div class="mname">华语流行精选</div><div class="msub">128 万播放</div></div>
+              <div class="mcard"><div class="mimg"></div><div class="mname">深夜独处时刻</div><div class="msub">96 万播放</div></div>
+              <div class="mcard"><div class="mimg"></div><div class="mname">通勤路上</div><div class="msub">73 万播放</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="player">
+          <div class="pbar">
+            <span class="cov"></span>
+            <span class="pm"><div class="pt">起风了</div><div class="ps">QQ音乐 · 320k</div></span>
+            <span class="pctrl"><button class="pp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 3v18l15-9z"/></svg></button></span>
+          </div>
+          <div class="progress"><span>0:00</span><div class="bar"><i style="width:0%"></i></div><span>5:11</span></div>
+        </div>
+        <div class="nav">
+          <button class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m15 9-2 5-5 2 2-5z"/></svg>发现</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V9m5 10V5m5 14v-7m5 7V8"/></svg>音乐库</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/></svg>我的</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>设置</button>
+        </div>
+      </div></div>
+      <div class="ph-label">发现 · 冷启动（无收听记录）</div>
+      <div class="ph-note">同一个组件，标题与图标自动切换为「热门精选」</div>
+    </div>
+
+    <!-- 右栏：每日博客 + 风格 -->
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▲ 5G ▮▮▮ 82%</span></div>
+        <div class="body">
+          <div class="topbar">
+            <div class="searchrow">
+              <div class="logo">H</div>
+              <div class="searchbox">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input placeholder="搜索歌曲、歌手" readonly>
+              </div>
+              <button class="iconbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
+            </div>
+          </div>
+
+          <!-- 每日博客 -->
+          <div class="blog">
+            <div class="b-top">
+              <i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5a2 2 0 0 1 2-2h9l5 5v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M8 8h5M8 12h8M8 16h6"/></svg></i>
+              <span>每日博客 · 12 月 6 日</span>
+            </div>
+            <h4>为什么副歌总比主歌更「上头」</h4>
+            <p>副歌把音域推高四度、和声密度加倍，同时压缩了旋律的音符间隔 —— 这三件事一起触发了大脑对「期待被满足」的奖励。</p>
+            <button class="b-btn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 3v18l15-9z"/></svg>听今日推荐志</button>
+          </div>
+
+          <!-- 风格猜你喜欢 -->
+          <div class="style-card">
+            <div class="style-hd">
+              <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.2 5.6L20 11l-5.8 2.4L12 19l-2.2-5.6L4 11l5.8-2.4z"/></svg></span>
+              <div>
+                <h3>猜你喜欢的「风格」歌曲</h3>
+                <p>因你常听 周杰伦 · 口味相近的曲风</p>
+              </div>
+            </div>
+            <div class="style-grid">
+              <div class="style-tag st-1 on"><span class="hot">今日主推</span><b>华语流行</b><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>宝藏华语热歌</span></div>
+              <div class="style-tag st-2"><b>情歌</b><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>深夜心碎时刻</span></div>
+              <div class="style-tag st-3"><b>欧美</b><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>Billboard 精选</span></div>
+              <div class="style-tag st-4"><b>民谣</b><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>一把吉他就够</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="player">
+          <div class="pbar">
+            <span class="cov"></span>
+            <span class="pm"><div class="pt">晴天</div><div class="ps">网易云 · 无损 FLAC</div></span>
+            <span class="pctrl"><button class="pp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button></span>
+          </div>
+          <div class="progress"><span>1:23</span><div class="bar"><i style="width:31%"></i></div><span>4:29</span></div>
+        </div>
+        <div class="nav">
+          <button class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m15 9-2 5-5 2 2-5z"/></svg>发现</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V9m5 10V5m5 14v-7m5 7V8"/></svg>音乐库</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/></svg>我的</button>
+          <button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>设置</button>
+        </div>
+      </div></div>
+      <div class="ph-label">发现 · 每日博客 + 风格猜你喜欢</div>
+      <div class="ph-note">桌面端这两块在右栏；手机端顺序下移</div>
+    </div>
+
+    <!-- 说明 -->
+    <div class="why">
+      <h2>补的是哪五个模块</h2>
+
+      <div class="it">
+        <b>① 轮播横幅（多张 + 指示点 + 左右箭头）</b>
+        <span>原来只有一张静态大图。真实组件是 3 张可轮播，且带前后箭头与圆点。首屏第一眼的信息密度由它决定。</span>
+      </div>
+      <div class="it">
+        <b>② 六格快捷入口</b>
+        <span>原型的快捷入口只有 4 个图标且无底色。实际是 <span class="src">ChannelQuickNav</span>：每日推荐 / 心动 / 排行榜 / 歌单广场 / 歌手专区 / 风格频道，每项带渐变底与副标题。</span>
+      </div>
+      <div class="it">
+        <b>③ 猜你喜欢（含冷启动）</b>
+        <span><span class="src">PersonalizedRecs</span> 有两副面孔：有记录时按「听过/收藏」打分排序并写出依据；无记录时自动降级为「热门精选」并提示怎样才会变准。<span class="w">这是之前完全没有的页面。</span></span>
+      </div>
+      <div class="it">
+        <b>④ 每日博客</b>
+        <span>按日期种子确定性轮换的音乐小知识卡，深色底 + 青色行动按钮，是全页唯一深色块，用来打破白色卡片的节奏。点击生成「今日推荐志」歌单。</span>
+      </div>
+      <div class="it">
+        <b>⑤ 风格猜你喜欢</b>
+        <span>六宫格渐变标签，每天轮换起始位置，首项带「今日主推」角标。和「风格频道」不同：这里是从口味反推曲风，不是让用户挑。</span>
+      </div>
+      <div class="it" style="border-left-color:#10b981">
+        <b>最小改动原则怎么落实的</b>
+        <span>没有改 proto.css 的一个变量、没有动已定稿的 12 个页面。新增模块全部复用现有卡片圆角、字号阶梯、红/紫/青三色令牌，只在本地 style 块里补轮播与六宫格的结构样式。</span>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

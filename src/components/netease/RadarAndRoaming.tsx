@@ -154,26 +154,26 @@ export default function RadarAndRoaming({
   if (compact) {
     return (
       <div className="holo-card overflow-hidden rounded-2xl">
-        <div className="flex items-center gap-2 border-b border-[#eef0f5] px-3.5 py-2.5">
+        <div className="flex items-center gap-2 border-b border-[var(--holo-border)] px-3.5 py-2.5">
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-purple-100 text-purple-600">
             <Waves className="h-3.5 w-3.5" />
           </span>
-          <h3 className="text-xs font-bold text-[#2a2c3e]">专属雷达 · 智能配方</h3>
-          <span className="ml-auto text-[9px] text-[#9b9eae]">懂你的喜好</span>
+          <h3 className="text-xs font-bold text-[var(--holo-text-strong)]">专属雷达 · 智能配方</h3>
+          <span className="ml-auto text-[9px] text-[var(--holo-text-subtle)]">懂你的喜好</span>
         </div>
 
         {/* 时光漫游：一键随机播放口味池 */}
         <button
           onClick={onPlayRoaming}
-          className="group flex w-full items-center justify-between gap-2 border-b border-[#f1f2f8] px-3 py-2.5 text-left transition hover:bg-[#fff7f7]"
+          className="group flex w-full items-center justify-between gap-2 border-b border-[var(--holo-border)] px-3 py-2.5 text-left transition hover:bg-[var(--holo-surface-active)]"
         >
           <span className="flex min-w-0 items-center gap-2">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--holo-red)]/10 text-[var(--holo-red)]">
               <Disc3 className={`h-4 w-4 ${isPlaying ? "animate-spin [animation-duration:3.5s]" : ""}`} />
             </span>
             <span className="min-w-0">
-              <span className="block truncate text-[11px] font-bold text-[#2a2c3e]">时光漫游</span>
-              <span className="block truncate text-[9px] text-[#9b9eae]">随机播放收藏与热歌池</span>
+              <span className="block truncate text-[11px] font-bold text-[var(--holo-text-strong)]">时光漫游</span>
+              <span className="block truncate text-[9px] text-[var(--holo-text-subtle)]">随机播放收藏与热歌池</span>
             </span>
           </span>
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--holo-red)] text-white shadow-sm transition group-hover:scale-110">
@@ -197,7 +197,7 @@ export default function RadarAndRoaming({
                 </span>
                 <span className="block truncate text-[9px] text-white/70">{card.tag} · 点击立即生成</span>
               </span>
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/20 shadow-sm transition group-hover:scale-110 group-hover:bg-white group-hover:text-[#2a2c3e]">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/20 shadow-sm transition group-hover:scale-110 group-hover:bg-[var(--holo-surface)] group-hover:text-[var(--holo-text-strong)]">
                 <Play className="h-2.5 w-2.5 fill-current" />
               </span>
             </div>
@@ -210,28 +210,28 @@ export default function RadarAndRoaming({
     <div className="space-y-5">
       {/* 1. 雷达歌单专区 */}
       <div className="holo-card overflow-hidden rounded-2xl p-4 sm:p-5">
-        <div className="mb-3.5 flex items-center justify-between border-b border-[#edf0f5] pb-2.5">
+        <div className="mb-3.5 flex items-center justify-between border-b border-[var(--holo-border)] pb-2.5">
           <div className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-100 text-purple-600">
               <Waves className="h-4 w-4" />
             </span>
-            <h3 className="text-sm font-bold text-[#2a2c3e]">专属雷达歌单 · 智能配方</h3>
+            <h3 className="text-sm font-bold text-[var(--holo-text-strong)]">专属雷达歌单 · 智能配方</h3>
           </div>
-          <span className="text-[11px] text-[#9b9eae]">懂你的音乐喜好</span>
+          <span className="text-[11px] text-[var(--holo-text-subtle)]">懂你的音乐喜好</span>
         </div>
 
         {/* 时光漫游：一键随机播放你的口味池 */}
         <button
           onClick={onPlayRoaming}
-          className="group mb-3.5 flex w-full items-center justify-between rounded-xl border border-dashed border-[#d8dbe8] bg-[#fafbfe] px-3.5 py-2.5 text-left transition hover:border-[var(--holo-red)]/50 hover:bg-[#fff7f7]"
+          className="group mb-3.5 flex w-full items-center justify-between rounded-xl border border-dashed border-[var(--holo-border)] bg-[var(--holo-surface-sunken)] px-3.5 py-2.5 text-left transition hover:border-[var(--holo-red)]/50 hover:bg-[var(--holo-surface-active)]"
         >
           <span className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--holo-red)]/10 text-[var(--holo-red)]">
               <Disc3 className={`h-4 w-4 ${isPlaying ? "animate-spin [animation-duration:3.5s]" : ""}`} />
             </span>
             <span>
-              <span className="block text-xs font-bold text-[#2a2c3e]">漫游 · 随机播放我的收藏与热歌池</span>
-              <span className="block text-[10px] text-[#9b9eae]">不做选择，让音乐自己走进来</span>
+              <span className="block text-xs font-bold text-[var(--holo-text-strong)]">漫游 · 随机播放我的收藏与热歌池</span>
+              <span className="block text-[10px] text-[var(--holo-text-subtle)]">不做选择，让音乐自己走进来</span>
             </span>
           </span>
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--holo-red)] text-white shadow-sm transition group-hover:scale-110">
@@ -263,7 +263,7 @@ export default function RadarAndRoaming({
 
               <div className="mt-4 flex items-center justify-between">
                 <span className="text-[10px] text-white/60">点击立即生成</span>
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 shadow-sm transition group-hover:scale-110 group-hover:bg-white group-hover:text-[#2a2c3e]">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 shadow-sm transition group-hover:scale-110 group-hover:bg-[var(--holo-surface)] group-hover:text-[var(--holo-text-strong)]">
                   <Play className="h-3.5 w-3.5 fill-current" />
                 </span>
               </div>

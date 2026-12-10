@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import GlobalErrorBootstrap from "@/components/GlobalErrorBootstrap";
 import ServiceWorkerRegistrar from "@/components/ServiceWorkerRegistrar";
 import PwaPrompts from "@/components/PwaPrompts";
+import { COLOR_SCHEME_BOOTSTRAP } from "@/components/ColorSchemeSync";
 import "./globals.css";
 
 export const viewport: Viewport = {
@@ -36,8 +37,14 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="zh-CN">
-      <body className="min-h-screen bg-[#f5f5f5] font-sans text-[#333] antialiased">
+    <html lang="zh-CN" suppressHydrationWarning>
+      <head>
+        {/* 明暗外观必须在首帧前定好，否则深色用户会看到一次白闪。
+            脚本读取 localStorage 里的 colorScheme，system 时跟 prefers-color-scheme。
+            放在 <head> 里是为了在样式表 paint 之前执行。 */}
+        <script dangerouslySetInnerHTML={{ __html: COLOR_SCHEME_BOOTSTRAP }} />
+      </head>
+      <body className="min-h-screen bg-[var(--holo-surface-hover)] font-sans text-[var(--holo-text-strong)] antialiased">
         {children}
         <GlobalErrorBootstrap />
         <ServiceWorkerRegistrar />

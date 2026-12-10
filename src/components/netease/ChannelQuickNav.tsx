@@ -50,7 +50,7 @@ export default function ChannelQuickNav({ onSelect, isHeartbeatActive = false }:
             className={`group relative flex flex-col items-center justify-center rounded-2xl border p-3 text-center transition-all duration-300 hover:-translate-y-1 hover:shadow-lg ${
               isHeart
                 ? "border-rose-400 bg-rose-50 shadow-md ring-2 ring-rose-300"
-                : "border-[#eceef5] bg-white/80 hover:border-transparent hover:bg-white"
+                : "border-[var(--holo-border)] bg-[var(--holo-surface)]/80 hover:border-transparent hover:bg-[var(--holo-surface)]"
             }`}
           >
             <span
@@ -58,8 +58,8 @@ export default function ChannelQuickNav({ onSelect, isHeartbeatActive = false }:
             >
               <Icon className="h-5 w-5" />
             </span>
-            <span className="mt-2 block text-xs font-bold text-[#2a2c3e]">{item.label}</span>
-            <span className="mt-0.5 block text-[10px] text-[#9b9eae]">{item.sub}</span>
+            <span className="mt-2 block text-xs font-bold text-[var(--holo-text-strong)]">{item.label}</span>
+            <span className="mt-0.5 block text-[10px] text-[var(--holo-text-subtle)]">{item.sub}</span>
           </button>
         );
       })}

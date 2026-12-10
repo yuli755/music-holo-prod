@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Music Holo · 移动端 UI 优化原型</title>
+<style>
+:root{
+  --red:#c20c0c; --red-bright:#e8343f; --secondary:#e84b61; --glow:#ff6588;
+  --cyan:#42d9ff; --violet:#9872ff;
+  --ink:#1b1d2b; --ink-2:#3d4053; --ink-3:#707487; --ink-4:#9a9dab;
+  --line:#eef0f6; --bg:#f7f8fc; --card:#ffffff;
+  --ok:#10b981; --warn:#f59e0b; --danger:#e11d48;
+  --r-lg:16px; --r-md:12px; --r-sm:8px;
+  --shadow:0 2px 8px rgba(27,29,43,.06);
+  --shadow-lg:0 8px 28px rgba(27,29,43,.12);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{
+  margin:0;background:linear-gradient(160deg,#eef1f9,#f7f8fc 40%,#f3f0fa);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--ink);padding:28px 16px 60px;
+}
+h1{font-size:20px;margin:0 0 6px;letter-spacing:-.02em}
+.sub{color:var(--ink-3);font-size:13px;margin:0 0 26px;line-height:1.6}
+.wrap{max-width:1180px;margin:0 auto}
+.grid{display:flex;flex-wrap:wrap;gap:26px;justify-content:center}
+
+/* 手机外框 */
+.phone{
+  width:360px;background:#0b0d1a;border-radius:36px;padding:9px;
+  box-shadow:0 20px 50px rgba(11,13,26,.28),0 0 0 1px rgba(255,255,255,.06) inset;
+  position:relative;
+}
+.screen{
+  background:var(--bg);border-radius:29px;overflow:hidden;height:748px;
+  display:flex;flex-direction:column;position:relative;
+}
+.notch{
+  position:absolute;top:8px;left:50%;transform:translateX(-50%);
+  width:92px;height:20px;background:#0b0d1a;border-radius:0 0 14px 14px;z-index:30;
+}
+.status{
+  height:30px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 18px;font-size:11px;font-weight:600;color:var(--ink-2);flex-shrink:0;
+  background:var(--card);
+}
+.body{flex:1;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+.body::-webkit-scrollbar{display:none}
+
+/* 顶栏 */
+.topbar{
+  position:sticky;top:0;z-index:20;background:var(--card);
+  padding:8px 14px 10px;border-bottom:1px solid var(--line);
+}
+.searchrow{display:flex;align-items:center;gap:9px}
+.logo{
+  width:34px;height:34px;border-radius:10px;flex-shrink:0;
+  background:linear-gradient(135deg,var(--red),var(--violet));
+  display:grid;place-items:center;color:#fff;font-weight:900;font-size:15px;
+}
+.searchbox{
+  flex:1;height:36px;border-radius:18px;background:#f2f4f9;
+  display:flex;align-items:center;gap:7px;padding:0 13px;
+}
+.searchbox svg{width:14px;height:14px;color:var(--ink-4);flex-shrink:0}
+.searchbox input{
+  border:0;background:transparent;outline:0;flex:1;font-size:13.5px;color:var(--ink);
+  font-family:inherit;min-width:0;
+}
+.searchbox .clear{width:16px;height:16px;color:#c8cbd8;flex-shrink:0}
+.iconbtn{
+  width:34px;height:34px;border-radius:50%;background:#f2f4f9;border:0;
+  display:grid;place-items:center;flex-shrink:0;cursor:pointer;color:var(--ink-2);
+}
+.iconbtn svg{width:16px;height:16px}
+
+/* 平台页签 */
+.tabs{
+  display:flex;gap:4px;margin-top:10px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;
+}
+.tabs::-webkit-scrollbar{display:none}
+.tab{
+  flex-shrink:0;padding:6px 12px;border-radius:16px;font-size:12.5px;font-weight:600;
+  color:var(--ink-3);background:transparent;border:0;cursor:pointer;
+  display:flex;align-items:center;gap:5px;transition:.18s;font-family:inherit;
+}
+.tab .n{font-size:10px;color:var(--ink-4);font-weight:600}
+.tab.on{background:var(--red);color:#fff}
+.tab.on .n{color:rgba(255,255,255,.8)}
+
+/* 通用卡片 */
+.card{
+  background:var(--card);border-radius:var(--r-lg);margin:12px;
+  box-shadow:var(--shadow);overflow:hidden;
+}
+.card-hd{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:13px 14px 9px;
+}
+.card-hd h3{margin:0;font-size:13.5px;font-weight:700;letter-spacing:-.01em}
+.card-hd .more{font-size:11px;color:var(--ink-4);border:0;background:0;cursor:pointer;font-family:inherit}
+
+/* 提示条 */
+.banner{
+  margin:10px 12px 0;padding:9px 12px;border-radius:var(--r-md);
+  font-size:11.5px;line-height:1.5;display:flex;gap:8px;align-items:flex-start;
+}
+.banner.info{background:#eef6ff;color:#2d5b8a;border:1px solid #d8e8fb}
+.banner.warn{background:#fff8ec;color:#8a5a00;border:1px solid #fbe3bb}
+.banner.off{background:#fff1f3;color:#8c2f42;border:1px solid #fbd5dd}
+.banner svg{width:13px;height:13px;flex-shrink:0;margin-top:1px}
+.banner b{font-weight:700}
+.banner .act{
+  margin-left:auto;flex-shrink:0;border:1px solid currentColor;background:0;
+  border-radius:10px;padding:3px 9px;font-size:10.5px;font-weight:700;
+  color:inherit;cursor:pointer;font-family:inherit;opacity:.85;
+}
+
+/* 曲目行 —— 优化重点 */
+.track{
+  display:flex;align-items:center;gap:11px;padding:9px 14px;
+  border-bottom:1px solid #f6f7fb;cursor:pointer;position:relative;
+}
+.track:last-child{border-bottom:0}
+.track:active{background:#fafbfe}
+.track .idx{
+  width:20px;flex-shrink:0;text-align:center;font-size:11px;font-weight:600;
+  color:#c3c6d4;font-variant-numeric:tabular-nums;
+}
+.track .cov{
+  width:42px;height:42px;border-radius:9px;flex-shrink:0;
+  background:linear-gradient(135deg,#dfe3f0,#eef0f8);position:relative;overflow:hidden;
+}
+.track .cov::after{
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.5),transparent 60%);
+}
+.track .meta{flex:1;min-width:0}
+.track .t1{
+  display:flex;align-items:center;gap:5px;font-size:13.5px;font-weight:600;
+  color:var(--ink);line-height:1.3;
+}
+.track .t1 .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.track .t2{
+  display:flex;align-items:center;gap:6px;margin-top:3px;
+  font-size:11px;color:var(--ink-4);line-height:1.3;
+}
+.track .t2 .txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.badge-plat{
+  font-size:9px;font-weight:700;color:#fff;border-radius:4px;padding:1px 4px;flex-shrink:0;
+}
+.badge-plat.wy{background:#c20c0c}
+.badge-plat.qq{background:#31c27c}
+.badge-plat.kg{background:#2f80ed}
+.badge-plat.kw{background:#e8a317}
+.dur{
+  font-size:10.5px;color:#c3c6d4;flex-shrink:0;font-variant-numeric:tabular-nums;
+  align-self:flex-end;padding-bottom:2px;
+}
+
+/* 失败标记 —— 优化点：从裸图标改为可点胶囊 */
+.fail-chip{
+  display:inline-flex;align-items:center;gap:3px;flex-shrink:0;
+  background:#fff1f3;color:var(--danger);border:1px solid #fbd5dd;
+  border-radius:9px;padding:1px 6px 1px 4px;font-size:9.5px;font-weight:700;
+  cursor:pointer;font-family:inherit;
+}
+.fail-chip svg{width:10px;height:10px}
+
+/* 歌词来源徽标 —— 优化点：独立一行，不挤压歌词 */
+.lyric-src{
+  display:inline-flex;align-items:center;gap:4px;font-size:9.5px;font-weight:600;
+  color:var(--ink-4);background:#f2f4f9;border-radius:8px;padding:2px 7px;
+}
+
+/* 底栏播放器 */
+.player{
+  flex-shrink:0;background:var(--card);border-top:1px solid var(--line);
+  padding:8px 12px 10px;position:relative;
+}
+.player.failed{background:#fffafb;border-top-color:#fbd5dd}
+.pbar{
+  display:flex;align-items:center;gap:10px;
+}
+.pbar .cov{
+  width:40px;height:40px;border-radius:9px;flex-shrink:0;
+  background:linear-gradient(135deg,#dfe3f0,#eef0f8);
+}
+.pbar .pm{flex:1;min-width:0}
+.pbar .pt{font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pbar .ps{font-size:10.5px;color:var(--ink-4);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pctrl{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.pctrl button{border:0;background:0;padding:0;cursor:pointer;color:var(--ink-2);display:grid;place-items:center}
+.pctrl .pp{
+  width:40px;height:40px;border-radius:50%;background:var(--red);color:#fff;
+  box-shadow:0 4px 12px rgba(194,12,12,.3);
+}
+.pctrl svg{width:18px;height:18px}
+.pctrl .pp svg{width:19px;height:19px}
+
+/* 失败态动作条 —— 优化点：重试第一，详情第二 */
+.failbar{
+  display:flex;align-items:center;gap:7px;margin-top:7px;
+  padding-top:7px;border-top:1px dashed #fbd5dd;
+}
+.failbar .msg{flex:1;font-size:10.5px;color:#a04a5c;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn-retry{
+  display:inline-flex;align-items:center;gap:4px;border:0;border-radius:12px;
+  background:var(--red);color:#fff;font-size:11px;font-weight:700;
+  padding:6px 13px;cursor:pointer;font-family:inherit;flex-shrink:0;
+}
+.btn-retry svg{width:12px;height:12px}
+.btn-ghost{
+  display:inline-flex;align-items:center;gap:4px;border:1px solid #fbd5dd;
+  border-radius:12px;background:#fff;color:#a04a5c;font-size:11px;font-weight:600;
+  padding:5px 11px;cursor:pointer;font-family:inherit;flex-shrink:0;
+}
+
+/* 底部导航 */
+.nav{
+  flex-shrink:0;display:flex;background:var(--card);border-top:1px solid var(--line);
+  padding:6px 0 12px;
+}
+.nav button{
+  flex:1;border:0;background:0;display:flex;flex-direction:column;align-items:center;gap:3px;
+  font-size:9.5px;color:#b6b9c8;cursor:pointer;font-family:inherit;padding:2px 0;
+}
+.nav button.on{color:var(--red)}
+.nav svg{width:19px;height:19px}
+
+/* 诊断面板（弹出层示意） */
+.sheet{
+  position:absolute;inset:0;background:rgba(11,13,26,.5);z-index:40;
+  display:flex;align-items:flex-end;justify-content:center;border-radius:29px;
+}
+.sheet-in{
+  width:100%;background:#fff;border-radius:20px 20px 0 0;
+  max-height:82%;display:flex;flex-direction:column;overflow:hidden;
+}
+.sheet-hd{
+  padding:14px 16px 10px;border-bottom:1px solid var(--line);
+  display:flex;align-items:center;justify-content:space-between;flex-shrink:0;
+}
+.sheet-hd h4{margin:0;font-size:14.5px;font-weight:700}
+.sheet-bd{padding:14px 16px;overflow-y:auto;flex:1;scrollbar-width:none}
+.sheet-bd::-webkit-scrollbar{display:none}
+.verdict{
+  background:#fffaf0;border:1px solid #fbe3bb;border-radius:12px;padding:11px 12px;margin-bottom:12px;
+}
+.verdict .vh{font-size:12.5px;font-weight:700;color:#8a5a00;margin-bottom:3px}
+.verdict .va{font-size:11px;line-height:1.6;color:#6b5410}
+.trace-row{
+  display:flex;gap:8px;padding:8px 0;border-bottom:1px solid #f6f7fb;font-size:11px;
+}
+.trace-row:last-child{border-bottom:0}
+.trace-row .tn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;color:var(--ink-2)}
+.trace-row .te{color:var(--ink-4);font-size:10px;flex-shrink:0}
+.tag-fail{color:var(--danger);font-weight:700;font-size:10px;flex-shrink:0}
+.json-toggle{
+  width:100%;display:flex;align-items:center;gap:6px;padding:9px 12px;
+  background:#171717;color:rgba(255,255,255,.75);border:0;border-radius:10px;
+  font-size:11px;cursor:pointer;font-family:inherit;
+}
+.json-toggle .arrow{margin-left:auto;transition:.2s;font-size:10px}
+.sheet-ft{
+  padding:11px 16px 16px;border-top:1px solid var(--line);display:flex;gap:8px;flex-shrink:0;
+}
+.sheet-ft button{
+  flex:1;border-radius:12px;padding:10px;font-size:12px;font-weight:700;
+  cursor:pointer;font-family:inherit;border:1px solid var(--line);background:#fff;color:var(--ink-2);
+}
+.sheet-ft .primary{background:var(--red);color:#fff;border-color:var(--red)}
+
+/* 标注 */
+.annot{width:300px;padding-top:14px}
+.annot h2{font-size:14px;margin:0 0 12px;color:var(--ink);letter-spacing:-.01em}
+.annot-item{
+  background:#fff;border-radius:12px;padding:11px 13px;margin-bottom:9px;
+  box-shadow:var(--shadow);border-left:3px solid var(--red);
+}
+.annot-item .k{font-size:11.5px;font-weight:700;color:var(--ink);margin-bottom:3px}
+.annot-item .v{font-size:11px;line-height:1.6;color:var(--ink-3)}
+.annot-item .was{color:#b6b9c8;text-decoration:line-through}
+.annot-item.green{border-left-color:var(--ok)}
+.annot-item.amber{border-left-color:var(--warn)}
+.ph-label{
+  text-align:center;font-size:12px;font-weight:700;color:var(--ink-2);
+  margin-top:12px;letter-spacing:.02em;
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Music Holo · 移动端 UI 优化原型</h1>
+  <p class="sub">
+    基于当前产品的真实配色令牌（红 #c20c0c / 紫 #9872ff / 青 #42d9ff）。<br>
+    左：优化后的搜索结果页与失败态；右：失败诊断面板。
+  </p>
+
+  <div class="grid">
+    <!-- ============ 屏幕 1：搜索列表 + 失败标记 ============ -->
+    <div>
+      <div class="phone">
+        <div class="notch"></div>
+        <div class="screen">
+          <div class="status"><span>9:41</span><span>▲ 5G ▮▮▮ 82%</span></div>
+
+          <div class="body">
+            <div class="topbar">
+              <div class="searchrow">
+                <div class="logo">H</div>
+                <div class="searchbox">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                  <input value="晴天" readonly>
+                  <svg class="clear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </div>
+                <button class="iconbtn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                </button>
+              </div>
+              <div class="tabs">
+                <button class="tab on">全平台 <span class="n">60</span></button>
+                <button class="tab">网易云音乐 <span class="n">15</span></button>
+                <button class="tab">QQ音乐 <span class="n">15</span></button>
+                <button class="tab">酷狗音乐 <span class="n">15</span></button>
+                <button class="tab">酷我音乐 <span class="n">15</span></button>
+              </div>
+            </div>
+
+            <!-- 缓存提示 -->
+            <div class="banner info">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg>
+              <span><b>部分结果来自本机缓存</b>：QQ、酷狗（已命中缓存，正在后台刷新）</span>
+              <button class="act">重试</button>
+            </div>
+
+            <div class="card">
+              <div class="card-hd">
+                <h3>全平台搜索「晴天」</h3>
+                <button class="more">播放全部</button>
+              </div>
+
+              <!-- 正常行 -->
+              <div class="track">
+                <span class="idx">01</span>
+                <span class="cov"></span>
+                <span class="meta">
+                  <span class="t1">
+                    <b class="badge-plat wy">网易云</b>
+                    <span class="name">晴天</span>
+                  </span>
+                  <span class="t2"><span class="txt">周杰伦 · 叶惠美</span></span>
+                </span>
+                <span class="dur">4:29</span>
+              </div>
+
+              <div class="track">
+                <span class="idx">02</span>
+                <span class="cov"></span>
+                <span class="meta">
+                  <span class="t1">
+                    <b class="badge-plat qq">QQ</b>
+                    <span class="name">稻香</span>
+                  </span>
+                  <span class="t2"><span class="txt">周杰伦 · 魔杰座</span></span>
+                </span>
+                <span class="dur">3:43</span>
+              </div>
+
+              <!-- 失败行 —— 优化点：可点胶囊 -->
+              <div class="track">
+                <span class="idx">03</span>
+                <span class="cov"></span>
+                <span class="meta">
+                  <span class="t1">
+                    <b class="badge-plat kg">酷狗</b>
+                    <span class="name">七里香</span>
+                    <button class="fail-chip">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+                      失败
+                    </button>
+                  </span>
+                  <span class="t2"><span class="txt">周杰伦 · 七里香</span></span>
+                </span>
+                <span class="dur">4:59</span>
+              </div>
+
+              <div class="track">
+                <span class="idx">04</span>
+                <span class="cov"></span>
+                <span class="meta">
+                  <span class="t1">
+                    <b class="badge-plat wy">网易云</b>
+                    <span class="name">龙卷风</span>
+                  </span>
+                  <span class="t2"><span class="txt">周杰伦 · Jay</span></span>
+                </span>
+                <span class="dur">4:11</span>
+              </div>
+
+              <div class="track">
+                <span class="idx">05</span>
+                <span class="cov"></span>
+                <span class="meta">
+                  <span class="t1">
+                    <b class="badge-plat wy">网易云</b>
+                    <span class="name">简单爱</span>
+                  </span>
+                  <span class="t2"><span class="txt">周杰伦 · 范特西</span></span>
+                </span>
+                <span class="dur">4:30</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 播放器：失败态 -->
+          <div class="player failed">
+            <div class="pbar">
+              <span class="cov"></span>
+              <span class="pm">
+                <div class="pt">七里香</div>
+                <div class="ps">周杰伦 · 解析失败</div>
+              </span>
+              <span class="pctrl">
+                <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM18 5v14l-9-7z"/></svg></button>
+                <button class="pp"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+                <button><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM6 5v14l9-7z"/></svg></button>
+              </span>
+            </div>
+            <div class="failbar">
+              <span class="msg">所有通道均未取到直链</span>
+              <button class="btn-retry">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>
+                重试
+              </button>
+              <button class="btn-ghost">详情</button>
+            </div>
+          </div>
+
+          <div class="nav">
+            <button class="on">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m15 9-2 5-5 2 2-5z"/></svg>
+              发现
+            </button>
+            <button>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V9m5 10V5m5 14v-7m5 7V8"/></svg>
+              音乐库
+            </button>
+            <button>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/></svg>
+              我的
+            </button>
+            <button>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+              设置
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="ph-label">搜索结果 + 失败标记 + 失败态播放器</div>
+
+      <div class="annot">
+        <h2>优化说明</h2>
+        <div class="annot-item">
+          <div class="k">① 失败标记改为可点胶囊</div>
+          <div class="v"><span class="was">裸红色感叹号</span> → 「⚠ 失败」胶囊，点击直接打开该曲诊断。长列表里一眼可辨、可操作。</div>
+        </div>
+        <div class="annot-item">
+          <div class="k">② 失败态播放器独立动作条</div>
+          <div class="v"><span class="was">只在小字行里挤一个「详情」</span> → 新增一行：失败原因摘要 + <b>重试</b>（主）+ 详情（次）。重试成为第一动作。</div>
+        </div>
+        <div class="annot-item green">
+          <div class="k">③ 失败底色区分</div>
+          <div class="v">播放器整块淡红底 + 虚线分隔，与正常播放态一眼可区分，但不用刺眼的纯红。</div>
+        </div>
+        <div class="annot-item amber">
+          <div class="k">④ 缓存提示带操作</div>
+          <div class="v">「已命中缓存，正在后台刷新」+ 右侧「重试」，把状态和动作放在同一条。</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ 屏幕 2：诊断面板 ============ -->
+    <div>
+      <div class="phone">
+        <div class="notch"></div>
+        <div class="screen">
+          <div class="status"><span>9:41</span><span>▲ 5G ▮▮▮ 82%</span></div>
+
+          <!-- 背景（列表，淡化） -->
+          <div class="body" style="filter:blur(1.5px);opacity:.55">
+            <div class="topbar">
+              <div class="searchrow">
+                <div class="logo">H</div>
+                <div class="searchbox">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                  <input value="晴天" readonly>
+                </div>
+              </div>
+            </div>
+            <div class="card"><div class="card-hd"><h3>全平台搜索「晴天」</h3></div>
+              <div class="track"><span class="idx">01</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat wy">网易云</b><span class="name">晴天</span></span><span class="t2"><span class="txt">周杰伦 · 叶惠美</span></span></span><span class="dur">4:29</span></div>
+              <div class="track"><span class="idx">02</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat qq">QQ</b><span class="name">稻香</span></span><span class="t2"><span class="txt">周杰伦 · 魔杰座</span></span></span><span class="dur">3:43</span></div>
+            </div>
+          </div>
+
+          <!-- 诊断面板 -->
+          <div class="sheet">
+            <div class="sheet-in">
+              <div class="sheet-hd">
+                <div>
+                  <h4>播放诊断</h4>
+                  <div style="font-size:11px;color:var(--ink-4);margin-top:2px">七里香 / 周杰伦</div>
+                </div>
+                <button class="iconbtn" style="width:28px;height:28px">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+              </div>
+
+              <div class="sheet-bd">
+                <!-- 结论先行 -->
+                <div class="verdict">
+                  <div class="vh">所有通道都没拿到可播放地址</div>
+                  <div class="va">该曲目可能需要会员或已下架。换个音质重试，或从其他平台搜索同一首歌。</div>
+                </div>
+
+                <div style="font-size:11.5px;font-weight:700;color:var(--ink-2);margin:2px 0 6px">
+                  解析尝试（3）
+                </div>
+                <div class="trace-row">
+                  <span class="tn">Holo 多通道直链源</span>
+                  <span class="te">320k · 9.0s</span>
+                  <span class="tag-fail">竞速超时</span>
+                </div>
+                <div class="trace-row">
+                  <span class="tn">GD 公开聚合接口</span>
+                  <span class="te">320k · 1.2s</span>
+                  <span class="tag-fail">HTTP 503</span>
+                </div>
+                <div class="trace-row">
+                  <span class="tn">星海公开聚合后端</span>
+                  <span class="te">320k · 1.5s</span>
+                  <span class="tag-fail">探针超时</span>
+                </div>
+
+                <div style="font-size:11.5px;font-weight:700;color:var(--ink-2);margin:14px 0 6px">
+                  跨平台匹配
+                </div>
+                <div style="font-size:11px;line-height:1.6;color:var(--ink-3);background:#f7f8fc;border-radius:10px;padding:9px 11px">
+                  歌手曲库中已找到「晴天 - 周杰伦」(ID 186016)，但网易云通道也未取到直链。
+                </div>
+
+                <!-- 技术详情折叠 -->
+                <button class="json-toggle" style="margin-top:14px">
+                  <span style="font-family:monospace;color:#ff6b6b">{ }</span>
+                  传给脚本的 musicInfo
+                  <span class="arrow">▼</span>
+                </button>
+              </div>
+
+              <div class="sheet-ft">
+                <button>复制诊断</button>
+                <button class="primary">用 128k 重试</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="ph-label">失败诊断面板（底部抽屉式）</div>
+
+      <div class="annot">
+        <h2>面板优化</h2>
+        <div class="annot-item green">
+          <div class="k">① 结论先行</div>
+          <div class="v">顶部直接给「什么问题 + 怎么办」，用户不需要读 3 条技术轨迹。</div>
+        </div>
+        <div class="annot-item">
+          <div class="k">② 轨迹单行紧凑化</div>
+          <div class="v"><span class="was">两行卡片堆叠（每条 3 行）</span> → 单行：来源 · 音质耗时 · 失败原因。一屏看全。</div>
+        </div>
+        <div class="annot-item amber">
+          <div class="k">③ 技术 JSON 默认折叠</div>
+          <div class="v">消除双层滚动；只有需要排查时才展开。</div>
+        </div>
+        <div class="annot-item">
+          <div class="k">④ 抽屉式而非居中弹窗</div>
+          <div class="v">移动端从底部升起，符合系统习惯，单手可达；桌面端可保持居中弹窗。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="sub" style="text-align:center;margin-top:34px">
+    原型仅用 HTML/CSS 静态呈现，不依赖外部资源；配色与当前产品令牌一致。<br>
+    确认方向后再落地到 <code>src/components</code>。
+  </p>
+</div>
+</body>
+</html>

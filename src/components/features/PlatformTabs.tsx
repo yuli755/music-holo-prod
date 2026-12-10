@@ -31,7 +31,7 @@ export default function PlatformTabs({
   const totalCount = Object.values(searchCounts).reduce((sum, n) => sum + n, 0);
 
   return (
-    <div className="border-t border-white/12 bg-[rgba(250,251,255,0.94)] shadow-[0_5px_20px_rgba(31,35,66,.06)] backdrop-blur-xl">
+    <div className="border-t border-[var(--holo-border)] bg-[var(--holo-surface-blur)] shadow-[0_5px_20px_rgba(31,35,66,.06)] backdrop-blur-xl">
       <div
         className="mx-auto flex h-10 sm:h-12 max-w-[1180px] items-center gap-0.5 overflow-x-auto px-2 sm:px-5 no-scrollbar"
         role="tablist"
@@ -42,12 +42,12 @@ export default function PlatformTabs({
             role="tab"
             aria-selected={searchScope === "all"}
             onClick={() => onSelectScope("all")}
-            className={`relative flex h-10 sm:h-12 shrink-0 items-center gap-1 sm:gap-1.5 rounded-t-lg px-2.5 sm:px-3.5 text-[11px] sm:text-[13px] transition-all duration-200 hover:bg-white/60 ${
-              searchScope === "all" ? "font-bold text-[var(--holo-red)]" : "text-[#6d7184] hover:text-[#34364a]"
+            className={`relative flex h-10 sm:h-12 shrink-0 items-center gap-1 sm:gap-1.5 rounded-t-lg px-2.5 sm:px-3.5 text-[11px] sm:text-[13px] transition-all duration-200 hover:bg-[var(--holo-surface)]/60 ${
+              searchScope === "all" ? "font-bold text-[var(--holo-red)]" : "text-[var(--holo-text-muted)] hover:text-[var(--holo-text-strong)]"
             }`}
           >
             全平台
-            <span className="rounded-full bg-[#eff0f6] px-1.5 text-[9px] sm:text-[10px] text-[#8c8fa1]">{totalCount}</span>
+            <span className="rounded-full bg-[var(--holo-surface-hover)] px-1.5 text-[9px] sm:text-[10px] text-[var(--holo-text-subtle)]">{totalCount}</span>
             {searchScope === "all" && (
               <span className="absolute inset-x-2 sm:inset-x-3 bottom-0 h-[2.5px] sm:h-[3px] rounded-full bg-[var(--holo-red)] shadow-[0_0_10px_currentColor]" />
             )}
@@ -63,8 +63,8 @@ export default function PlatformTabs({
               role="tab"
               aria-selected={active}
               onClick={() => (isSearchView ? onSelectScope(p.id) : onSelectPlatform(p.id))}
-              className={`relative flex h-10 sm:h-12 shrink-0 items-center gap-1 sm:gap-1.5 rounded-t-lg px-2 sm:px-3.5 text-[11px] sm:text-[13px] transition-all duration-200 hover:bg-white/60 ${
-                active ? "font-bold" : "text-[#6d7184] hover:text-[#34364a]"
+              className={`relative flex h-10 sm:h-12 shrink-0 items-center gap-1 sm:gap-1.5 rounded-t-lg px-2 sm:px-3.5 text-[11px] sm:text-[13px] transition-all duration-200 hover:bg-[var(--holo-surface)]/60 ${
+                active ? "font-bold" : "text-[var(--holo-text-muted)] hover:text-[var(--holo-text-strong)]"
               }`}
               style={active ? { color: p.color } : undefined}
             >
@@ -75,10 +75,10 @@ export default function PlatformTabs({
                 {p.name}
               </span>
               {!p.catalog && (
-                <span className="rounded bg-[#f1f2f7] px-1 text-[9px] text-[#aeb1bf]">仅解析</span>
+                <span className="rounded bg-[var(--holo-surface-hover)] px-1 text-[9px] text-[var(--holo-text-subtle)]">仅解析</span>
               )}
               {isSearchView && searchCounts[p.id] !== undefined && (
-                <span className="text-[10px] text-[#aeb1bf]">{searchCounts[p.id]}</span>
+                <span className="text-[10px] text-[var(--holo-text-subtle)]">{searchCounts[p.id]}</span>
               )}
               <StatusDot ok={ok} title={ok ? "当前音源可解析该平台" : "当前音源不支持该平台"} />
               {active && (
@@ -91,7 +91,7 @@ export default function PlatformTabs({
           );
         })}
 
-        <span className="ml-auto hidden shrink-0 items-center gap-2 pl-4 text-[10px] text-[#a9acba] xl:flex">
+        <span className="ml-auto hidden shrink-0 items-center gap-2 pl-4 text-[10px] text-[var(--holo-text-subtle)] xl:flex">
           <span className="flex items-center gap-1">
             <StatusDot ok /> 可解析
           </span>

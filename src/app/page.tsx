@@ -37,6 +37,7 @@ import { useViewScrollMemory } from "@/hooks/useViewScrollMemory";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import PullRefreshIndicator from "@/components/ui/PullRefreshIndicator";
 import { useCatalog } from "@/hooks/useCatalog";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useLibrary } from "@/hooks/useLibrary";
 import { usePlayer } from "@/hooks/usePlayer";
 import { useNativeBackground, useNativeMediaCommands, useNativeOverlayLyric, requestNativeOverlayPermission, useServerUrlSelfHeal } from "@/hooks/useNativeBackground";
@@ -75,6 +76,7 @@ import FloatingLyric from "@/components/netease/FloatingLyric";
 import MobileBottomNav from "@/components/netease/MobileBottomNav";
 import AuthModal from "@/components/netease/AuthModal";
 import StageProbe from "@/components/dev/StageProbe";
+import ColorSchemeSync from "@/components/ColorSchemeSync";
 
 /**
  * 视图切换方向（供过渡动画选前进 / 返回两种滑向）。
@@ -188,6 +190,8 @@ export default function MusicHoloApp() {
    * 首帧直接读 localStorage 会与 SSR 文本不一致，触发 React #418）。
    * refs 只给 player 的回调读「最新值」，用下方的同步 effect 跟随。 */
   const visualTheme = appSettings.visualTheme || "crimson";
+  /** 明暗外观：system / light / dark，由 ColorSchemeSync 落到 <html> 上 */
+  const colorScheme = appSettings.colorScheme || "system";
   const strategy = appSettings.strategy || "auto";
   const publicFallback = appSettings.publicFallback ?? true;
   const strategyRef = useRef<"single" | "auto">(strategy);
@@ -232,6 +236,30 @@ export default function MusicHoloApp() {
   // 登录弹窗开关（供下方收藏 401 引导与设置中心/头部入口共用）
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const catalog = useCatalog(notify);
+  /** 在线状态：断网时给出全局提示，避免用户把「没网」误判成「产品坏了」 */
+  const isOnline = useOnlineStatus();
+
+  /**
+   * 目录缓存落盘时机。
+   *
+   * 缓存写回做了 800ms 防抖（避免每次搜索都序列化整个缓存）；
+   * 页面转入后台或关闭前必须立刻落盘，否则这段时间的更新会丢。
+   * App 内 WebView 切后台只触发 visibilitychange，pagehide 不一定来。
+   */
+  useEffect(() => {
+    const flush = () => {
+      void import("@/lib/catalogCache").then((m) => m.flushCatalogCache());
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", flush);
+    };
+  }, []);
 
   /** 下拉刷新：榜单域刷当前平台榜单，搜索域按当前关键词重跑 */
   const refreshFromPull = useCallback(async () => {
@@ -377,6 +405,10 @@ export default function MusicHoloApp() {
   useEffect(() => {
     if (isAppRuntime) {
       const local = readLocalAuth();
+      // 这里刻意在 effect 里同步 setState：登录态只存在于 localStorage（客户端），
+      // 静态导出的 HTML 预渲染时读到的是未登录。改成 useState 惰性初始化会让
+      // App 内已登录用户的首次客户端渲染与预渲染 HTML 不一致（hydration mismatch）。
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 客户端专属状态初始化，惰性初始化会造成 hydration 不一致
       if (local.authenticated && local.user) { setAuthUser(local.user); saveSettings({ nickname: local.user.displayName || local.user.username }); }
       return;
     }
@@ -477,9 +509,11 @@ export default function MusicHoloApp() {
     catalog.view === "discover"
       ? "每天更新的专属推荐 · 全部基于你的收听信号"
       : catalog.view === "library"
-      ? `共 ${catalog.listTracks.length} 首 · ${pMeta.name}官方榜单实时数据`
+      ? `共 ${catalog.listTracks.length} 首 · ${pMeta.name}官方榜单实时数据${catalog.chartCached ? "（缓存）" : ""}`
       : catalog.view === "search"
-      ? `共 ${catalog.listTracks.length} 条结果 · 全部来自平台实时接口`
+      ? `共 ${catalog.listTracks.length} 条结果 · ${
+          catalog.cachedPlatforms.length ? "部分平台使用本机缓存" : "全部来自平台实时接口"
+        }`
       : catalog.view === "favorites"
       ? `共 ${library.favorites.length} 首收藏`
       : catalog.view === "artist"
@@ -503,6 +537,12 @@ export default function MusicHoloApp() {
     saveSettings({ visualTheme: next });
     if (typeof document !== "undefined") document.documentElement.dataset.holoTheme = next;
     notify("ok", MESSAGE.themeChanged(HOLO_THEMES.find((t) => t.id === next)?.name ?? next));
+  };
+
+  /* 明暗外观：写入存储后由 ColorSchemeSync 立刻落到 <html>，
+     不在这里直接改 DOM —— 免得两处逻辑分叉。 */
+  const changeColorScheme = (next: "system" | "light" | "dark") => {
+    saveSettings({ colorScheme: next });
   };
 
   const changeStrategy = (s: "single" | "auto") => {
@@ -652,8 +692,8 @@ export default function MusicHoloApp() {
       <SectionHeader
         title={sectionTitle}
         hint={sectionHint}
-        accent={pMeta.color}
-        className="mb-3 border-b border-[#e7e9f1] pb-2.5"
+        accent={pMeta.cssColor}
+        className="mb-3 border-b border-[var(--holo-border)] pb-2.5"
         actions={
           <>
             {displayTracks.length > 0 && (
@@ -696,7 +736,7 @@ export default function MusicHoloApp() {
               />
             </div>
           </div>
-          <span className="hidden text-[11px] text-[#9a9eb0] md:inline">
+          <span className="hidden text-[11px] text-[var(--holo-text-muted)] md:inline">
             {library.historyMode === HISTORY_MODE.top ? HISTORY_TEXT.statsHint : HISTORY_TEXT.mergingHint}
           </span>
         </div>
@@ -755,7 +795,7 @@ export default function MusicHoloApp() {
           )}
 
           {catalog.view === "history" && library.historyMode === HISTORY_MODE.top && library.topTracks.length > 0 && (
-            <p className="mt-3 text-xs text-[#8c90a2]">
+            <p className="mt-3 text-xs text-[var(--holo-text-muted)]">
               {HISTORY_TEXT.top(
                 HISTORY_TEXT.windowLabel(library.historyWindow),
                 library.historyTotal,
@@ -868,8 +908,15 @@ export default function MusicHoloApp() {
   // 全局快捷键：空格播放/暂停 · ←/→ 快进退 ±5s · ↑/↓ 音量 ±5% · L 歌词舞台 · F 收藏当前曲 · Esc 关闭浮层
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
+      const el = e.target as HTMLElement | null;
+      const tag = el?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      // 焦点落在控件上时，Space 与方向键属于控件自己的语义：
+      //   按钮的 Space 是「激活」，role=slider 的方向键是「微调」。
+      // 全局快捷键此前把它们一并吞掉 —— 键盘用户按 Space 激活不了任何按钮，
+      // 在进度条上按 → 还会被全局再 seek 一次（+10s 而不是 +5s）。
+      const inControl = !!el?.closest('button, a[href], [role="button"], [role="slider"], [contenteditable="true"]');
+      if (inControl && (e.code === "Space" || e.key.startsWith("Arrow"))) return;
       if (e.code === "Space") {
         e.preventDefault();
         player.toggle();
@@ -1227,15 +1274,12 @@ export default function MusicHoloApp() {
   return (
     <div
       /* 底部留白 = 播放条(约 68px) + 移动端导航(56px + 安全区)：最后一行内容永不被浮层遮住 */
-      className="holo-page-shell min-h-screen text-[#333] transition-colors duration-500 pb-[calc(7.6rem+env(safe-area-inset-bottom))] sm:pb-28"
+      className="holo-page-shell min-h-screen text-[var(--holo-text-strong)] transition-colors duration-500 pb-[calc(7.6rem+env(safe-area-inset-bottom))] sm:pb-28"
+      /* 主题只通过 data-holo-theme 交给 CSS 变量处理。
+         这里**不能**再写内联 --holo-red：内联声明会遮蔽
+         :root[data-holo-scheme="dark"] 里的提亮色，导致深色下主题色
+         在深底上只有 2.9:1 的对比度（实测缺陷）。 */
       data-holo-theme={visualTheme}
-      style={
-        {
-          "--holo-red": activeTheme.primary,
-          "--holo-secondary": activeTheme.secondary,
-          "--holo-glow": activeTheme.glow,
-        } as React.CSSProperties
-      }
     >
       <PullRefreshIndicator pull={pullDistance} refreshing={pullRefreshing} />
       <NeteaseHeader
@@ -1329,7 +1373,7 @@ export default function MusicHoloApp() {
                       charts={catalog.charts}
                       activeId={catalog.activeChartId}
                       onSelect={catalog.selectChart}
-                      accent={pMeta.color}
+                      accent={pMeta.cssColor}
                     />
                   </div>
                 )}
@@ -1350,27 +1394,27 @@ export default function MusicHoloApp() {
                 </div>
                 <div id="artists-section" className="scroll-mt-24">
                   <Surface className="overflow-hidden rounded-2xl">
-                    <div className="flex items-center gap-2 border-b border-[#eef0f5] px-3.5 py-2.5">
+                    <div className="flex items-center gap-2 border-b border-[var(--holo-border)] px-3.5 py-2.5">
                       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-600">
                         <Users className="h-3.5 w-3.5" />
                       </span>
-                      <h3 className="text-xs font-bold text-[#2a2c3e]">歌手专区</h3>
-                      <span className="ml-auto text-[9px] text-[#9b9eae]">榜单热点歌手</span>
+                      <h3 className="text-xs font-bold text-[var(--holo-text-strong)]">歌手专区</h3>
+                      <span className="ml-auto text-[9px] text-[var(--holo-text-subtle)]">榜单热点歌手</span>
                     </div>
                     <div className="grid grid-cols-3 gap-2 p-2.5 sm:grid-cols-4 lg:grid-cols-3">
                       {artistStats.map(([name, count]) => (
                         <button
                           key={name}
                           onClick={() => void catalog.openArtist(name)}
-                          className="group flex flex-col items-center gap-1 rounded-xl border border-[#eef0f6] bg-white/70 p-2 transition hover:-translate-y-0.5 hover:border-[var(--holo-red)]/40 hover:shadow-md"
+                          className="group flex flex-col items-center gap-1 rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)] p-2 transition hover:-translate-y-0.5 hover:border-[var(--holo-red)]/40 hover:shadow-md"
                         >
                           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#ffb199] to-[var(--holo-red)] text-sm font-black text-white shadow-sm transition group-hover:scale-105">
                             {name.slice(0, 1)}
                           </span>
-                          <span className="w-full truncate text-center text-[9px] font-semibold text-[#3d4053] group-hover:text-[var(--holo-red)]">
+                          <span className="w-full truncate text-center text-[9px] font-semibold text-[var(--holo-text-strong)] group-hover:text-[var(--holo-red)]">
                             {name}
                           </span>
-                          <span className="text-[8px] text-[#b6b9c8]">{count} 首在榜</span>
+                          <span className="text-[8px] text-[var(--holo-text-subtle)]">{count} 首在榜</span>
                         </button>
                       ))}
                     </div>
@@ -1380,32 +1424,79 @@ export default function MusicHoloApp() {
             </div>
           )}
 
+          {!isOnline && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-rose-200/70 bg-rose-50/70 px-3 py-1.5 text-[11px] text-[#7a3b47] dark:border-rose-400/25 dark:bg-rose-500/12 dark:text-rose-200">
+              <span>
+                <b className="font-semibold">当前离线</b>
+                ：正在展示本机缓存的内容；联网后榜单与搜索会自动恢复刷新
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (catalog.view === "search") void catalog.search(catalog.submittedKeyword, catalog.searchScope);
+                  else void catalog.loadCharts(catalog.platform);
+                }}
+                className="shrink-0 rounded-full border border-rose-300/70 px-2 py-0.5 text-[10px] font-bold text-rose-800 transition hover:bg-rose-100"
+              >
+                重试
+              </button>
+            </div>
+          )}
+
           {catalog.error && (
             <Alert tone={catalog.error.tone === "danger" ? "danger" : "warning"} title={catalog.error.title}>
               {catalog.error.detail}
             </Alert>
           )}
 
+          {catalog.view === "search" && catalog.cachedPlatforms.length > 0 && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-sky-200/60 bg-sky-50/60 px-3 py-1.5 text-[11px] text-[#3d5a78] dark:border-sky-400/25 dark:bg-sky-500/12 dark:text-sky-200">
+              <span>
+                <b className="font-semibold">部分结果来自本机缓存</b>
+                ：{catalog.cachedPlatforms.map((id) => PLATFORM_MAP[id as PlatformId]?.short ?? id).join("、")}
+                {/* 命中新鲜缓存时网络可能是好的（后台正在刷新），
+                    不能一律说「网络暂不可用」——那会让用户误判自己的网络 */}
+                {isOnline ? "（已命中缓存，正在后台刷新）" : "（网络暂不可用，联网后自动刷新）"}
+              </span>
+              <button
+                type="button"
+                onClick={() => void catalog.search(catalog.submittedKeyword, catalog.searchScope)}
+                className="shrink-0 rounded-full border border-sky-300/60 px-2 py-0.5 text-[10px] font-bold text-sky-800 transition hover:bg-sky-100"
+              >
+                重新搜索
+              </button>
+            </div>
+          )}
+
           {catalog.view === "search" && unavailableSearch.length > 0 && (
-            <div className="rounded-xl border border-amber-200/60 bg-amber-50/50 px-3 py-1.5 text-[11px] text-[#765d33]">
+            <div className="rounded-xl border border-amber-200/60 bg-amber-50/50 px-3 py-1.5 text-[11px] text-[#765d33] dark:border-amber-400/25 dark:bg-amber-500/12 dark:text-amber-200">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-amber-800">
-                  {unavailableSearch.length} 个平台未返回直链（如实展示原生结果）
+                  {unavailableSearch.length} 个平台未返回结果（如实展示原生结果）
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setShowUnavailableDetails((v) => !v)}
-                  className="flex items-center gap-1 text-[10.5px] font-medium text-amber-900/70 hover:text-amber-900"
-                >
-                  <span>{showUnavailableDetails ? "收起原因" : "展开原因"}</span>
-                  <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${showUnavailableDetails ? "rotate-180" : ""}`} />
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void catalog.search(catalog.submittedKeyword, catalog.searchScope)}
+                    className="rounded-full border border-amber-300/70 px-2 py-0.5 text-[10px] font-bold text-amber-900 transition hover:bg-amber-100"
+                  >
+                    重试
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowUnavailableDetails((v) => !v)}
+                    className="flex items-center gap-1 text-[10.5px] font-medium text-amber-900/70 hover:text-amber-900"
+                  >
+                    <span>{showUnavailableDetails ? "收起原因" : "展开原因"}</span>
+                    <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${showUnavailableDetails ? "rotate-180" : ""}`} />
+                  </button>
+                </div>
               </div>
               {showUnavailableDetails && (
                 <div className="mt-1.5 flex flex-wrap gap-x-2.5 gap-y-1 border-t border-amber-200/40 pt-1.5 animate-fade-in">
                   {unavailableSearch.map(([id, msg]) => (
-                    <span key={id} className="text-[#6b5837]">
-                      <b className="font-medium text-[#3f4357]">{PLATFORM_MAP[id as PlatformId]?.short}</b>: {msg}
+                    <span key={id} className="text-[#6b5837] dark:text-amber-200">
+                      <b className="font-medium text-[var(--holo-text-strong)]">{PLATFORM_MAP[id as PlatformId]?.short}</b>: {msg}
                     </span>
                   ))}
                 </div>
@@ -1661,12 +1752,12 @@ export default function MusicHoloApp() {
                 />
                 {/* 最近播放：真实历史数据，点击即续播（右栏填充，免滚动直达） */}
                 <Surface className="overflow-hidden rounded-2xl">
-                  <div className="flex items-center gap-2 border-b border-[#eef0f5] px-3.5 py-2.5">
+                  <div className="flex items-center gap-2 border-b border-[var(--holo-border)] px-3.5 py-2.5">
                     <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-600">
                       <History className="h-3.5 w-3.5" />
                     </span>
-                    <h3 className="text-xs font-bold text-[#2a2c3e]">最近播放</h3>
-                    <button onClick={() => switchView("history")} className="ml-auto text-[9px] text-[#9b9eae] transition hover:text-[var(--holo-red)]">
+                    <h3 className="text-xs font-bold text-[var(--holo-text-strong)]">最近播放</h3>
+                    <button onClick={() => switchView("history")} className="ml-auto text-[9px] text-[var(--holo-text-subtle)] transition hover:text-[var(--holo-red)]">
                       全部 ›
                     </button>
                   </div>
@@ -1676,7 +1767,7 @@ export default function MusicHoloApp() {
                         <button
                           key={`${t.platformId}:${t.id}`}
                           onClick={() => playTrack(t)}
-                          className="group flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left transition hover:bg-[#f4f5fa]"
+                          className="group flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left transition hover:bg-[var(--holo-surface-hover)]"
                         >
                           <span className="relative block h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-[#e8eaf2] to-[#d5d8e6]">
                             {t.picUrl ? (
@@ -1688,39 +1779,39 @@ export default function MusicHoloApp() {
                             )}
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-[11px] font-semibold text-[#33354a] transition group-hover:text-[var(--holo-red)]">{t.name}</span>
-                            <span className="block truncate text-[9px] text-[#9a9dad]">{t.artists.map((a) => a.name).join(" / ")}</span>
+                            <span className="block truncate text-[11px] font-semibold text-[var(--holo-text-strong)] transition group-hover:text-[var(--holo-red)]">{t.name}</span>
+                            <span className="block truncate text-[9px] text-[var(--holo-text-muted)]">{t.artists.map((a) => a.name).join(" / ")}</span>
                           </span>
-                          <Play className="h-3 w-3 shrink-0 fill-current text-[#c3c6d4] transition group-hover:text-[var(--holo-red)]" />
+                          <Play className="h-3 w-3 shrink-0 fill-current text-[var(--holo-text-subtle)] transition group-hover:text-[var(--holo-red)]" />
                         </button>
                       ))}
                     </div>
                   ) : (
-                    <p className="px-3.5 py-4 text-center text-[10px] leading-relaxed text-[#a0a3b1]">还没有播放记录，从上方热榜挑一首开始吧</p>
+                    <p className="px-3.5 py-4 text-center text-[10px] leading-relaxed text-[var(--holo-text-muted)]">还没有播放记录，从上方热榜挑一首开始吧</p>
                   )}
                 </Surface>
                 {/* 热门歌手：当前热榜真实歌手统计，点击进入歌手页 */}
                 {artistStats.length > 0 && (
                   <Surface className="overflow-hidden rounded-2xl">
-                    <div className="flex items-center gap-2 border-b border-[#eef0f5] px-3.5 py-2.5">
+                    <div className="flex items-center gap-2 border-b border-[var(--holo-border)] px-3.5 py-2.5">
                       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-600">
                         <Users className="h-3.5 w-3.5" />
                       </span>
-                      <h3 className="text-xs font-bold text-[#2a2c3e]">热门歌手</h3>
-                      <span className="ml-auto text-[9px] text-[#9b9eae]">榜单统计</span>
+                      <h3 className="text-xs font-bold text-[var(--holo-text-strong)]">热门歌手</h3>
+                      <span className="ml-auto text-[9px] text-[var(--holo-text-subtle)]">榜单统计</span>
                     </div>
                     <div className="grid grid-cols-3 gap-2 p-2.5">
                       {artistStats.slice(0, 6).map(([name, count]) => (
                         <button
                           key={name}
                           onClick={() => void catalog.openArtist(name)}
-                          className="group flex flex-col items-center gap-1 rounded-xl border border-[#eef0f6] bg-white/70 p-2 transition hover:-translate-y-0.5 hover:border-[var(--holo-red)]/40 hover:shadow-md"
+                          className="group flex flex-col items-center gap-1 rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)] p-2 transition hover:-translate-y-0.5 hover:border-[var(--holo-red)]/40 hover:shadow-md"
                         >
                           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#ffb199] to-[var(--holo-red)] text-sm font-black text-white shadow-sm transition group-hover:scale-105">
                             {name.slice(0, 1)}
                           </span>
-                          <span className="w-full truncate text-center text-[9px] font-semibold text-[#3d4053] group-hover:text-[var(--holo-red)]">{name}</span>
-                          <span className="text-[8px] text-[#b6b9c8]">{count} 首在榜</span>
+                          <span className="w-full truncate text-center text-[9px] font-semibold text-[var(--holo-text-strong)] group-hover:text-[var(--holo-red)]">{name}</span>
+                          <span className="text-[8px] text-[var(--holo-text-subtle)]">{count} 首在榜</span>
                         </button>
                       ))}
                     </div>
@@ -1769,6 +1860,8 @@ export default function MusicHoloApp() {
               }}
               visualTheme={visualTheme}
               onThemeChange={changeTheme}
+              colorScheme={colorScheme}
+              onColorSchemeChange={changeColorScheme}
               activeTheme={activeTheme}
               floatingLyric={floatingLyric}
               onToggleFloatingLyric={() => {
@@ -1820,12 +1913,12 @@ export default function MusicHoloApp() {
           {/* ◎ 收藏的榜单歌单：一键收藏后在此直达（真实后端数据） */}
           {catalog.view === "me" && library.favPlaylists.length > 0 && (
             <div className="holo-card overflow-hidden rounded-2xl">
-              <div className="flex items-center gap-2 border-b border-[#eef0f5] px-4 py-3">
+              <div className="flex items-center gap-2 border-b border-[var(--holo-border)] px-4 py-3">
                 <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--holo-red)]/10 text-[var(--holo-red)]">
                   <Heart className="h-4 w-4 fill-current" />
                 </span>
-                <h3 className="text-sm font-bold text-[#2a2c3e]">收藏的歌单</h3>
-                <span className="text-[10px] text-[#9b9eae]">{library.favPlaylists.length} 个</span>
+                <h3 className="text-sm font-bold text-[var(--holo-text-strong)]">收藏的歌单</h3>
+                <span className="text-[10px] text-[var(--holo-text-subtle)]">{library.favPlaylists.length} 个</span>
                 {library.favPlaylists.length > 6 && (
                   <button
                     type="button"
@@ -1859,8 +1952,8 @@ export default function MusicHoloApp() {
                         )}
                         <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
                       </div>
-                      <p className="mt-1.5 truncate text-[11px] font-semibold text-[#33354a] transition group-hover:text-[var(--holo-red)]">{fp.name}</p>
-                      <p className="truncate text-[10px] text-[#9a9dad]">{fp.updateFreq ?? "实时更新"}</p>
+                      <p className="mt-1.5 truncate text-[11px] font-semibold text-[var(--holo-text-strong)] transition group-hover:text-[var(--holo-red)]">{fp.name}</p>
+                      <p className="truncate text-[10px] text-[var(--holo-text-muted)]">{fp.updateFreq ?? "实时更新"}</p>
                     </button>
                     <button
                       onClick={() => void library.toggleFavoritePlaylist({ sourceId: fp.sourceId, name: fp.name })}
@@ -1899,13 +1992,17 @@ export default function MusicHoloApp() {
       {/* 返回顶部浮动按钮（滚动超过 600px 出现，位于播放器上方） */}
       <BackToTop />
 
+      {/* 明暗外观：设置变化 + 系统主题变化都从这里落到 <html>。
+          首帧由 layout.tsx 里的内联脚本抢先写好，不会闪白。 */}
+      <ColorSchemeSync scheme={colorScheme} />
+
       {/* ======================= 播放器与弹层 ======================= */}
       <PlayerBar
         track={player.currentTrack}
         isPlaying={player.isPlaying}
         isResolving={player.isResolving}
         recoveryState={player.recoveryState}
-        error={player.failure?.title ?? null}
+        error={player.failure?.title ?? player.lastFailure?.title ?? null}
         sourceName={player.resolved?.sourceName || sourceName}
         currentTime={player.currentTime}
         currentLyric={miniPlayerLyric}
@@ -1929,6 +2026,7 @@ export default function MusicHoloApp() {
         stageOpen={stageOpen}
         onToggleFav={() => void library.toggleFavorite(player.currentRaw.current)}
         onShowError={() => setDiagnosticsOpen(true)}
+        onRetry={() => player.retryCurrent()}
         onArtistClick={(name) => void catalog.openArtist(name)}
         verified={!!player.resolved?.verified}
         actualQuality={player.resolved?.quality ?? null}
@@ -2023,6 +2121,13 @@ export default function MusicHoloApp() {
             playTrack(t, false);
             notify("info", "正在按当前音质重新解析…");
           }}
+          failed={player.failedKeys.has(trackKey(trackMenuTarget.platformId, trackMenuTarget.id))}
+          onShowFailure={() => {
+            // 失败曲目：从「更多」面板第一行进入诊断，
+            // 列表行内只保留 14px 的视觉标记（热区太小，不能当按钮）
+            setTrackMenuTarget(null);
+            setDiagnosticsOpen(true);
+          }}
           onClose={() => setTrackMenuTarget(null)}
         />
       )}
@@ -2063,6 +2168,7 @@ export default function MusicHoloApp() {
         sourceName={player.resolved?.sourceName || sourceName}
         actualQuality={player.resolved?.quality ?? null}
         engine={player.resolved?.engine ?? null}
+        lyricSource={player.lyricSource}
         isFav={isCurrentFav}
         onTogglePlay={player.toggle}
         onPrev={() => player.step(-1)}
@@ -2101,11 +2207,21 @@ export default function MusicHoloApp() {
       <ResolveDiagnosticsModal
         isOpen={diagnosticsOpen}
         failure={
-          player.failure
+          (player.failure ?? player.lastFailure)
             ? {
-                code: player.failure.code,
-                error: player.failure.detail,
-                suggestions: player.failure.suggestions,
+                code: (player.failure ?? player.lastFailure)!.code,
+                error: (player.failure ?? player.lastFailure)!.detail,
+                suggestions: (player.failure ?? player.lastFailure)!.suggestions,
+                // 结构化尝试轨迹与匹配结论：一键诊断面板逐条展示
+                attempts: ((player.failure ?? player.lastFailure)!.attempts ?? []).map((a) => ({
+                  sourceId: null,
+                  sourceName: a.sourceName,
+                  quality: a.quality ?? null,
+                  success: a.success,
+                  error: a.error,
+                  ms: a.ms,
+                })),
+                matchNote: (player.failure ?? player.lastFailure)!.matchNote,
               }
             : null
         }

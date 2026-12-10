@@ -29,23 +29,23 @@ export default function AppError({
   }, [error]);
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-5 bg-[#f5f5f5] px-6 text-center">
-      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#d72436]/10 text-3xl">🎵</div>
+    <main className="flex min-h-screen flex-col items-center justify-center gap-5 bg-[var(--holo-surface-hover)] px-6 text-center">
+      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--holo-red)]/10 text-3xl">🎵</div>
       <div className="space-y-1.5">
-        <h1 className="text-lg font-bold text-[#333]">界面出了点小状况</h1>
-        <p className="max-w-sm text-xs leading-relaxed text-[#8a8f9f]">
+        <h1 className="text-lg font-bold text-[var(--holo-text-strong)]">界面出了点小状况</h1>
+        <p className="max-w-sm text-xs leading-relaxed text-[var(--holo-text-subtle)]">
           页面渲染遇到意外错误。正在播放的音乐由系统后台维持，通常不会因此中断；
           点击下方按钮重试，或刷新页面即可恢复。
         </p>
       </div>
       <button
         onClick={reset}
-        className="rounded-full bg-[#d72436] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 active:scale-95"
+        className="rounded-full bg-[var(--holo-red)] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 active:scale-95"
       >
         重试
       </button>
       {error.digest ? (
-        <p className="text-[10px] text-[#b9bdc9]">排障码：{error.digest}</p>
+        <p className="text-[10px] text-[var(--holo-text-subtle)]">排障码：{error.digest}</p>
       ) : null}
     </main>
   );

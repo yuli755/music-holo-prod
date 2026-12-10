@@ -55,6 +55,18 @@ export function nativePrefetchDepth(visibility: string | undefined): number {
   return visibility === "hidden" ? 10 : 4;
 }
 
+/** 剩余曲目不足目标深度时就补充，不能等冻结后的网页抵达末首再请求。 */
+export function needsTailPrefetch(input: NativeNextPickInput, depth = 1): boolean {
+  return (
+    input.mode === "order" &&
+    input.autoContinue &&
+    depth > 0 &&
+    input.index >= 0 &&
+    input.index < input.length &&
+    input.length - input.index - 1 < depth
+  );
+}
+
 /** 按 trackKey（`platform:id`）在队列里找曲目；找不到返回 null。 */
 export function findTrackByKey<T extends { platformId: string; id: string }>(
   list: T[],

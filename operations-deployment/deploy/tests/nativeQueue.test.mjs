@@ -12,7 +12,7 @@ import { check, finish } from "./harness.mjs";
 
 register(new URL("./aliasHooks.mjs", import.meta.url));
 
-const { pickNativeNextIndex, pickNativeNextIndices, findTrackByKey, nativePrefetchDepth } = await import("../../../src/lib/nativeQueue.ts");
+const { pickNativeNextIndex, pickNativeNextIndices, findTrackByKey, nativePrefetchDepth, needsTailPrefetch } = await import("../../../src/lib/nativeQueue.ts");
 
 console.log("订单模式");
 
@@ -123,5 +123,46 @@ console.log("预置深度");
 check("前台预置 4 首", nativePrefetchDepth("visible"), 4);
 check("后台加深到 10 首", nativePrefetchDepth("hidden"), 10);
 check("状态未知按前台处理", nativePrefetchDepth(undefined), 4);
+
+console.log("队尾补货");
+
+// 订单模式停在末首：pickNativeNextIndices 返回空，正常续播靠 ended 回调，
+// 网页冻结时没人执行 → 必须提前抓相似曲目补进原生队列。
+check(
+  "订单末首开启自动续播时需要补货",
+  needsTailPrefetch({ mode: "order", index: 4, length: 5, autoContinue: true }),
+  true
+);
+check(
+  "订单末首关闭自动续播时循环回队首，无需补货",
+  needsTailPrefetch({ mode: "order", index: 4, length: 5, autoContinue: false }),
+  false
+);
+check(
+  "订单中间曲目无需补货",
+  needsTailPrefetch({ mode: "order", index: 2, length: 5, autoContinue: true }),
+  false
+);
+check(
+  "单曲循环无需补货",
+  needsTailPrefetch({ mode: "single", index: 4, length: 5, autoContinue: true }),
+  false
+);
+check(
+  "随机模式无需补货",
+  needsTailPrefetch({ mode: "shuffle", index: 4, length: 5, autoContinue: true }),
+  false
+);
+check(
+  "空队列无需补货",
+  needsTailPrefetch({ mode: "order", index: 0, length: 0, autoContinue: true }),
+  false
+);
+
+check("剩余 1 首低于前台深度时提前补货", needsTailPrefetch({ mode: "order", index: 3, length: 5, autoContinue: true }, 4), true);
+check("剩余 3 首低于后台深度时提前补货", needsTailPrefetch({ mode: "order", index: 1, length: 5, autoContinue: true }, 10), true);
+check("剩余曲目已覆盖目标深度时不补货", needsTailPrefetch({ mode: "order", index: 0, length: 5, autoContinue: true }, 4), false);
+check("无效当前下标不请求推荐", needsTailPrefetch({ mode: "order", index: -1, length: 5, autoContinue: true }, 10), false);
+check("目标深度为零不补货", needsTailPrefetch({ mode: "order", index: 4, length: 5, autoContinue: true }, 0), false);
 
 finish();

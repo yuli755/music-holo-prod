@@ -52,6 +52,9 @@ export default function LocalPlayerApp() {
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(FAVORITES_KEY) || "[]");
+      // 与 page.tsx 同理：收藏只存在于客户端 localStorage，静态导出的 HTML
+      // 首次渲染必然为空。改用惰性初始化会造成 App 内 hydration 不一致。
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 客户端专属状态初始化，惰性初始化会造成 hydration 不一致
       if (Array.isArray(saved)) setFavorites(saved);
     } catch {}
     if (Capacitor.isNativePlatform()) void loadLibrary();
@@ -85,7 +88,7 @@ export default function LocalPlayerApp() {
           <button onClick={() => void loadLibrary()} className="rounded-full bg-white/10 px-4 py-2 text-sm hover:bg-white/20">重新扫描</button>
         </header>
         <p className="mb-5 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-white/70">{message}。无需服务器，音乐和收藏只保存在本机。</p>
-        {current && <section className="mb-5 rounded-2xl bg-gradient-to-r from-[#8e2146] to-[#353d78] p-5"><p className="text-xs text-white/60">正在播放</p><h2 className="mt-1 text-xl font-medium">{current.title}</h2><p className="text-sm text-white/70">{current.artist || "未知艺术家"}</p><button onClick={() => { if (playing) audioRef.current?.pause(); else void audioRef.current?.play(); }} className="mt-4 rounded-full bg-white px-5 py-2 text-sm font-medium text-black">{playing ? "暂停" : "播放"}</button></section>}
+        {current && <section className="mb-5 rounded-2xl bg-gradient-to-r from-[#8e2146] to-[#353d78] p-5"><p className="text-xs text-white/60">正在播放</p><h2 className="mt-1 text-xl font-medium">{current.title}</h2><p className="text-sm text-white/70">{current.artist || "未知艺术家"}</p><button onClick={() => { if (playing) audioRef.current?.pause(); else void audioRef.current?.play(); }} className="mt-4 rounded-full bg-[var(--holo-surface)] px-5 py-2 text-sm font-medium text-black">{playing ? "暂停" : "播放"}</button></section>}
         <section className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04]">
           {visibleTracks.length === 0 ? <div className="p-10 text-center text-sm text-white/50">把音乐文件放入手机后点击“重新扫描”</div> : visibleTracks.map((track) => <div key={track.id} className="flex items-center gap-3 border-b border-white/10 px-4 py-3 last:border-0"><button onClick={() => play(track)} className="min-w-0 flex-1 text-left"><p className="truncate text-sm">{track.title || "未命名歌曲"}</p><p className="truncate text-xs text-white/50">{track.artist || "未知艺术家"}{track.album ? ` · ${track.album}` : ""}</p></button><button aria-label="收藏" onClick={() => toggleFavorite(track.id)} className="px-2 text-xl">{favorites.includes(track.id) ? "♥" : "♡"}</button></div>)}
         </section>

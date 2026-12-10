@@ -53,10 +53,10 @@ export default function MobileBottomNav({
 
   return (
     <nav
-      /* 高度契约：内容区固定 3.5rem，安全区由内边距承接；
-         播放条用 bottom: var(--holo-mobile-nav-h) 对齐，两者永不重叠 */
-      className="fixed bottom-0 left-0 right-0 z-40 flex flex-col border-t border-[#e8eaef] bg-white/95 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-xl sm:hidden"
-      style={{ ["--holo-mobile-nav-h" as string]: "calc(3.5rem + env(safe-area-inset-bottom))" }}
+      /* 高度契约：内容区固定 3.5rem，安全区由下方留白承接。
+         --holo-mobile-nav-h 定义在 globals.css 的 :root（不是这里）——
+         播放条是兄弟节点，只有定义在根上才读得到。 */
+      className="fixed bottom-0 left-0 right-0 z-40 flex flex-col border-t border-[var(--holo-border)] bg-[var(--holo-surface-blur)] shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-xl sm:hidden"
       aria-label="移动端底部导航"
     >
       <div className="flex h-14 items-center justify-around px-2">
@@ -71,13 +71,13 @@ export default function MobileBottomNav({
               aria-label={tab.label}
               aria-current={active ? "page" : undefined}
               className={`relative flex h-full flex-1 items-center justify-center transition-all duration-200 ${
-                active ? "text-[var(--holo-red)]" : "text-[#7a7e93]"
+                active ? "text-[var(--holo-red)]" : "text-[var(--holo-text-muted)]"
               }`}
             >
               {/* 图标优先：手机屏幕寸土寸金，用底色胶囊表达选中态，不再堆文字 */}
               <span
                 className={`relative flex h-8 w-12 items-center justify-center rounded-full transition-all duration-200 ${
-                  active ? "bg-[color-mix(in_srgb,var(--holo-red)_12%,white)] scale-105" : ""
+                  active ? "bg-[var(--holo-tint-12)] scale-105" : ""
                 }`}
               >
                 <Icon className={`h-[22px] w-[22px] ${active ? "stroke-[2.4]" : "stroke-[1.8]"}`} />

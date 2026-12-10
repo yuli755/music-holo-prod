@@ -1,19 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { isAppRuntime, readNetworkState, onNetworkChange } from "@/lib/appRuntime";
 import { registerPlugin } from "@capacitor/core";
 import { appLocalStore } from "@/lib/appLocalStore";
 import type { LyricLine, MusicInfo, RawPlatformTrack, ResolvedAudioResult } from "@/types/music";
 import { toMusicInfo, trackKey, type PlayMode, type QualityKey } from "@/lib/platforms";
+import { auditTrack, ensurePlayableTrack } from "@/lib/trackNormalize";
+import { classifyFailure, shouldAutoSkip, globalFailureMessage } from "@/lib/failureClass";
 import { dedupeQueue as dedupeQueueTracks, pickFreshTracks } from "@/lib/queueUtils";
-import { catalogService, libraryService, resolveService } from "@/lib/services";
+import { catalogService, libraryService, resolveService, type LyricSourceId } from "@/lib/services";
 import { attachCharTimings, mergeLyrics } from "@/lib/lrcParser";
 import { API, MESSAGE } from "@/lib/constants";
 import { PLATFORM_MAP } from "@/lib/platforms";
 import { ERROR_CODE, toAppError, type AppError } from "@/lib/errors";
 import { decideResumeAction, readBufferedRanges } from "@/lib/mediaSeek";
-import { findTrackByKey, nativePrefetchDepth, pickNativeNextIndices } from "@/lib/nativeQueue";
+import { findTrackByKey, nativePrefetchDepth } from "@/lib/nativeQueue";
+import { runNativePrefetch, type NativePrefetchSnapshot } from "@/lib/nativePrefetch";
 import { KEEP_ALIVE_FREQUENCY_HZ, KEEP_ALIVE_GAIN } from "@/lib/keepAlive";
 import {
   loadPlaybackHeartbeat,
@@ -54,7 +57,7 @@ export interface PlayerDeps {
   /** 队列播完是否自动续播相似歌曲（订单模式）；缺省视为开 */
   shouldAutoContinue?: () => boolean;
   /** 抓取与种子曲目相似的曲目；失败返回空数组（由播放器回落顺序循环） */
-  getSimilarTracks?: (seed: MusicInfo) => Promise<RawPlatformTrack[]>;
+  getSimilarTracks?: (seed: MusicInfo, limit?: number) => Promise<RawPlatformTrack[]>;
 }
 
 /** 所有外部直链统一经同源代理，消除 Mixed Content / 防盗链 / CORS / MIME 不确定性 */
@@ -89,6 +92,7 @@ const NativeAudio = registerPlugin<{
   /** 一次性替换原生播放列表里「当前曲目之后」的全部预置项（后台自动过渡，不依赖 WebView） */
   setNextItems: (o: {
     items: Array<{ key: string; url: string; title?: string; artist?: string; artwork?: string }>;
+    expectedKey?: string;
   }) => Promise<unknown>;
   /** 单曲循环交给原生 REPEAT_MODE_ONE，JS 被冻结也能继续循环 */
   setRepeatOne: (o: { enabled: boolean }) => Promise<unknown>;
@@ -163,9 +167,21 @@ export function usePlayer(deps: PlayerDeps) {
   const playbackRateRef = useRef(1);
   const [playMode, setPlayMode] = useState<PlayMode>("order");
   const [quality, setQuality] = useState<QualityKey>("320k");
-  const [queue, setQueue] = useState<RawPlatformTrack[]>([]);
+  const [queue, setQueueState] = useState<RawPlatformTrack[]>([]);
   const [lyrics, setLyrics] = useState<LyricLine[]>([]);
+  /** 歌词实际来源（跨平台回退时 UI 标注用；null 表示未知/未加载） */
+  const [lyricSource, setLyricSource] = useState<LyricSourceId | null>(null);
   const [failure, setFailure] = useState<(AppError & { raw?: unknown }) | null>(null);
+  /**
+   * 最近一次失败（不会被自动跳歌清掉）。
+   *
+   * 为什么需要：单曲失败会自动跳下一首，而跳歌会 `setFailure(null)`，
+   * 于是「详情」入口在几百毫秒内就消失，用户根本来不及点，诊断信息等于白收集。
+   * 这份记录保留到下一次成功播放，保证失败原因随时可查。
+   */
+  const [lastFailure, setLastFailure] = useState<(AppError & { trackLabel?: string }) | null>(null);
+  /** 本次播放是否由「重试」触发（成功后给一次性正反馈） */
+  const retryingRef = useRef(false);
   /** 无感换源阶段，供播放器轻量反馈与真机验收观测。 */
   const [recoveryState, setRecoveryState] = useState<"idle" | "recovering" | "failed">("idle");
   const [failedKeys, setFailedKeys] = useState<Set<string>>(new Set());
@@ -264,10 +280,25 @@ export function usePlayer(deps: PlayerDeps) {
   /** 冷启动续播位置：原生侧推迟到用户点播放时才装载，先记在这里 */
   const resumeSecondsRef = useRef(0);
   const historyReloadRef = useRef(deps.onHistoryRecorded);
+  const queueRevisionRef = useRef(0);
+  const nativeConfigurationRef = useRef<{ revision: number; policy: string } | null>(null);
+  const queueNeedsClearRef = useRef(false);
+
+  // Update the authoritative queue immediately: an older resolver can finish before React's next effect.
+  const setQueue = useCallback<Dispatch<SetStateAction<RawPlatformTrack[]>>>((update) => {
+    const next = typeof update === "function" ? update(queueRef.current) : update;
+    if (next === queueRef.current) return;
+    queueRef.current = next;
+    queueRevisionRef.current += 1;
+    prefetchTokenRef.current += 1;
+    setQueueState(next);
+    if (isAppRuntime) appLocalStore.setQueue(next);
+  }, []);
 
   useEffect(() => {
     if (isAppRuntime) { try { setQueue((current) => current.length ? current : appLocalStore.queue()); } catch {} }
-  }, []);
+    // setQueue 是 useState 的 setter，标识稳定，加入依赖不会改变执行次数
+  }, [setQueue]);
 
   useEffect(() => {
     if (!isAppRuntime) return;
@@ -407,7 +438,6 @@ export function usePlayer(deps: PlayerDeps) {
 
   useEffect(() => {
     playbackRateRef.current = playbackRate;
-    queueRef.current = queue;
     modeRef.current = playMode;
     infoRef.current = currentTrack;
     qualityRef.current = quality;
@@ -456,6 +486,11 @@ export function usePlayer(deps: PlayerDeps) {
 
   /* ---------------- 解析/播放失败：自动跳过下一首 ---------------- */
   const autoSkipOnFailure = useCallback((info: MusicInfo | null, reason: string): boolean => {
+    // 网络已断开时连跳没有意义：每一首都会因为同样的原因失败
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      depsRef.current.notify("err", globalFailureMessage("global"));
+      return false;
+    }
     const list = queueRef.current.length ? queueRef.current : depsRef.current.getFallbackList();
     // 上限同时受「队列长度」与「AUTO_SKIP_LIMIT」约束，杜绝死循环
     const limit = Math.min(AUTO_SKIP_LIMIT, Math.max(list.length, 1));
@@ -1035,94 +1070,68 @@ export function usePlayer(deps: PlayerDeps) {
     const res = await catalogService.lyric(info, sourceId);
     if (infoRef.current?.id !== info.id) return; // 已切歌，丢弃过期响应
     setLyrics(res.ok ? attachCharTimings(mergeLyrics(res.data.lyric, res.data.tlyric), res.data.yrc) : []);
+    // 跨平台歌词来源：标注「歌词来自 QQ/酷狗」，让用户理解为什么这个平台有词
+    setLyricSource(res.ok ? (res.data.source ?? null) : null);
   }, []);
 
   /* ---------------- 预解析下一批（移动端后台连播） ---------------- */
   const preResolveNextTrack = useCallback(() => {
-    const list = queueRef.current.length ? queueRef.current : depsRef.current.getFallbackList();
-    if (!list.length) return;
-    const cur = infoRef.current;
-    if (!cur) return;
-    const idx = list.findIndex((t) => t.id === cur.id && t.platformId === cur.platform);
-    if (idx < 0) return;
-
-    /**
-     * 预置序列由纯函数按播放模式决定（单曲循环 / 订单末首续播返回空）。
-     * 决策语义由 nativeQueue.test.mjs 钉死。
-     */
-    const chain = pickNativeNextIndices(
-      {
-        mode: modeRef.current,
-        index: idx,
-        length: list.length,
-        autoContinue: depsRef.current.shouldAutoContinue?.() !== false,
-      },
-      nativePrefetchDepth(document.visibilityState)
-    );
-
-    // 每次预置都先清掉旧序列再按新决策重建：播放模式/队列可能已变
+    if (!isAppRuntime || !infoRef.current) return;
     const token = ++prefetchTokenRef.current;
-    if (!isAppRuntime) return;
-
-    const d = depsRef.current;
-    const strategy = d.getStrategy();
-    const sourceId = d.getSourceId();
-
-    /**
-     * 先串行解析完全部目标，再一次性替换原生预置队列。
-     *
-     * 旧实现是「先 clearNext 再逐首解析+追加」：解析要打网络，深度越大窗口越长，
-     * 这期间原生手里一首缓冲都没有，当前曲目恰好播完就直接停住 ——
-     * 恰好落在换曲边界时就是用户看到的「突然不播了」。
-     * 现在解析期间旧缓冲原样保留，替换是一次桥调用，空窗期可忽略。
-     */
-    void (async () => {
-      const items: Array<{ key: string; url: string; title?: string; artist?: string; artwork?: string }> = [];
-      for (const nextIdx of chain) {
-        if (prefetchTokenRef.current !== token) return;
-        const nextRaw = list[nextIdx];
-        if (!nextRaw) continue;
-        const nextInfo = toMusicInfo(nextRaw);
-        const cacheKey = `${nextInfo.platform}:${nextInfo.id}:${qualityRef.current}:${strategy}:${sourceId ?? "auto"}`;
-
-        let data: ResolvedAudioResult | null = null;
+    const readSnapshot = (): NativePrefetchSnapshot => {
+      const d = depsRef.current;
+      const cur = infoRef.current;
+      return {
+        queue: queueRef.current,
+        currentKey: cur ? trackKey(cur.platform, cur.id) : "",
+        mode: modeRef.current,
+        autoContinue: d.shouldAutoContinue?.() !== false,
+        depth: nativePrefetchDepth(document.visibilityState),
+        quality: qualityRef.current,
+        strategy: d.getStrategy(),
+        sourceId: d.getSourceId(),
+        publicFallback: d.getPublicFallback(),
+      };
+    };
+    const snapshot = readSnapshot();
+    void runNativePrefetch(snapshot, {
+      current: readSnapshot,
+      cancelled: () => prefetchTokenRef.current !== token,
+      resolve: async (raw, state) => {
+        const info = toMusicInfo(raw);
+        const cacheKey = `${info.platform}:${info.id}:${state.quality}:${state.strategy}:${state.sourceId ?? "auto"}`;
         const cached = RESOLVE_CACHE.get(cacheKey);
-        if (cached && cached.expires > Date.now()) {
-          data = cached.data;
-        } else {
-          const res = await resolveService
-            .resolve({
-              musicInfo: nextInfo,
-              sourceId: strategy === "single" ? sourceId : null,
-              sourceMode: strategy,
-              quality: qualityRef.current,
-              publicFallback: d.getPublicFallback(),
-            })
-            .catch(() => null);
-          if (!res || !res.ok || !res.data) continue; // 这一首解析失败，跳过它继续预置后面的
+        let data = cached && cached.expires > Date.now() ? cached.data : null;
+        if (!data) {
+          const res = await resolveService.resolve({
+            musicInfo: info,
+            sourceId: state.strategy === "single" ? state.sourceId : null,
+            sourceMode: state.strategy,
+            quality: state.quality as QualityKey,
+            publicFallback: state.publicFallback,
+          });
+          if (!res.ok || !res.data) return null;
           data = res.data;
           RESOLVE_CACHE.set(cacheKey, { expires: Date.now() + 600_000, data });
         }
-
-        if (prefetchTokenRef.current !== token) return;
-        // 解析期间用户可能已切歌：只在仍是同一首时才预置
-        const now = infoRef.current;
-        if (!now || now.id !== cur.id || now.platform !== cur.platform) return;
-
-        items.push({
-          key: trackKey(nextRaw.platformId, nextRaw.id),
-          url: data.url,
-          title: nextInfo.name,
-          artist: nextInfo.artist,
-          artwork: nextRaw.picUrl || "",
-        });
-      }
-
-      if (prefetchTokenRef.current !== token) return;
-      const now = infoRef.current;
-      if (!now || now.id !== cur.id || now.platform !== cur.platform) return;
-      await NativeAudio.setNextItems({ items }).catch(() => {});
-    })();
+        return { key: trackKey(raw.platformId, raw.id), url: toPlayable(data.url), title: info.name, artist: info.artist, artwork: raw.picUrl || "" };
+      },
+      similar: (raw, limit) => depsRef.current.getSimilarTracks?.(toMusicInfo(raw), limit) ?? Promise.resolve([]),
+      commit: async (items, additions) => {
+        // No await between the final snapshot check and publishing keys for advanced events.
+        if (additions.length) {
+          const next = [...queueRef.current, ...additions];
+          queueRef.current = next;
+          setQueueState(next);
+          appLocalStore.setQueue(next);
+        }
+        await NativeAudio.setNextItems({ items, expectedKey: snapshot.currentKey });
+      },
+      report: ({ reason, count }) => {
+        if (reason === "applied") console.info(`[native-prefetch] queued=${count}`);
+        else console.warn(`[native-prefetch] ${reason}`);
+      },
+    });
   }, []);
 
   /**
@@ -1163,7 +1172,7 @@ export function usePlayer(deps: PlayerDeps) {
   const play = useCallback(
     async (raw: RawPlatformTrack, opts: { addToQueue?: boolean; resumeAt?: number } = {}) => {
       const token = ++tokenRef.current;
-      const info = toMusicInfo(raw);
+      let info = toMusicInfo(raw);
       const d = depsRef.current;
 
       // 冷启动续播：只有在调用方显式要求时才拉起进度，普通点播一律从头
@@ -1197,6 +1206,27 @@ export function usePlayer(deps: PlayerDeps) {
       // 仍处于手势窗口内，静音音频可以合法自动播放；一旦 await 过就会丢窗口。
       if (keepAliveEnabledRef.current) startKeepAliveRef.current();
 
+      /**
+       * 元数据补全。
+       *
+       * 缺时长会让「体积↔时长」防错播校验静默跳过，缺歌手会让跨平台换源的
+       * 一票否决失效 —— 两者都是「解析能过但可能播错」的隐患。
+       * 只在确有缺失时回查一次（网易云有 song/detail），只补空字段。
+       * 放在保活启动之后：保活必须在用户手势的调用栈内完成。
+       */
+      if (!auditTrack(raw).ok) {
+        const ensured = await ensurePlayableTrack(raw);
+        if (ensured.track !== raw) {
+          raw = ensured.track;
+          info = toMusicInfo(raw);
+          rawRef.current = raw;
+          infoRef.current = info;
+          setCurrentTrack(info);
+          setDuration(info.duration);
+        }
+        if (token !== tokenRef.current) return;
+      }
+
       const strategy = d.getStrategy();
       const cacheKey=`${info.platform}:${info.id}:${qualityRef.current}:${strategy}:${sourceId??"auto"}`;
       const cached=RESOLVE_CACHE.get(cacheKey);
@@ -1216,18 +1246,39 @@ export function usePlayer(deps: PlayerDeps) {
 
       const key = trackKey(raw.platformId, raw.id);
       if (!res.ok || !res.data) {
+        // 重试也失败：清掉标记，避免下一次普通播放误报「已重新解析」
+        retryingRef.current = false;
         setResolved(null);
-        setFailure(res.error ?? toAppError("解析失败"));
+        const err = res.error ?? toAppError("解析失败");
+        setFailure(err);
+        // 同时留一份不会被跳歌清掉的记录，供「一键诊断」随时打开
+        setLastFailure({ ...err, trackLabel: `${info.name} - ${info.artist}` });
         setIsPlaying(false);
-        setFailedKeys((prev) => new Set(prev).add(key));
         const reason = res.error?.title ?? "解析失败";
-        d.notify("err", reason);
-        // 解析失败的歌曲自动跳过，不再让用户手动一首首点
-        autoSkipOnFailure(info, reason);
+        const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+        const kind = classifyFailure(res.error, { offline });
+        if (shouldAutoSkip(kind)) {
+          setFailedKeys((prev) => new Set(prev).add(key));
+          d.notify("err", reason);
+          // 解析失败的歌曲自动跳过，不再让用户手动一首首点
+          autoSkipOnFailure(info, reason);
+        } else {
+          // 全局故障：不是这首歌的问题，连跳只会让整队列空转。
+          // 停在当前曲目，保留可重试的失败态。
+          autoSkipRef.current = 0;
+          d.notify("err", globalFailureMessage(kind));
+        }
         return;
       }
 
       setResolved(res.data);
+      // 成功播放即清除上一次失败记录（避免用户看到过时的诊断入口）
+      setLastFailure(null);
+      // 若是「重试」触发的这次播放，给一句正反馈
+      if (retryingRef.current) {
+        retryingRef.current = false;
+        d.notify("ok", `已重新解析并播放《${info.name}》`);
+      }
       setFailedKeys((prev) => {
         if (!prev.has(key)) return prev;
         const next = new Set(prev);
@@ -1250,10 +1301,30 @@ export function usePlayer(deps: PlayerDeps) {
       // 彻底消除移动端因后台异步等待过长导致被系统杀掉播放会话的问题！
       preResolveNextTrack();
     },
-    [loadLyrics, playUrl, autoSkipOnFailure, preResolveNextTrack]
+    [loadLyrics, playUrl, autoSkipOnFailure, preResolveNextTrack, setQueue]
   );
 
   /* ---------------- 传输控制 ---------------- */
+  /**
+   * 重试当前曲目。
+   *
+   * 失败后用户的第一诉求是「再试一次」，而不是先看诊断面板。
+   * 这里清掉该曲目的解析缓存（否则会命中原失败链路的结果），
+   * 再重新走一遍解析。
+   */
+  const retryCurrent = useCallback(() => {
+    const raw = rawRef.current;
+    if (!raw) return;
+    // 清掉所有音质/策略维度的缓存条目，确保真正重新解析
+    for (const key of [...RESOLVE_CACHE.keys()]) {
+      if (key.startsWith(`${raw.platformId}:${raw.id}:`)) RESOLVE_CACHE.delete(key);
+    }
+    setFailure(null);
+    // 标记这是「重试」：成功后要给出正反馈，否则用户不知道刚才那次有没有生效
+    retryingRef.current = true;
+    void play(raw, { addToQueue: false });
+  }, [play]);
+
   const toggle = useCallback(() => {
     if (isAppRuntime) {
       // 冷启动恢复只还原了曲目，原生 ExoPlayer 尚未 load；首次点击播放必须重新解析并装载。
@@ -1432,7 +1503,7 @@ export function usePlayer(deps: PlayerDeps) {
       }
       void play(list[next], { addToQueue: false });
     },
-    [play]
+    [play, setQueue]
   );
 
   useEffect(() => {
@@ -1734,7 +1805,7 @@ export function usePlayer(deps: PlayerDeps) {
       if (isAppRuntime) appLocalStore.setQueue(next);
     }
     return removed;
-  }, [queue]);
+  }, [queue, setQueue]);
 
   return {
     // 状态
@@ -1751,7 +1822,13 @@ export function usePlayer(deps: PlayerDeps) {
     quality,
     queue,
     lyrics,
+    /** 歌词来源（"qq" / "kugou" / "netease-lookup" 表示跨平台取词） */
+    lyricSource,
     failure,
+    /** 最近一次失败（跳歌后仍保留，供「一键诊断」随时查看） */
+    lastFailure,
+    /** 重试当前曲目（清解析缓存后重新解析） */
+    retryCurrent,
     recoveryState,
     failedKeys,
     audioRef,

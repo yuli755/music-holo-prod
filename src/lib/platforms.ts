@@ -24,18 +24,26 @@ export interface PlatformMeta {
   /** LX 自定义源中的源 key：wy 网易云 / tx QQ / kg 酷狗 / kw 酷我 / mg 咪咕 */
   lxKey: string | null;
   color: string;
+  /**
+   * 同色但走 CSS 变量：仅用于「把平台色当文字色 / 浅底色」的场景。
+   *
+   * 平台色是饱和品牌色，放在深色底上当文字只有 2.6:1（例如网易云的 #c20c0c）。
+   * 定义在 globals.css 里，深色主题下自动提亮一档；
+   * 而「白字 + 平台色底」的徽标仍用 color（背景不需要提亮）。
+   */
+  cssColor: string;
   /** 是否已接入真实公开目录（搜索 / 榜单）。未接入时只作为音源解析平台，不提供目录 */
   catalog: boolean;
 }
 
 export const PLATFORMS: PlatformMeta[] = [
-  { id: "netease", name: "网易云音乐", short: "网易云", lxKey: "wy", color: "#c20c0c", catalog: true },
-  { id: "qq", name: "QQ音乐", short: "QQ", lxKey: "tx", color: "#31c27c", catalog: true },
-  { id: "kugou", name: "酷狗音乐", short: "酷狗", lxKey: "kg", color: "#2f80ed", catalog: true },
-  { id: "kuwo", name: "酷我音乐", short: "酷我", lxKey: "kw", color: "#e8a317", catalog: true },
-  { id: "migu", name: "咪咕音乐", short: "咪咕", lxKey: "mg", color: "#ff6a00", catalog: false },
-  { id: "bilibili", name: "哔哩哔哩", short: "B站", lxKey: null, color: "#fb7299", catalog: false },
-  { id: "qs", name: "汽水音乐", short: "汽水", lxKey: "qs", color: "#8a2be2", catalog: false },
+  { id: "netease", name: "网易云音乐", short: "网易云", lxKey: "wy", color: "#c20c0c", cssColor: "var(--holo-plat-netease, #c20c0c)", catalog: true },
+  { id: "qq", name: "QQ音乐", short: "QQ", lxKey: "tx", color: "#31c27c", cssColor: "var(--holo-plat-qq, #31c27c)", catalog: true },
+  { id: "kugou", name: "酷狗音乐", short: "酷狗", lxKey: "kg", color: "#2f80ed", cssColor: "var(--holo-plat-kugou, #2f80ed)", catalog: true },
+  { id: "kuwo", name: "酷我音乐", short: "酷我", lxKey: "kw", color: "#e8a317", cssColor: "var(--holo-plat-kuwo, #e8a317)", catalog: true },
+  { id: "migu", name: "咪咕音乐", short: "咪咕", lxKey: "mg", color: "#ff6a00", cssColor: "var(--holo-plat-migu, #ff6a00)", catalog: false },
+  { id: "bilibili", name: "哔哩哔哩", short: "B站", lxKey: null, color: "#fb7299", cssColor: "var(--holo-plat-bilibili, #fb7299)", catalog: false },
+  { id: "qs", name: "汽水音乐", short: "汽水", lxKey: "qs", color: "#8a2be2", cssColor: "var(--holo-plat-qs, #8a2be2)", catalog: false },
 ];
 
 export const PLATFORM_MAP = PLATFORMS.reduce((acc, p) => {

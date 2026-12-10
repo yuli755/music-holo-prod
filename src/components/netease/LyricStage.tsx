@@ -91,6 +91,11 @@ interface LyricStageProps {
   actualQuality?: string | null;
   /** 解析引擎 */
   engine?: string | null;
+  /**
+   * 歌词来源。跨平台回退时可能是 "qq" / "kugou" / "netease-lookup"，
+   * 需要在 UI 上标注 —— 否则用户会疑惑「网易云的歌怎么是酷狗的歌词」。
+   */
+  lyricSource?: "own" | "qq" | "kugou" | "netease-lookup" | null;
   isFav: boolean;
   onTogglePlay: () => void;
   onPrev: () => void;
@@ -159,8 +164,8 @@ export default function LyricStage(props: LyricStageProps) {
     isPlaying,
     isResolving,
     sourceName,
-    isFav,
-    onTogglePlay,
+    lyricSource,
+    isFav,    onTogglePlay,
     onPrev,
     onNext,
     onSeek,
@@ -429,8 +434,12 @@ export default function LyricStage(props: LyricStageProps) {
         else onClose();
         return;
       }
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (e.code === "Space" && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
+      const el = e.target as HTMLElement | null;
+      const tag = el?.tagName;
+      // 与 page.tsx 同一规则：焦点在控件上时，Space 是「激活按钮」，
+      // 舞台的「空格 = 播放/暂停」不能把它吞掉（否则舞台里的收藏、关闭等按钮键盘按不动）。
+      const inControl = !!el?.closest('button, a[href], [role="button"], [contenteditable="true"]');
+      if (e.code === "Space" && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT" && !inControl) {
         e.preventDefault();
         // 阻止外层全局快捷键同时触发导致两次 toggle（播放变暂停又瞬间恢复播放）
         e.stopImmediatePropagation();
@@ -793,7 +802,7 @@ export default function LyricStage(props: LyricStageProps) {
                   >
                     <p.Icon className="h-3.5 w-3.5" />
                     {badge && (
-                      <span className="absolute -right-1 -top-1 min-w-[15px] rounded-full bg-[#c20c0c] px-1 text-center text-[8px] font-bold leading-[14px] text-white shadow ring-1 ring-black/25">
+                      <span className="absolute -right-1 -top-1 min-w-[15px] rounded-full bg-[var(--holo-red)] px-1 text-center text-[8px] font-bold leading-[14px] text-white shadow ring-1 ring-black/25">
                         {commentCount > 9999 ? `${Math.floor(commentCount / 10000)}w+` : commentCount > 999 ? "999+" : commentCount}
                       </span>
                     )}
@@ -1033,7 +1042,15 @@ export default function LyricStage(props: LyricStageProps) {
               aria-label="打开歌词详情"
             >
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[11px] font-semibold text-white/90">正在播放</span>
+                <span className="flex items-center gap-1.5">
+                  <span className="block truncate text-[11px] font-semibold text-white/90">正在播放</span>
+                  {/* 跨平台歌词标注：本平台歌词不标注，避免噪音 */}
+                  {lyricSource === "qq" || lyricSource === "kugou" || lyricSource === "netease-lookup" ? (
+                    <span className="shrink-0 rounded-full border border-white/25 bg-white/10 px-1.5 py-[1px] text-[9px] font-medium text-white/80">
+                      歌词来自 {lyricSource === "qq" ? "QQ音乐" : lyricSource === "kugou" ? "酷狗" : "网易云匹配"}
+                    </span>
+                  ) : null}
+                </span>
                 <span className="block truncate text-sm font-bold text-white">{activeIndex >= 0 ? lyrics[activeIndex]?.text : "等待歌词…"}</span>
               </span>
             </button>
@@ -1054,7 +1071,17 @@ export default function LyricStage(props: LyricStageProps) {
                 </HoloErrorBoundary>
               </div>
             ) : (
-              <div
+              <>
+                {/* 歌词详情层的来源标注：用户在详情层停留时间最长，
+                    更需要知道词是不是来自别的平台 */}
+                {lyricSource === "qq" || lyricSource === "kugou" || lyricSource === "netease-lookup" ? (
+                  <div className="relative z-10 mb-1 flex justify-end px-1">
+                    <span className="rounded-full border border-white/20 bg-black/25 px-2 py-0.5 text-[9px] font-medium text-white/75 backdrop-blur-sm">
+                      歌词来自 {lyricSource === "qq" ? "QQ音乐" : lyricSource === "kugou" ? "酷狗" : "网易云匹配"}
+                    </span>
+                  </div>
+                ) : null}
+                <div
                 ref={scrollRef}
                 onClick={(e) => {
                   if (e.target === e.currentTarget) onTogglePlay();
@@ -1149,6 +1176,7 @@ export default function LyricStage(props: LyricStageProps) {
                   })
                 )}
               </div>
+                </>
             )}
           </div>
         )}

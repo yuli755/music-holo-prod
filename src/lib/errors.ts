@@ -116,6 +116,21 @@ export interface AppError {
   title: string;
   tone: ErrorMeta["tone"];
   suggestions: string[];
+  /**
+   * 解析过程中每条通道的尝试记录（仅解析失败时有）。
+   *
+   * 这是「一键诊断」的数据基础：用户点播放失败后能直接看到
+   * 试过哪些音源/通道、各自怎么失败的，而不需要他描述现象。
+   */
+  attempts?: Array<{
+    sourceName: string;
+    quality?: string | null;
+    success: boolean;
+    error?: string;
+    ms?: number;
+  }>;
+  /** 跨平台匹配结果（匹配到哪首、或为什么没匹配） */
+  matchNote?: string;
 }
 
 /** 从任意 message 推断错误码（服务端与客户端共用的唯一推断逻辑） */

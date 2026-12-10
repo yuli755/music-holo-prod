@@ -153,9 +153,9 @@ function GroupLabel({
 }) {
   return (
     <div className="mb-2 flex items-center gap-2">
-      <Icon className="h-3.5 w-3.5 text-[#8d91a2]" />
-      <span className="text-[12px] font-semibold text-[#4a4d61]">{title}</span>
-      {desc && <span className="hidden text-[10px] text-[#a6a9b8] sm:inline">· {desc}</span>}
+      <Icon className="h-3.5 w-3.5 text-[var(--holo-text-subtle)]" />
+      <span className="text-[12px] font-semibold text-[var(--holo-text-strong)]">{title}</span>
+      {desc && <span className="hidden text-[10px] text-[var(--holo-text-subtle)] sm:inline">· {desc}</span>}
     </div>
   );
 }
@@ -186,8 +186,8 @@ function IconChip({
       aria-pressed={active}
       className={`flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11.5px] transition ${
         active
-          ? "border-[var(--holo-red)] bg-[color-mix(in_srgb,var(--holo-red)_9%,white)] font-bold text-[var(--holo-red)] shadow-2xs"
-          : "border-[#e4e6ef] bg-white text-[#6b6f83] hover:border-[#ccd0df] hover:text-[#2d3045]"
+          ? "border-[var(--holo-red)] bg-[var(--holo-tint-9)] font-bold text-[var(--holo-red)] shadow-2xs"
+          : "border-[var(--holo-border)] bg-[var(--holo-surface)] text-[var(--holo-text-muted)] hover:border-[var(--holo-border)] hover:text-[var(--holo-text-strong)]"
       }`}
     >
       <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -227,13 +227,13 @@ function IconToggle({
       onClick={() => onChange(!on)}
       className={`flex h-8 items-center gap-1.5 rounded-lg border px-2 text-[11px] transition ${
         on
-          ? "border-[var(--holo-red)] bg-[color-mix(in_srgb,var(--holo-red)_9%,white)] font-semibold text-[var(--holo-red)]"
-          : "border-[#e4e6ef] text-[#8d91a2] hover:border-[#cdd1e0]"
+          ? "border-[var(--holo-red)] bg-[var(--holo-tint-9)] font-semibold text-[var(--holo-red)]"
+          : "border-[var(--holo-border)] text-[var(--holo-text-subtle)] hover:border-[var(--holo-border)]"
       }`}
     >
       <Icon className="h-3.5 w-3.5 shrink-0" />
       <span className="hidden md:inline">{label}</span>
-      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${on ? "bg-[var(--holo-red)]" : "bg-[#c8ccd9]"}`} />
+      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${on ? "bg-[var(--holo-red)]" : "bg-[var(--holo-surface-hover)]"}`} />
     </button>
   );
 }
@@ -277,8 +277,8 @@ function OverlayLyricToggle({
 
       {/* 小窗只有开着才有意义：关着时把定制项收起来，避免一排点了没反应的按钮 */}
       {value.overlayLyric && (
-        <div className="mt-2 w-full space-y-2.5 rounded-xl border border-[#eaecf3] bg-[#fafbfd] p-2.5">
-          <p className="flex items-center gap-1.5 text-[10px] text-[#9a9dad]">
+        <div className="mt-2 w-full space-y-2.5 rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface-sunken)] p-2.5">
+          <p className="flex items-center gap-1.5 text-[10px] text-[var(--holo-text-subtle)]">
             <AppWindow className="h-3 w-3" />
             桌面小窗样式（小窗上点一下出工具条，⚙ 里可直接改配色/字号/透明度；
             刚开窗会自动演示一次。改动实时同步回这里，位置也会被记住）
@@ -287,8 +287,8 @@ function OverlayLyricToggle({
           {/* 不透明度 */}
           <div>
             <div className="mb-1 flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-[#565a6d]">不透明度</span>
-              <span className="font-mono text-[10px] text-[#8b8fa3]">{value.overlayAlpha ?? 100}%</span>
+              <span className="text-[11px] font-semibold text-[var(--holo-text-muted)]">不透明度</span>
+              <span className="font-mono text-[10px] text-[var(--holo-text-subtle)]">{value.overlayAlpha ?? 100}%</span>
             </div>
             <input
               type="range"
@@ -297,10 +297,10 @@ function OverlayLyricToggle({
               step={5}
               value={value.overlayAlpha ?? 100}
               onChange={(e) => onChange("overlayAlpha", Number(e.target.value))}
-              className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[#dfe2ec] accent-[var(--holo-red)]"
+              className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[var(--holo-surface-hover)] accent-[var(--holo-red)]"
               aria-label="桌面小窗不透明度"
             />
-            <p className="mt-1 text-[9.5px] leading-relaxed text-[#a0a3b1]">
+            <p className="mt-1 text-[9.5px] leading-relaxed text-[var(--holo-text-subtle)]">
               调低让小窗更不碍眼；最低 20%，再低就看不清了。
               不想回 App 也能改：小窗工具条 ⚙ 设置里有同款滑块，拖完这里会跟着动
             </p>
@@ -308,7 +308,7 @@ function OverlayLyricToggle({
 
           {/* 背景底衬 */}
           <div>
-            <span className="mb-1 block text-[11px] font-semibold text-[#565a6d]">背景底衬</span>
+            <span className="mb-1 block text-[11px] font-semibold text-[var(--holo-text-muted)]">背景底衬</span>
             <div className="flex flex-wrap gap-1.5">
               {([
                 { v: 0 as const, label: "无底色", hint: "最干净，深色壁纸上好看" },
@@ -324,8 +324,8 @@ function OverlayLyricToggle({
                     title={opt.hint}
                     className={`rounded-full border px-2.5 py-1 text-[10.5px] transition ${
                       active
-                        ? "border-[var(--holo-red)] bg-[color-mix(in_srgb,var(--holo-red)_8%,white)] font-bold text-[var(--holo-red)]"
-                        : "border-[#e4e6ef] bg-white text-[#6b6f83] hover:border-[#cdd1e0]"
+                        ? "border-[var(--holo-red)] bg-[var(--holo-tint-8)] font-bold text-[var(--holo-red)]"
+                        : "border-[var(--holo-border)] bg-[var(--holo-surface)] text-[var(--holo-text-muted)] hover:border-[var(--holo-border)]"
                     }`}
                   >
                     {opt.label}
@@ -344,8 +344,8 @@ function OverlayLyricToggle({
               className="mt-0.5 h-3.5 w-3.5 accent-[var(--holo-red)]"
             />
             <span className="min-w-0">
-              <span className="block text-[11px] font-semibold text-[#565a6d]">锁定位置</span>
-              <span className="block text-[9.5px] leading-relaxed text-[#a0a3b1]">
+              <span className="block text-[11px] font-semibold text-[var(--holo-text-muted)]">锁定位置</span>
+              <span className="block text-[9.5px] leading-relaxed text-[var(--holo-text-subtle)]">
                 开着时拖动无效，且触摸直接穿透到下面的应用 —— 不会挡住微信/桌面的操作
                 （网易云桌面歌词同样用「外部命令解锁」）。要重新解锁请回这里取消勾选
               </span>
@@ -361,10 +361,10 @@ function OverlayLyricToggle({
               className="mt-0.5 h-3.5 w-3.5 accent-[var(--holo-red)]"
             />
             <span className="min-w-0">
-              <span className="block text-[11px] font-semibold text-[#565a6d]">
+              <span className="block text-[11px] font-semibold text-[var(--holo-text-muted)]">
                 小窗播放控制
               </span>
-              <span className="block text-[9.5px] leading-relaxed text-[#a0a3b1]">
+              <span className="block text-[9.5px] leading-relaxed text-[var(--holo-text-subtle)]">
                 开启后小窗底部常驻一排「上一首 / 播放暂停 / 下一首」等按钮
                 （关着时轻点小窗也会浮现，包括 ⚙ 设置）。
                 对标网易云桌面歌词的切歌按钮，在别的应用里也能直接切歌。
@@ -406,8 +406,8 @@ function FontChip({
       aria-pressed={active}
       className={`flex h-9 items-center gap-1.5 rounded-lg border px-2.5 transition ${
         active
-          ? "border-[var(--holo-red)] bg-[color-mix(in_srgb,var(--holo-red)_9%,white)] text-[var(--holo-red)]"
-          : "border-[#e4e6ef] bg-white text-[#6b6f83] hover:border-[#ccd0df]"
+          ? "border-[var(--holo-red)] bg-[var(--holo-tint-9)] text-[var(--holo-red)]"
+          : "border-[var(--holo-border)] bg-[var(--holo-surface)] text-[var(--holo-text-muted)] hover:border-[var(--holo-border)]"
       }`}
     >
       <span className="text-[15px] font-bold leading-none" style={{ fontFamily: family }}>
@@ -443,33 +443,33 @@ function SectionFold({
 }) {
   const Icon = icon;
   return (
-    <div className="overflow-hidden rounded-xl border border-[#e8eaf2] bg-white shadow-[0_1px_3px_rgba(30,32,60,0.04)]">
+    <div className="overflow-hidden rounded-xl border border-[var(--holo-border)] bg-[var(--holo-surface)] shadow-[0_1px_3px_rgba(30,32,60,0.04)]">
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="flex w-full items-center gap-2.5 px-3.5 py-3 text-left transition hover:bg-[#f8f9fd]"
+        className="flex w-full items-center gap-2.5 px-3.5 py-3 text-left transition hover:bg-[var(--holo-surface-sunken)]"
       >
         <span
           className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors ${
             open
-              ? "bg-[color-mix(in_srgb,var(--holo-red)_10%,white)] text-[var(--holo-red)]"
-              : "bg-[#f2f3fa] text-[#7a7e93]"
+              ? "bg-[var(--holo-tint-10)] text-[var(--holo-red)]"
+              : "bg-[var(--holo-surface-hover)] text-[var(--holo-text-subtle)]"
           }`}
         >
           <Icon className="h-4 w-4" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[12.5px] font-bold text-[#3a3d52]">{title}</span>
-          <span className="block truncate text-[10.5px] text-[#9195a8]">{desc}</span>
+          <span className="block text-[12.5px] font-bold text-[var(--holo-text-strong)]">{title}</span>
+          <span className="block truncate text-[10.5px] text-[var(--holo-text-subtle)]">{desc}</span>
         </span>
         <ChevronDown
-          className={`h-4 w-4 shrink-0 text-[#a6a9b8] transition-transform duration-300 ${
+          className={`h-4 w-4 shrink-0 text-[var(--holo-text-subtle)] transition-transform duration-300 ${
             open ? "rotate-180" : ""
           }`}
         />
       </button>
-      {open && <div className="space-y-4 border-t border-[#f1f2f8] px-3.5 pb-4 pt-3.5">{children}</div>}
+      {open && <div className="space-y-4 border-t border-[var(--holo-border)] px-3.5 pb-4 pt-3.5">{children}</div>}
     </div>
   );
 }
@@ -528,7 +528,7 @@ export function FloatingLyricConfig({
   const crossSummary = crossParts.length ? crossParts.join(" · ") : "全关（切走就看不到歌词了）";
 
   return (
-    <div className="space-y-3 border-b border-[#f1f2f8] px-4 py-4">
+    <div className="space-y-3 border-b border-[var(--holo-border)] px-4 py-4">
       {/* 高频：长什么样 */}
       <SectionFold icon={Palette} title="外观 · 排版配色" desc={lookSummary} open={fold.look} onToggle={() => toggleFold("look")}>
       {/* 排版模式 */}
@@ -582,7 +582,7 @@ export function FloatingLyricConfig({
                 aria-label={style.label}
                 aria-pressed={active}
                 className={`flex h-8 w-8 items-center justify-center rounded-lg border transition ${
-                  active ? "border-[var(--holo-red)] bg-[color-mix(in_srgb,var(--holo-red)_7%,white)]" : "border-[#e4e6ef] hover:border-[#cdd1e0]"
+                  active ? "border-[var(--holo-red)] bg-[var(--holo-tint-7)]" : "border-[var(--holo-border)] hover:border-[var(--holo-border)]"
                 }`}
               >
                 <span
@@ -620,7 +620,7 @@ export function FloatingLyricConfig({
             <button
               type="button"
               onClick={() => onChange("fontSize", Math.max(14, value.fontSize - 2))}
-              className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#f2f3fa] text-[#6b6f83] transition hover:bg-[#e7e9f4]"
+              className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--holo-surface-hover)] text-[var(--holo-text-muted)] transition hover:bg-[var(--holo-surface-hover)]"
               title="减小字号"
               aria-label="减小字号"
             >
@@ -633,19 +633,19 @@ export function FloatingLyricConfig({
               step={2}
               value={value.fontSize}
               onChange={(e) => onChange("fontSize", Number(e.target.value))}
-              className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full bg-[#e4e6ef] accent-[var(--holo-red)]"
+              className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full bg-[var(--holo-surface-hover)] accent-[var(--holo-red)]"
               aria-label={`字号 ${value.fontSize} 像素`}
             />
             <button
               type="button"
               onClick={() => onChange("fontSize", Math.min(36, value.fontSize + 2))}
-              className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#f2f3fa] text-[#6b6f83] transition hover:bg-[#e7e9f4]"
+              className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--holo-surface-hover)] text-[var(--holo-text-muted)] transition hover:bg-[var(--holo-surface-hover)]"
               title="增大字号"
               aria-label="增大字号"
             >
               <Plus className="h-3.5 w-3.5" />
             </button>
-            <span className="w-9 shrink-0 text-right font-mono text-[10px] text-[#8d91a2]">{value.fontSize}px</span>
+            <span className="w-9 shrink-0 text-right font-mono text-[10px] text-[var(--holo-text-subtle)]">{value.fontSize}px</span>
           </div>
         </div>
 
@@ -659,10 +659,10 @@ export function FloatingLyricConfig({
               step={0.05}
               value={value.opacity}
               onChange={(e) => onChange("opacity", Number(e.target.value))}
-              className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full bg-[#e4e6ef] accent-[var(--holo-red)]"
+              className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full bg-[var(--holo-surface-hover)] accent-[var(--holo-red)]"
               aria-label="背景不透明度，0 为完全透明"
             />
-            <span className="w-14 shrink-0 text-right font-mono text-[10px] text-[#8d91a2]">
+            <span className="w-14 shrink-0 text-right font-mono text-[10px] text-[var(--holo-text-subtle)]">
               {value.opacity === 0 ? "纯透" : `${Math.round(value.opacity * 100)}%`}
             </span>
           </div>
@@ -773,7 +773,7 @@ export function FloatingLyricConfig({
           <OverlayLyricToggle value={value} onChange={onChange} />
         </div>
         {/* 常驻影响说明（网易云做法：把「关掉会怎样」直接写在面板里，不藏进悬停） */}
-        <ul className="mt-1.5 space-y-0.5 text-[10px] leading-relaxed text-[#9a9dae]">
+        <ul className="mt-1.5 space-y-0.5 text-[10px] leading-relaxed text-[var(--holo-text-subtle)]">
           <li>· 关闭「后台小窗」：切到微信后歌词只在通知栏/锁屏可见，屏幕上方不再悬浮</li>
           <li>· 关闭「锁屏歌词」：系统媒体控件退化成普通播放条，息屏看不到歌词</li>
           <li>· 关闭「后台保活」：息屏约 1–2 分钟后可能被系统冻结，音乐与歌词一起停</li>
@@ -790,7 +790,7 @@ export function FloatingLyricConfig({
         <div className="space-y-2.5">
           {/* 媒体通知歌词行数 */}
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11.5px] text-[#6b6f83]">锁屏歌词行数</span>
+            <span className="text-[11.5px] text-[var(--holo-text-muted)]">锁屏歌词行数</span>
             {([1, 2] as const).map((n) => (
               <button
                 key={n}
@@ -805,21 +805,21 @@ export function FloatingLyricConfig({
                 aria-pressed={value.mediaLyricLines === n}
                 className={`h-8 rounded-lg border px-2.5 text-[11.5px] transition ${
                   value.mediaLyricLines === n
-                    ? "border-[var(--holo-red)] bg-[color-mix(in_srgb,var(--holo-red)_9%,white)] font-bold text-[var(--holo-red)]"
-                    : "border-[#e4e6ef] text-[#6b6f83] hover:border-[#ccd0df]"
+                    ? "border-[var(--holo-red)] bg-[var(--holo-tint-9)] font-bold text-[var(--holo-red)]"
+                    : "border-[var(--holo-border)] text-[var(--holo-text-muted)] hover:border-[var(--holo-border)]"
                 }`}
               >
                 {n} 行
               </button>
             ))}
-            <span className="hidden text-[10px] text-[#a6a9b8] sm:inline">
+            <span className="hidden text-[10px] text-[var(--holo-text-subtle)] sm:inline">
               · 两行会带出下一句，微信聊天时下拉通知栏也能跟上
             </span>
           </div>
 
           {/* 后台自动跳过间隔 */}
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11.5px] text-[#6b6f83]">后台失败跳过</span>
+            <span className="text-[11.5px] text-[var(--holo-text-muted)]">后台失败跳过</span>
             {BACK_KEEP_ALIVE_SKIP_OPTIONS.map((o) => (
               <button
                 key={o.sec}
@@ -830,14 +830,14 @@ export function FloatingLyricConfig({
                 aria-pressed={value.autoSkipSec === o.sec}
                 className={`h-8 rounded-lg border px-2.5 text-[11.5px] transition ${
                   value.autoSkipSec === o.sec
-                    ? "border-[var(--holo-red)] bg-[color-mix(in_srgb,var(--holo-red)_9%,white)] font-bold text-[var(--holo-red)]"
-                    : "border-[#e4e6ef] text-[#6b6f83] hover:border-[#ccd0df]"
+                    ? "border-[var(--holo-red)] bg-[var(--holo-tint-9)] font-bold text-[var(--holo-red)]"
+                    : "border-[var(--holo-border)] text-[var(--holo-text-muted)] hover:border-[var(--holo-border)]"
                 }`}
               >
                 {o.label}
               </button>
             ))}
-            <span className="hidden text-[10px] text-[#a6a9b8] sm:inline">
+            <span className="hidden text-[10px] text-[var(--holo-text-subtle)] sm:inline">
               · 页面被系统冻结时定时器会被立即触发，不节流会让整队列在你看不见时静默空转
             </span>
           </div>
@@ -930,7 +930,7 @@ export function LyricStageConfig({
     { id: "off" as const, label: "静", icon: Minus, hint: "零循环动画（含粒子/3D），只保留切换过渡" },
   ];
   return (
-    <div className="space-y-4 border-b border-[#f1f2f8] px-4 py-4">
+    <div className="space-y-4 border-b border-[var(--holo-border)] px-4 py-4">
       <div>
         <GroupLabel
           icon={Palette}
@@ -941,8 +941,8 @@ export function LyricStageConfig({
           {SCENE_LIBRARY_GROUPS.map((group) => (
             <div key={group.categoryName}>
               <div className="mb-1 flex items-center gap-1.5">
-                <span className="text-[10px] font-bold text-[#4a4d61]">{group.categoryName}</span>
-                <span className="text-[9px] text-[#a6a9b8]">· {group.categoryHint}</span>
+                <span className="text-[10px] font-bold text-[var(--holo-text-strong)]">{group.categoryName}</span>
+                <span className="text-[9px] text-[var(--holo-text-subtle)]">· {group.categoryHint}</span>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {group.items.map((s) => (
@@ -1007,17 +1007,17 @@ export function LyricStageConfig({
                 aria-pressed={Math.abs(animSpeed - o.v) < 0.01}
                 className={`flex h-7 items-center rounded-lg border px-2.5 text-[11px] font-semibold transition ${
                   Math.abs(animSpeed - o.v) < 0.01
-                    ? "border-[var(--holo-red)] bg-[color-mix(in_srgb,var(--holo-red)_9%,white)] text-[var(--holo-red)]"
-                    : "border-[#e4e6ef] text-[#6b6f83] hover:border-[#cdd1e0]"
+                    ? "border-[var(--holo-red)] bg-[var(--holo-tint-9)] text-[var(--holo-red)]"
+                    : "border-[var(--holo-border)] text-[var(--holo-text-muted)] hover:border-[var(--holo-border)]"
                 }`}
               >
                 {o.label}
               </button>
             ))}
-            <span className="text-[10px] text-[#a6a9b8]">动效速度：循环动画 / 3D 转速统一倍率（微档再自动放慢）</span>
+            <span className="text-[10px] text-[var(--holo-text-subtle)]">动效速度：循环动画 / 3D 转速统一倍率（微档再自动放慢）</span>
           </div>
         </div>
-        <p className="mt-1.5 text-[10px] leading-relaxed text-[#a6a9b8]">
+        <p className="mt-1.5 text-[10px] leading-relaxed text-[var(--holo-text-subtle)]">
           场景同时作用于全屏歌词页、悬浮卡片与文档小窗；左视觉由场景自带（星轨全息 → 3D 声核 / 深空星云 → 星河 / 暖金磁带 → 黑胶），不再单独配置。
           舞台的歌词配色与字体默认跟随场景，也可在下方「歌词配色 / 歌词字体」永久自选。
           {scene === "auto"
@@ -1060,8 +1060,8 @@ export function LyricStageConfig({
               aria-pressed={lyricColorKey === "scene"}
               className={`flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-semibold transition ${
                 lyricColorKey === "scene"
-                  ? "border-[var(--holo-red)] bg-[color-mix(in_srgb,var(--holo-red)_9%,white)] text-[var(--holo-red)]"
-                  : "border-[#e4e6ef] text-[#6b6f83] hover:border-[#cdd1e0]"
+                  ? "border-[var(--holo-red)] bg-[var(--holo-tint-9)] text-[var(--holo-red)]"
+                  : "border-[var(--holo-border)] text-[var(--holo-text-muted)] hover:border-[var(--holo-border)]"
               }`}
             >
               <span
@@ -1084,7 +1084,7 @@ export function LyricStageConfig({
                 aria-label={`歌词配色 ${FLOATING_COLOR_STYLES[k].label}`}
                 aria-pressed={lyricColorKey === k}
                 className={`h-9 w-9 rounded-lg border transition ${
-                  lyricColorKey === k ? "border-[var(--holo-red)] ring-2 ring-[color-mix(in_srgb,var(--holo-red)_35%,transparent)]" : "border-[#e4e6ef] hover:border-[#cdd1e0]"
+                  lyricColorKey === k ? "border-[var(--holo-red)] ring-2 ring-[color-mix(in_srgb,var(--holo-red)_35%,transparent)]" : "border-[var(--holo-border)] hover:border-[var(--holo-border)]"
                 }`}
               >
                 <span
@@ -1126,7 +1126,7 @@ export function LyricStageConfig({
             <button
               type="button"
               onClick={() => bgFileRef.current?.click()}
-              className="flex h-7 items-center gap-1 rounded-lg border border-[#e4e6ef] px-2.5 text-[11px] font-semibold text-[#6b6f83] transition hover:border-[#cdd1e0]"
+              className="flex h-7 items-center gap-1 rounded-lg border border-[var(--holo-border)] px-2.5 text-[11px] font-semibold text-[var(--holo-text-muted)] transition hover:border-[var(--holo-border)]"
               title="选择本地图片作为歌词背景（建议横图）"
             >
               <ImagePlus className="h-3.5 w-3.5" />
@@ -1149,7 +1149,7 @@ export function LyricStageConfig({
                 <button
                   type="button"
                   onClick={() => onBgImage("")}
-                  className="flex h-7 items-center gap-1 rounded-lg border border-[#e4e6ef] px-2.5 text-[11px] font-semibold text-[#6b6f83] transition hover:border-[#e08c8c] hover:text-[var(--holo-red)]"
+                  className="flex h-7 items-center gap-1 rounded-lg border border-[var(--holo-border)] px-2.5 text-[11px] font-semibold text-[var(--holo-text-muted)] transition hover:border-[var(--holo-red)]/45 hover:text-[var(--holo-red)]"
                   title="移除自定义背景图，恢复场景默认背景"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -1157,7 +1157,7 @@ export function LyricStageConfig({
                 </button>
               </>
             ) : (
-              <span className="text-[10px] text-[#a6a9b8]">未设置 · 舞台使用当前场景默认背景</span>
+              <span className="text-[10px] text-[var(--holo-text-subtle)]">未设置 · 舞台使用当前场景默认背景</span>
             )}
           </div>
         </div>
@@ -1175,8 +1175,8 @@ export function LyricStageConfig({
               aria-pressed={lyricSize === i}
               className={`flex h-8 w-8 items-center justify-center rounded-lg border text-[13px] font-bold transition ${
                 lyricSize === i
-                  ? "border-[var(--holo-red)] bg-[color-mix(in_srgb,var(--holo-red)_9%,white)] text-[var(--holo-red)]"
-                  : "border-[#e4e6ef] text-[#8d91a2] hover:border-[#cdd1e0]"
+                  ? "border-[var(--holo-red)] bg-[var(--holo-tint-9)] text-[var(--holo-red)]"
+                  : "border-[var(--holo-border)] text-[var(--holo-text-subtle)] hover:border-[var(--holo-border)]"
               }`}
               style={{ fontSize: `${12 + i * 3}px` }}
             >
@@ -1213,7 +1213,7 @@ export function LyricStageConfig({
             label="随歌曲波动"
             hint="当前句随真实频谱律动（低频缩放 / 中频光晕 / 高频提亮）"
           />
-          <span className="text-[10px] text-[#a6a9b8]">歌词海报：歌词页右上角「导出」按钮 → 当前句 + 场景配色 1080×1440 分享图，本地生成 PNG</span>
+          <span className="text-[10px] text-[var(--holo-text-subtle)]">歌词海报：歌词页右上角「导出」按钮 → 当前句 + 场景配色 1080×1440 分享图，本地生成 PNG</span>
         </div>
       </div>
     </div>

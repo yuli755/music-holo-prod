@@ -21,5 +21,11 @@ export async function resolve(specifier, context, nextResolve) {
     const hit = candidates.find((candidate) => existsSync(candidate));
     if (hit) return { url: pathToFileURL(hit).href, shortCircuit: true };
   }
+  if (specifier.startsWith(".") && context.parentURL) {
+    const base = fileURLToPath(new URL(specifier, context.parentURL));
+    for (const candidate of [`${base}.ts`, path.join(base, "index.ts")]) {
+      if (existsSync(candidate)) return { url: pathToFileURL(candidate).href, shortCircuit: true };
+    }
+  }
   return nextResolve(specifier, context);
 }

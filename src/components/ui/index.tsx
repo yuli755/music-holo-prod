@@ -348,8 +348,8 @@ export function Toast({
   text: string;
 }) {
   const map = {
-    ok: { cls: "bg-emerald-600", Icon: CheckCircle2 },
-    err: { cls: "bg-[var(--holo-red)]", Icon: XCircle },
+    ok: { cls: "bg-emerald-700", Icon: CheckCircle2 },
+    err: { cls: "bg-[var(--holo-fill)]", Icon: XCircle },
     info: { cls: "bg-[#2f3246]", Icon: Info },
   } as const;
   const { cls, Icon } = map[tone];

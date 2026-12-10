@@ -40,16 +40,24 @@ await input.click();
 await input.fill('海阔天空');
 await page.waitForTimeout(300);
 await input.press('Enter');
-await page.waitForTimeout(10000);
+// 轮询到列表真正渲染出可点击行，而不是固定 sleep 后取一次 DOM。
+// 旧实现固定等 10s：若此刻仍停在「正在连接平台目录…」骨架，会读到 rows=0 造成偶发假失败
+// （实测复跑即绿，属采样时机问题而非产品缺陷）。窄屏行根节点是 div、宽屏是 li，两个都算。
+let search = { t: '', rows: 0 };
+for (let i = 0; i < 20 && search.rows === 0; i++) {
+  await page.waitForTimeout(1000);
+  search = await page.evaluate(() => ({
+    t: (document.querySelector('main')?.textContent || '').replace(/\s+/g, ' ').slice(0, 80),
+    // 只统计列表行：窄屏行根是 ul.md:hidden 里的 div，宽屏是 div.hidden.md:block 里的 li。
+    // 不能直接查 div.cursor-pointer —— 播放条进度条也是 div，会把「有行」误判成真。
+    rows: document.querySelectorAll('ul.md\\:hidden > div.cursor-pointer, div.hidden.md\\:block ul > li.cursor-pointer').length,
+  }));
+}
 await shot('02-search');
-const search = await page.evaluate(() => ({
-  t: (document.querySelector('main')?.textContent || '').replace(/\s+/g, ' ').slice(0, 80),
-  rows: document.querySelectorAll('li.cursor-pointer').length,
-}));
 check('搜索出结果', /共\s*\d+\s*条/.test(search.t) && search.rows > 0, `${search.t.slice(0, 46)} rows=${search.rows}`);
 
 /* 3 播放（音频用 new Audio() 不挂 DOM，用进度条 aria-valuenow 递增证明在播放） */
-const row = page.locator('li.cursor-pointer, [role="button"][aria-label^="播放 "]').locator('visible=true').first();
+const row = page.locator('ul.md\\:hidden > div.cursor-pointer, div.hidden.md\\:block ul > li.cursor-pointer, [role="button"][aria-label^="播放 "]').locator('visible=true').first();
 await row.click();
 // 平台侧偶发 504 / 首次解析慢：给足起播窗口，分批探测
 let progressA = -1;

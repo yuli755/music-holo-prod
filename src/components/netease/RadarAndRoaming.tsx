@@ -176,7 +176,7 @@ export default function RadarAndRoaming({
               <span className="block truncate text-[9px] text-[var(--holo-text-subtle)]">随机播放收藏与热歌池</span>
             </span>
           </span>
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--holo-red)] text-white shadow-sm transition group-hover:scale-110">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--holo-fill)] text-white shadow-sm transition group-hover:scale-110">
             <Play className="h-3 w-3 fill-current" />
           </span>
         </button>
@@ -234,7 +234,7 @@ export default function RadarAndRoaming({
               <span className="block text-[10px] text-[var(--holo-text-subtle)]">不做选择，让音乐自己走进来</span>
             </span>
           </span>
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--holo-red)] text-white shadow-sm transition group-hover:scale-110">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--holo-fill)] text-white shadow-sm transition group-hover:scale-110">
             <Play className="h-3.5 w-3.5 fill-current" />
           </span>
         </button>

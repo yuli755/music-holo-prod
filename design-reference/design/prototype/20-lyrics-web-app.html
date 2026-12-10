@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Holo · 歌词体验规范（实现基准）</title>
+<link rel="stylesheet" href="proto.css">
+<style>
+:root{--night:#0b0c16;--night2:#121527;--text:#f5f6fb;--sub:rgba(245,246,251,.64);--dim:rgba(245,246,251,.32);--stage:#9872ff;--line2:rgba(255,255,255,.12)}
+body{background:linear-gradient(160deg,#e9ecf6,#f7f8fc 48%,#eeebf8)}
+.wrap{max-width:1400px}
+.kicker{display:inline-flex;align-items:center;gap:7px;margin:2px 0 12px;padding:5px 10px;border-radius:999px;background:#e7f7ef;color:#087b55;font-size:10px;font-weight:800;letter-spacing:.04em}
+.kicker i{width:7px;height:7px;border-radius:50%;background:#10b981}
+.notice{margin:14px 0 0;padding:13px 15px;border:1px solid #f4d28b;border-left:4px solid #f59e0b;border-radius:12px;background:#fffaf0;color:#684d12;font-size:12px;line-height:1.65}
+.notice b{color:#46330d}
+.desktop-frame{width:min(100%,1220px);margin:0 auto;background:#080a13;border:8px solid #10121d;border-radius:22px;padding:8px;box-shadow:0 20px 55px rgba(13,17,35,.28)}
+.desktop-stage{height:690px;border-radius:15px;overflow:hidden;position:relative;display:flex;flex-direction:column;color:var(--text);background:radial-gradient(ellipse at 24% 34%,rgba(100,114,255,.18),transparent 39%),radial-gradient(ellipse at 72% 72%,rgba(152,114,255,.14),transparent 40%),linear-gradient(135deg,#0b0c16,#101225 58%,#0b0d18)}
+.desk-head{height:58px;padding:0 22px;display:flex;align-items:center;gap:16px;border-bottom:1px solid rgba(255,255,255,.08);background:rgba(6,7,13,.46);flex-shrink:0}
+.circle{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);color:#fff;font-size:18px}
+.desk-track{flex:1;min-width:0;text-align:center}.desk-track b{display:block;font-size:14px}.desk-track span{display:block;margin-top:3px;color:var(--sub);font-size:11px}
+.chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line2);border-radius:999px;padding:5px 10px;color:var(--sub);font-size:10px;white-space:nowrap}.chip.active{color:white;background:rgba(255,255,255,.13)}
+.desk-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(280px,.85fr) minmax(420px,1.15fr);gap:28px;padding:30px clamp(20px,4vw,64px)}
+.desk-visual{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0}
+.vinyl{width:min(29vw,310px);aspect-ratio:1;border-radius:50%;position:relative;background:repeating-radial-gradient(circle,#11131b 0 2px,#090a10 3px 4px);box-shadow:0 20px 70px #000b,0 0 65px #9872ff22;animation:turn 24s linear infinite}
+.vinyl:before{content:"";position:absolute;inset:28%;border-radius:50%;background:radial-gradient(circle at 36% 30%,#ffd1dc,#d72454 48%,#6e194e);box-shadow:0 0 38px #d7245444}
+.vinyl:after{content:"";position:absolute;inset:48%;border-radius:50%;background:#0a0b12;border:1px solid #ffffff66}
+@keyframes turn{to{transform:rotate(360deg)}}
+.arm{position:absolute;z-index:2;right:20%;top:16%;width:132px;height:190px;border-top:7px solid #c4c8d1;transform:rotate(24deg);transform-origin:top right;border-radius:6px}
+.arm:before{content:"";position:absolute;right:-10px;top:-15px;width:28px;height:28px;border-radius:50%;background:#969ba8;border:3px solid #dce0e8}
+.arm:after{content:"";position:absolute;left:-6px;bottom:-1px;width:26px;height:34px;border-radius:5px;background:#a4a9b3;transform:rotate(-24deg)}
+.visual-meta{text-align:center;margin-top:25px}.visual-meta b{font-size:16px}.visual-meta span{display:block;margin-top:5px;color:var(--sub);font-size:11px}
+.visual-switch{display:flex;gap:5px;margin-top:20px;padding:4px;background:#ffffff10;border:1px solid #ffffff12;border-radius:999px}.visual-switch span{padding:7px 10px;color:var(--sub);font-size:10px;border-radius:999px}.visual-switch span.on{background:#ffffff20;color:#fff}
+.desk-lyrics{min-height:0;display:flex;flex-direction:column;border:1px solid rgba(255,255,255,.08);border-radius:20px;background:rgba(4,6,14,.16);overflow:hidden}
+.lyric-head{display:flex;align-items:center;gap:8px;padding:14px 18px;border-bottom:1px solid #ffffff0c;font-size:11px;color:var(--sub)}.lyric-head strong{color:white;font-size:13px}.lyric-head .spacer{flex:1}.source{color:#e9e5ff;border:1px solid #ffffff24;background:#ffffff0b;border-radius:999px;padding:4px 9px;font-size:9px;white-space:nowrap}
+.lines{flex:1;min-height:0;overflow:auto;padding:50px clamp(20px,4vw,60px);mask-image:linear-gradient(transparent,black 13%,black 87%,transparent);text-align:center}
+.line{margin:17px 0;color:rgba(255,255,255,.34);font-size:15px;line-height:1.7;cursor:pointer}.line.far{color:rgba(255,255,255,.17);font-size:13px}.line.current{color:#fff;font-size:24px;font-weight:800;text-shadow:0 0 20px #9872ff99}.line.current small{display:block;margin-top:8px;color:rgba(255,255,255,.76);font-size:13px;font-weight:500;text-shadow:none}.lyric-note{padding:8px 14px;border-top:1px solid #ffffff0c;color:var(--dim);font-size:9px;text-align:center}
+.desk-footer{padding:15px 7% 19px;border-top:1px solid #ffffff16;background:#05060ab0}.seek{display:flex;align-items:center;gap:12px;color:var(--sub);font:11px ui-monospace,monospace}.seekbar{height:5px;flex:1;border-radius:9px;background:#ffffff24;position:relative}.seekbar i{display:block;height:100%;width:37%;border-radius:9px;background:linear-gradient(90deg,#8a74ff,#42d9ff)}.controls{display:flex;align-items:center;justify-content:center;gap:24px;margin-top:15px}.controls span{display:grid;place-items:center;width:40px;height:40px;color:#ffffffb8}.controls .play{width:52px;height:52px;border-radius:50%;background:#c20c0c;color:#fff;font-size:20px}.quality-row{text-align:center;margin-top:10px;color:#ffffff78;font-size:9px}
+.phone.dark .screen{background:#090a12;color:#fff}
+.mobile-stage{height:100%;display:flex;flex-direction:column;background:radial-gradient(ellipse at 45% 45%,#263052 0,transparent 58%),linear-gradient(145deg,#080a14,#111326 70%,#0b0c16);color:#fff}
+.m-head{height:76px;display:flex;align-items:center;gap:8px;padding:27px 12px 4px;flex-shrink:0}.m-title{flex:1;min-width:0;text-align:center}.m-title b,.m-title span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.m-title b{font-size:12px}.m-title span{margin-top:3px;color:var(--sub);font-size:9px}
+.m-player{height:35%;min-height:160px;max-height:250px;position:relative;display:flex;align-items:center;justify-content:center;flex-shrink:0}.m-disc{height:min(48vw,190px);aspect-ratio:1;border-radius:50%;background:repeating-radial-gradient(circle,#171923 0 2px,#08090f 3px 4px);box-shadow:0 0 44px #9872ff33;position:relative}.m-disc:after{content:"";position:absolute;inset:30%;border-radius:50%;background:linear-gradient(145deg,#f5b7c4,#d11d4b,#68184e)}
+.m-view{position:absolute;bottom:8px;display:flex;gap:4px;padding:3px;border-radius:999px;background:#ffffff12}.m-view span{padding:5px 8px;font-size:8px;color:#ffffff88;border-radius:999px}.m-view .on{color:#fff;background:#ffffff25}
+.m-lyrics{flex:1;min-height:0;overflow:auto;margin:0 9px 8px;padding:8px 8px 18px;border-radius:17px;background:#06071045;border:1px solid #ffffff0c}.m-lyrics .lines{padding:14px 8px;mask-image:linear-gradient(transparent,black 10%,black 90%,transparent)}.m-lyrics .line{font-size:12px;margin:11px 0}.m-lyrics .line.current{font-size:18px}.m-lyrics .line.current small{font-size:10px;margin-top:4px}
+.m-controls{padding:7px 14px calc(10px + env(safe-area-inset-bottom));background:#07080dbb;border-top:1px solid #ffffff18;flex-shrink:0}.m-controls .controls{gap:12px;margin-top:7px}.m-controls .controls span{width:34px;height:34px;font-size:16px}.m-controls .controls .play{width:49px;height:49px}.m-controls .seek{gap:7px;font-size:9px}.m-controls .seekbar{height:4px}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:12px}.state-card{background:#fff;border:1px solid #e8eaf1;border-radius:14px;padding:14px 15px;box-shadow:var(--shadow)}.state-card h3{font-size:12px;margin:0 0 7px}.state-card p{font-size:10.5px;line-height:1.6;color:var(--ink-3);margin:0}.state-card .tag{display:inline-flex;margin-bottom:7px;border-radius:999px;padding:3px 7px;background:#f0edff;color:#6245b8;font-size:9px;font-weight:800}.state-card.error{border-color:#f4c5cf}.state-card.error .tag{background:#fff0f3;color:#aa3450}.state-card.warn{border-color:#f2dfb5}.state-card.warn .tag{background:#fff8e6;color:#926300}
+.settings-layout{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;align-items:start}.setting-mock{background:#fff;border-radius:18px;box-shadow:var(--shadow);overflow:hidden;border:1px solid #e9eaf1}.setting-hd{padding:15px 16px;border-bottom:1px solid #eef0f6}.setting-hd b{font-size:14px}.setting-hd span{display:block;margin-top:4px;color:var(--ink-4);font-size:10px}.setting-row{display:flex;align-items:center;gap:10px;padding:11px 15px;border-bottom:1px solid #f0f1f5;font-size:10.5px}.setting-row:last-child{border-bottom:0}.setting-row .fill{flex:1}.setting-row b{display:block;font-size:11px}.setting-row small{display:block;color:var(--ink-4);margin-top:3px;font-size:9px;line-height:1.4}.switch-mini{width:31px;height:18px;border-radius:99px;background:#c20c0c;position:relative;flex-shrink:0}.switch-mini:after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:white}.choices{display:flex;flex-wrap:wrap;gap:4px}.choices i{font-style:normal;border-radius:999px;background:#f0f1f6;padding:4px 7px;color:#62677a;font-size:9px}.choices i.on{background:#c20c0c;color:#fff}
+.template-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.template{padding:10px;background:#fff;border:1px solid #e8eaf1;border-radius:14px;box-shadow:var(--shadow)}.template .poster{height:205px;border-radius:9px;padding:13px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;background:radial-gradient(circle at 22% 20%,#ffae92,transparent 44%),linear-gradient(145deg,#d45188,#514fbe)}.template.min .poster{color:#eee;background:#11131a;border:1px solid #ffffff26}.template.retro .poster{color:#473522;background:linear-gradient(145deg,#f3e5ca,#d7bd92)}.poster .brand{font-size:8px;letter-spacing:.2em;opacity:.7}.poster .quote{font-family:serif;font-size:13px;font-weight:700;line-height:1.7}.poster .meta{font-size:8px;opacity:.74}.template b{display:block;font-size:10px;margin:8px 1px 3px}.template small{display:block;color:var(--ink-4);font-size:9px;line-height:1.5}
+.env-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:12px}.env{border-radius:14px;padding:15px;background:#131522;color:#fff;min-height:155px;box-shadow:var(--shadow)}.env h3{margin:0 0 8px;font-size:12px}.env p{margin:0;color:#ffffffa8;font-size:10px;line-height:1.65}.env .env-pill{display:inline-block;border:1px solid #ffffff30;border-radius:999px;padding:4px 8px;margin-top:10px;font-size:9px;color:#fff}
+.spec-table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:var(--shadow);font-size:10.5px}.spec-table th,.spec-table td{padding:9px 11px;text-align:left;border-bottom:1px solid #eceef4;vertical-align:top;line-height:1.5}.spec-table th{background:#f0f1f7;color:#555b70;font-size:9.5px}.spec-table tr:last-child td{border-bottom:0}.pri{display:inline-flex;border-radius:5px;padding:2px 5px;background:#fde8ed;color:#ac304b;font-size:8px;font-weight:800}.pri.p1{background:#fff4d9;color:#866000}.pri.p2{background:#e7f3ff;color:#28639a}
+.interaction-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}.interaction-list article{padding:12px;border-radius:12px;border:1px solid #e7e9f0;background:#fff}.interaction-list b{display:block;font-size:10.5px}.interaction-list p{margin:5px 0 0;font-size:9.5px;line-height:1.6;color:var(--ink-3)}
+@media(max-width:760px){.desktop-frame{padding:5px;border-width:5px}.desktop-stage{height:auto;min-height:700px}.desk-head{padding:0 10px}.desk-main{grid-template-columns:1fr;gap:12px;padding:14px}.desk-visual{display:none}.desk-lyrics{min-height:510px}.desk-footer{padding-left:14px;padding-right:14px}.lines{padding:32px 16px}.arm{display:none}}
+@media(prefers-reduced-motion:reduce){.vinyl{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="kicker"><i></i>实现基准 · 2026-12-08</span>
+  <h1>歌词体验规范 · Web / 移动端 / Android</h1>
+  <p class="lead">此页是歌词相关交互的唯一当前原型依据：桌面双栏、窄屏上下分区、Android 歌词详情层，以及歌词四态、设置归属、海报三模板、系统歌词四条路径。页面结构、状态、设置字段和系统能力以当前实现为准；早期视觉稿与第三方复刻稿已在 2026-12-09 去重时移除，视觉细节以本页为准。</p>
+  <div class="notice"><b>设计边界：</b>Web 桌面端为播放视觉 + 歌词/评论同屏；窄屏 Web 采用播放器视觉在上、可滚动歌词在下；Android App 采用“播放器层 → 歌词详情层”。歌词内容为空时统一称“暂时没有可用歌词”，当前服务无法可靠区分纯音乐和歌词源缺失。</div>
+
+  <div class="section-title">P0 · 桌面 Web：播放器视觉与歌词同屏</div>
+  <p class="section-note">参考 1280–1440px 桌面窗口。左侧唱片/封面/场景视觉，右侧歌词或评论；顶部来源标签仅在跨平台回退时出现。</p>
+  <div class="desktop-frame">
+    <div class="desktop-stage">
+      <header class="desk-head">
+        <span class="circle" aria-label="收起">⌄</span>
+        <div class="desk-track"><b>晴天</b><span>周杰伦 · 叶惠美</span></div>
+        <span class="chip active">◎ 黑胶唱片</span><span class="chip">▧ 封面</span><span class="chip">☷ 单栏歌词</span>
+        <span class="chip">⋯ 操作</span><span class="chip">⚙ 歌词设置</span>
+      </header>
+      <main class="desk-main">
+        <section class="desk-visual" aria-label="播放器视觉">
+          <div class="vinyl"></div><div class="arm"></div>
+          <div class="visual-meta"><b>晴天</b><span>周杰伦 · 叶惠美</span></div>
+          <div class="visual-switch"><span class="on">黑胶</span><span>封面</span><span>单栏歌词</span></div>
+        </section>
+        <section class="desk-lyrics" aria-label="歌词详情">
+          <div class="lyric-head"><strong>歌词</strong><span>·</span><span>评论 12,486</span><span class="spacer"></span><span class="source">歌词来自 QQ 音乐</span></div>
+          <div class="lines" tabindex="0" aria-label="可滚动歌词；点选句子跳转到对应时间">
+            <p class="line far">作词：周杰伦</p>
+            <p class="line">从前从前 有个人爱你很久</p>
+            <p class="line">但偏偏 风渐渐 把距离吹得好远</p>
+            <p class="line current">好不容易 又能再多爱一天<small>终于看开 爱回不来</small></p>
+            <p class="line">故事的小黄花</p><p class="line">从出生那年就飘着</p>
+          </div>
+          <div class="lyric-note">点击任意歌词句跳转播放 · 播放时当前句自动跟随居中 · 译文按“歌词设置”开关显示</div>
+        </section>
+      </main>
+      <footer class="desk-footer">
+        <div class="seek"><span>01:23</span><span class="seekbar"><i></i></span><span>04:29</span></div>
+        <div class="controls"><span title="播放模式">⇄</span><span title="收藏">♡</span><span title="上一首">|◀</span><span class="play" title="播放或暂停">Ⅱ</span><span title="下一首">▶|</span><span title="播放列表">☷</span></div>
+        <div class="quality-row">无损 FLAC · 进度条支持拖动定位 · 键盘方向键微调进度</div>
+      </footer>
+    </div>
+  </div>
+
+  <div class="section-title">P0 · 窄屏 Web 与 Android App：结构不同，歌词能力一致</div>
+  <p class="section-note">窄屏 Web 保留舞台与歌词同屏的上下组合。Android App 进入歌词详情后，左侧播放器视觉让位给歌词。</p>
+  <div class="grid">
+    <div>
+      <div class="phone dark"><div class="notch"></div><div class="screen">
+        <div class="mobile-stage">
+          <header class="m-head"><span class="circle">⌄</span><div class="m-title"><b>晴天</b><span>周杰伦 · 叶惠美</span></div><span class="circle">⋯</span></header>
+          <div class="m-player"><div class="m-disc"></div><div class="m-view"><span class="on">黑胶</span><span>封面</span><span>歌词</span></div></div>
+          <section class="m-lyrics"><div class="lyric-head"><strong>歌词</strong><span>评论</span><span class="spacer"></span><span class="source">QQ 音乐歌词</span></div><div class="lines"><p class="line">但偏偏 风渐渐 把距离吹得好远</p><p class="line current">好不容易 又能再多爱一天<small>终于看开 爱回不来</small></p><p class="line">故事的小黄花</p><p class="line">从出生那年就飘着</p></div></section>
+          <footer class="m-controls"><div class="seek"><span>01:23</span><span class="seekbar"><i></i></span><span>04:29</span></div><div class="controls"><span>⇄</span><span>♡</span><span>|◀</span><span class="play">Ⅱ</span><span>▶|</span><span>☷</span></div></footer>
+        </div>
+      </div></div>
+      <div class="ph-label">窄屏 Web · 播放视觉 + 歌词</div><div class="ph-note">上下分区；底部含 safe-area；歌词面板独立滚动</div>
+    </div>
+    <div>
+      <div class="phone dark"><div class="notch"></div><div class="screen">
+        <div class="mobile-stage">
+          <header class="m-head"><span class="circle">‹</span><div class="m-title"><b>歌词详情</b><span>晴天 · 周杰伦</span></div><span class="circle">⋯</span></header>
+          <section class="m-lyrics" style="margin-top:7px"><div class="lyric-head"><strong>歌词</strong><span>评论</span><span class="spacer"></span><span class="source">网易云匹配</span></div><div class="lines"><p class="line far">作词：周杰伦</p><p class="line">从前从前 有个人爱你很久</p><p class="line">但偏偏 风渐渐 把距离吹得好远</p><p class="line current">好不容易 又能再多爱一天<small>终于看开 爱回不来</small></p><p class="line">故事的小黄花</p><p class="line">从出生那年就飘着</p></div></section>
+          <footer class="m-controls"><div class="seek"><span>01:23</span><span class="seekbar"><i></i></span><span>04:29</span></div><div class="controls"><span>⇄</span><span>♡</span><span>|◀</span><span class="play">Ⅱ</span><span>▶|</span><span>☷</span></div></footer>
+        </div>
+      </div></div>
+      <div class="ph-label">Android App · 歌词详情层</div><div class="ph-note">左上返回回播放器层；歌词区占据主画面</div>
+    </div>
+    <div class="state-card"><span class="tag">交互契约</span><h3>切换与播放</h3><p>Web：单栏歌词按钮隐藏左视觉，再点回黑胶；窄屏按内容区循环切换。Android：点播放器区进入歌词详情，返回按钮退回播放器。点歌词句跳转；双击歌词区只触发当前产品定义的播放动作，不把静态参考里的网易云手势直接复制进来。</p></div>
+  </div>
+
+  <div class="section-title">P0 · 歌词数据状态（全端一致）</div>
+  <div class="flow">
+    <article class="state-card"><span class="tag">LOADING</span><h3>正在获取歌词…</h3><p>旋转指示器 + 简短状态文案。歌词请求独立于音频解析；歌曲可继续播放。请求中不显示上一首的歌词来源。</p></article>
+    <article class="state-card"><span class="tag">READY</span><h3>歌词可用</h3><p>来源顺序由服务决定。仅当来源为 QQ、酷狗或网易云匹配时显示来源标识；本平台来源不增加噪音标签。译文按设置显示。<b>LRC 开头的制作信息块（作词 / 作曲 / 编曲 / 制作人 …）必须过滤掉</b>，否则播放前段显示的是制作名单而不是歌词。</p></article>
+    <article class="state-card warn"><span class="tag">EMPTY</span><h3>暂时没有可用歌词</h3><p>显示“已尝试可用歌词来源；这不一定表示歌曲是纯音乐。”当前数据服务不能区分纯音乐和未匹配到歌词。</p></article>
+    <article class="state-card error"><span class="tag">ERROR</span><h3>歌词获取失败</h3><p>说明歌曲仍可继续播放；提供“重试获取歌词”按钮。不要复用音频解析错误，也不要自动切歌。</p></article>
+  </div>
+
+  <div class="section-title">P1 · 歌词设置：分区按真实设置职责呈现</div>
+  <p class="section-note">舞台视觉和舞台歌词排版在“主题外观”；页面浮层、跨应用歌词与后台显示在“歌词”；音质、播放模式与输出设备在“播放”。</p>
+  <div class="settings-layout">
+    <section class="setting-mock">
+      <header class="setting-hd"><b>设置中心 · 主题外观</b><span>舞台场景总纲 + 歌词字形与阅读效果</span></header>
+      <div class="setting-row"><div class="fill"><b>舞台场景</b><small>自动 / 星轨全息 / 暖金磁带 / 深空星云 / 纯歌词</small></div><span class="choices"><i>自动</i><i class="on">星轨</i><i>磁带</i><i>星云</i><i>纯歌词</i></span></div>
+      <div class="setting-row"><div class="fill"><b>装饰动效</b><small>系统减少动态效果时按静档处理</small></div><span class="choices"><i class="on">动</i><i>微</i><i>静</i></span></div>
+      <div class="setting-row"><div class="fill"><b>动效速度</b></div><span class="choices"><i>慢速</i><i class="on">标准</i><i>快速</i></span></div>
+      <div class="setting-row"><div class="fill"><b>歌词字号</b><small>小 / 标准 / 大 / 特大</small></div><span class="choices"><i>小</i><i>标准</i><i>大</i><i class="on">特大</i></span></div>
+      <div class="setting-row"><div class="fill"><b>双语译文</b><small>有译文时显示在原文下方</small></div><span class="switch-mini"></span></div>
+      <div class="setting-row"><div class="fill"><b>逐字流转</b><small>按逐字时间轴或估算时间逐字点亮</small></div><span class="switch-mini"></span></div>
+      <div class="setting-row"><div class="fill"><b>随歌曲波动</b><small>基于真实频谱的轻微缩放与光晕；静档停用</small></div><span class="switch-mini"></span></div>
+      <div class="setting-row"><div class="fill"><b>字体 / 配色</b><small>跟随场景，或从系统字体栈与色板中自选</small></div><span class="choices"><i>跟随场景</i><i>自选</i></span></div>
+      <div class="setting-row"><div class="fill"><b>自定义歌词背景</b><small>选择本地图片；可启用镜头缓推或清除</small></div><span>上传 ›</span></div>
+    </section>
+    <section class="setting-mock">
+      <header class="setting-hd"><b>设置中心 · 歌词</b><span>页面悬浮歌词与离开前台后的歌词显示方式</span></header>
+      <div class="setting-row"><div class="fill"><b>页面悬浮歌词</b><small>仅网页内容区内展示；Android 跨应用歌词开启时由系统层接管</small></div><span class="switch-mini"></span></div>
+      <div class="setting-row"><div class="fill"><b>排版模式</b><small>行数按歌词内容与个人习惯选择</small></div><span class="choices"><i class="on">单行</i><i>双行</i><i>三行</i><i>译文</i></span></div>
+      <div class="setting-row"><div class="fill"><b>字体、字号、文字配色</b><small>系统字体栈；范围和选项与实际设置控件一致</small></div><span>定制 ›</span></div>
+      <div class="setting-row"><div class="fill"><b>背景材质 / 透明度</b><small>纯透、毛玻璃、深色等；确保壁纸上的文字对比</small></div><span>定制 ›</span></div>
+      <div class="setting-row"><div class="fill"><b>逐字流转 / 滚动跟随 / 景深</b><small>浮窗低频细节可折叠；减少动态效果时应停用动画</small></div><span>定制 ›</span></div>
+      <div class="setting-row"><div class="fill"><b>后台小窗 / 锁屏歌词</b><small>画中画、系统媒体控件各自独立开关</small></div><span class="choices"><i>PiP</i><i class="on">锁屏词 2 行</i></span></div>
+      <div class="setting-row"><div class="fill"><b>跨应用歌词（Android）</b><small>需要系统悬浮窗授权；未授权时点开需说明并可前往设置</small></div><span>需授权</span></div>
+      <div class="setting-row"><div class="fill"><b>后台保活</b><small>系统限制可能影响后台续播；按功能提示说明状态</small></div><span class="switch-mini"></span></div>
+    </section>
+  </div>
+  <div class="notice"><b>配置字段约束：</b>“逐字流转”读写 <code>stageWordFlow</code>；“随歌曲波动”读写 <code>stageLyricWave</code>。两项互相独立。舞台设置入口直达“主题外观”，悬浮歌词设置入口直达“歌词”。</div>
+
+  <div class="section-title">P1 · 歌词海报：三模板与导出边界</div>
+  <p class="section-note">真实导出画布 1080×1440（3:4），本地 Canvas 生成 PNG；当前有全息、极简、复古磁带三种模板。无二维码、无服务端分享步骤。</p>
+  <div class="template-grid">
+    <article class="template"><div class="poster"><span class="brand">MUSIC HOLO</span><span class="quote">从前从前<br>有个人爱你很久<br><br>故事的小黄花</span><span class="meta">晴天 · 周杰伦<br>1080 × 1440 · 全息</span></div><b>全息</b><small>场景渐变、星点、专辑封面与当前歌词上下文。</small></article>
+    <article class="template min"><div class="poster"><span class="brand">L Y R I C S</span><span class="quote">好不容易<br>又能再多爱一天</span><span class="meta">晴天 · 周杰伦<br>1080 × 1440 · 极简</span></div><b>极简</b><small>深色留白、衬线字和细框；不使用浅色极简稿。</small></article>
+    <article class="template retro"><div class="poster"><span class="brand">♪  SIDE A</span><span class="quote">好不容易<br>又能再多爱一天</span><span class="meta">晴天 · 周杰伦<br>1080 × 1440 · 磁带</span></div><b>磁带</b><small>暖纸色、颗粒、虚线框和磁带卷轴。</small></article>
+  </div>
+  <div class="flow" style="margin-top:12px">
+    <article class="state-card"><span class="tag">正常</span><h3>即时预览 → 下载 PNG</h3><p>模板切换即时重绘；下载按钮在绘制期间禁用。分享由操作系统或用户在下载后完成。</p></article>
+    <article class="state-card warn"><span class="tag">降级</span><h3>封面缺失或加载失败</h3><p>使用模板自带的场景底图与占位封面，保持海报完整，不阻断导出。</p></article>
+    <article class="state-card error"><span class="tag">导出异常</span><h3>封面跨域或 Canvas 导出失败</h3><p>提示重试或使用渐变版；不显示无效的“分享二维码”。</p></article>
+  </div>
+
+  <div class="section-title">P1 · 系统歌词能力：环境和权限必须分开</div>
+  <div class="env-grid">
+    <article class="env"><h3>页面内浮窗 · Web</h3><p>浮在当前网页内容上，可拖动；提供布局、字体、材质、透明度等配置。它不会覆盖其他应用窗口。</p><span class="env-pill">浏览器页面范围</span></article>
+    <article class="env"><h3>自动画中画 · 桌面浏览器</h3><p>浏览器支持时切到后台可进入画中画；优先 DOM PiP，不支持时使用兼容回退。不可描述成任意 App 上层悬浮。</p><span class="env-pill">浏览器能力 / 用户设置</span></article>
+    <article class="env"><h3>Android 跨应用悬浮窗</h3><p>原生悬浮窗单独开关。未授权时先说明原因并提供跳转系统授权设置的入口；用户返回后显示已授权或仍未授权。</p><span class="env-pill">Android · 系统权限</span></article>
+    <article class="env"><h3>通知栏与锁屏媒体控件</h3><p>显示曲名、艺人、封面、进度、播放控制和 1/2 行歌词选项。锁屏歌词来自 MediaSession 文本字段，不是桌面悬浮窗。</p><span class="env-pill">系统媒体控件</span></article>
+  </div>
+
+  <div class="section-title">P2 · 实现验收约束</div>
+  <table class="spec-table">
+    <thead><tr><th>优先级</th><th>场景</th><th>界面契约</th><th>行为验收点</th></tr></thead>
+    <tbody>
+      <tr><td><span class="pri">P0</span></td><td>布局</td><td>桌面双栏；窄屏 Web 上下分区；Android 歌词详情单独成层。</td><td>不能把手机原型按比例放大当成桌面 Web 版。</td></tr>
+      <tr><td><span class="pri">P0</span></td><td>加载与空态</td><td>loading / ready / empty / error 四态；empty 不得声称已确认纯音乐。</td><td>切歌后不闪现上一首歌词或来源；歌词失败不阻断音频。</td></tr>
+      <tr><td><span class="pri">P0</span></td><td>歌词导航</td><td>当前句居中；邻句景深；译文仅在存在且设置开启时显示。</td><td>点击任一歌词句跳到其时间；播放位置变化后自动居中。</td></tr>
+      <tr><td><span class="pri">P0</span></td><td>播放控制</td><td>播放模式、收藏、上一首、播放/暂停、下一首、队列；底部安全区。</td><td>进度支持触摸拖动与键盘方向键；控件有可读名称。</td></tr>
+      <tr><td><span class="pri p1">P1</span></td><td>设置</td><td>舞台外观属于主题外观；悬浮和后台歌词属于歌词；播放音质属于播放。</td><td>逐字流转和频谱波动分别读写 stageWordFlow / stageLyricWave。</td></tr>
+      <tr><td><span class="pri p1">P1</span></td><td>海报</td><td>1080×1440；全息 / 极简 / 磁带；导出本地 PNG。</td><td>无封面、长句、译文与导出错误均可理解、可恢复。</td></tr>
+      <tr><td><span class="pri p1">P1</span></td><td>系统能力</td><td>页面浮窗、PiP、Android 悬浮窗、通知/锁屏分别标识。</td><td>权限未授予时给原因与系统授权入口，不显示虚假的“已开启”。</td></tr>
+      <tr><td><span class="pri p2">P2</span></td><td>可访问性</td><td>操作焦点、文本对比度、减少动态效果、读屏语义。</td><td>动效关闭时无循环装饰；底部按钮不被安全区遮挡。</td></tr>
+      <tr><td><span class="pri p2">P2</span></td><td>尺寸与长内容</td><td>桌面最小宽度、窄屏、横屏、长歌名/艺人名、超大字号。</td><td>歌词不被顶栏或底部控制裁切；滚动容器保持独立。</td></tr>
+    </tbody>
+  </table>
+
+  <div class="section-title">P0 · 关键动作 → 反馈</div>
+  <div class="interaction-list">
+    <article><b>点歌词行</b><p>调用 seek 到该行时间；当前高亮和滚动定位随播放进度更新。</p></article>
+    <article><b>进入歌词 / 返回</b><p>Web 纯歌词视图切换左视觉；Android 从播放器层进入歌词详情，再返回播放器层。</p></article>
+    <article><b>打开评论</b><p>歌词与评论切换位于歌词详情顶栏；评论计数加载后显示徽标。</p></article>
+    <article><b>打开歌曲操作</b><p>收藏、分享、音质/音源等通过“更多”面板；小屏不塞满顶栏。</p></article>
+    <article><b>重试歌词</b><p>仅重新请求歌词服务，不重新解析或重启音频；状态按 loading → ready/empty/error 更新。</p></article>
+    <article><b>打开歌词设置</b><p>舞台齿轮直达“主题外观”；悬浮歌词设置直达“歌词”分区。</p></article>
+  </div>
+  <div class="section-title">P2 · 跨屏、尺寸与长内容约束</div>
+  <p class="section-note">实现时必须同时满足下列断点；下表即验收口径，不再另出散图。</p>
+  <table class="spec-table">
+    <thead><tr><th>断点 / 场景</th><th>布局规则</th><th>验收点</th></tr></thead>
+    <tbody>
+      <tr><td>≥1280px 桌面 Web</td><td>左视觉 + 右歌词双栏；内容容器居中限宽（视觉不超过 1180px，歌词栏不超过 640px），两侧留白均衡。</td><td>不留超大空白带；歌词栏不随窗口无限拉宽。</td></tr>
+      <tr><td>1024–1279px 平板 / 小窗</td><td>保持双栏但缩小左视觉（唱片缩放至 0.9），歌词栏最小 420px；不足时自动降为上下分区。</td><td>不出现横向滚动条。</td></tr>
+      <tr><td><1024px 窄屏 Web</td><td>上下分区：播放器视觉约占 35–38vh，歌词区独立滚动，底部控制固定。</td><td>歌词区不被底部控制遮挡；可滚动到首尾行。</td></tr>
+      <tr><td>Android App</td><td>播放器层 → 歌词详情层递进；歌词详情层隐藏左视觉，返回按钮回上一层。</td><td>返回层级正确，不误退到首页。</td></tr>
+      <tr><td>横屏</td><td>按窄屏 Web 的上下分区处理，优先保证歌词可读；不使用竖屏双栏硬塞。</td><td>进度条与歌词均不被裁切。</td></tr>
+      <tr><td>长歌名 / 长艺人名 / 超长歌词句</td><td>顶栏单行省略号；歌词句按容器宽度折行，不横向溢出；译文与原文同宽对齐。</td><td>不出现横向滚动条；折行后当前句仍能完整高亮。</td></tr>
+      <tr><td>超大字号档（特大）</td><td>字号档位只放大当前句与邻句的字号基准，行高与留白同步放大，歌词区保持可滚动。</td><td>特大档下仍能看到当前句与至少一行上下文。</td></tr>
+    </tbody>
+  </table>
+
+  <div class="section-title">P2 · 可访问性与「减少动态效果」</div>
+  <div class="flow">
+    <article class="state-card"><span class="tag">键盘</span><h3>焦点顺序</h3><p>返回 → 视图切换 → 歌词/评论切换 → 歌曲操作 → 歌词滚动区 → 进度条 → 底部播放控制。歌词区可 Tab 进入，行内可聚焦。</p></article>
+    <article class="state-card"><span class="tag">读屏</span><h3>语义与播报</h3><p>歌词容器用 <code>role="region"</code> + 可读名称；状态变化用 <code>aria-live="polite"</code> 播报「正在获取歌词 / 暂无歌词 / 获取失败」；播放键使用 <code>aria-pressed</code> 之外的 <code>aria-label</code>（播放 / 暂停）。</p></article>
+    <article class="state-card"><span class="tag">对比度</span><h3>文字可读</h3><p>当前句与译文在场景背景上保持可读；歌词设置提供纯歌词（近黑）场景作为高对比兜底。装饰层不承载任何信息。</p></article>
+    <article class="state-card"><span class="tag">动效</span><h3>减少动态效果</h3><p>系统开启「减少动态效果」时，动效档按「静」处理：逐字流转与频谱波动停用，3D/粒子不挂载，仅保留必要过渡。</p></article>
+    <article class="state-card"><span class="tag">触控</span><h3>热区与安全区</h3><p>底部控制触控目标 ≥40px，主播放键 ≥56px；底部内边距叠加 <code>env(safe-area-inset-bottom)</code>，三键导航与手势条均不遮挡进度条。</p></article>
+    <article class="state-card"><span class="tag">快捷键</span><h3>键盘播放</h3><p>空格播放 / 暂停；方向键微调进度（±5 秒）。焦点位于按钮、滑块或输入框时，快捷键交还给控件，不得被全局拦截。</p></article>
+  </div>
+
+  <div class="section-title">P2 · 离线与失败边界</div>
+  <table class="spec-table">
+    <thead><tr><th>能力</th><th>在线</th><th>离线</th><th>边界说明</th></tr></thead>
+    <tbody>
+      <tr><td>歌词</td><td>按来源链取词并缓存</td><td>已缓存的歌词可继续显示；未取到过的曲目显示「暂时没有可用歌词」</td><td>歌词失败不阻断音频播放，也不触发跳歌。</td></tr>
+      <tr><td>在线曲目</td><td>按四平台目录检索与解析</td><td>仅目录缓存可见，播放需要重新联网解析</td><td>目录缓存不等于音频已下载，不可显示为「已下载」。</td></tr>
+      <tr><td>本地音乐</td><td>读取设备音频文件</td><td>照常可用</td><td>仅 Android 授权后可用；权限拒绝时给出授权入口，不影响其它功能。</td></tr>
+      <tr><td>歌词海报</td><td>本地 Canvas 生成 PNG</td><td>已加载的歌词仍可生成</td><td>无封面时用模板底图占位，仍可导出。</td></tr>
+      <tr><td>系统歌词</td><td>锁屏 / 通知栏 / 悬浮窗按设置显示</td><td>后台保活与悬浮窗受系统限制，可能被冻结</td><td>保活开启时提示「息屏 1–2 分钟后可能被系统冻结」这类真实影响。</td></tr>
+    </tbody>
+  </table>
+
+  <p class="lead" style="margin-top:24px">本页的页面结构和操作说明用于后续逐项实现。若原型与运行代码发生差异，以本页列明的状态契约为目标，并更新覆盖矩阵记录实现进度。</p>
+</div>
+</body>
+</html>

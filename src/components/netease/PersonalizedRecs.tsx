@@ -114,7 +114,7 @@ export default function PersonalizedRecs({
         </div>
         <button
           onClick={() => onPlay(recs[0], 0)}
-          className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--holo-surface-hover)] px-3.5 py-1.5 text-[11px] font-semibold text-[var(--holo-text-muted)] transition hover:bg-[var(--holo-red)] hover:text-white"
+          className="flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--holo-surface-hover)] px-3.5 py-1.5 text-[11px] font-semibold text-[var(--holo-text-muted)] transition hover:bg-[var(--holo-fill)] hover:text-white"
         >
           <Play className="h-3.5 w-3.5 fill-current" />
           播放
@@ -157,7 +157,7 @@ export default function PersonalizedRecs({
                   ))}
                 </span>
               )}
-              <span className="absolute bottom-1.5 right-1.5 flex h-7 w-7 translate-y-1 items-center justify-center rounded-full bg-[var(--holo-red)] text-white opacity-0 shadow-lg transition duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+              <span className="absolute bottom-1.5 right-1.5 flex h-7 w-7 translate-y-1 items-center justify-center rounded-full bg-[var(--holo-fill)] text-white opacity-0 shadow-lg transition duration-300 group-hover:translate-y-0 group-hover:opacity-100">
                 <Play className="h-3 w-3 fill-current" />
               </span>
               {favorites.some((f) => f.id === t.id && f.platformId === t.platformId) && (

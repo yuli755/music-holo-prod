@@ -86,7 +86,7 @@ const chXinghai = async (musicInfo, songmid, quality) => {
     '&interval=' + encodeURIComponent(interval) +
     '&albumName=' + encodeURIComponent(musicInfo.albumName || '') +
     '&quality=' + encodeURIComponent(quality || '320k');
-  const body = await httpRequest('https://yy.zddyr.top/lx/api/?' + qs, {
+  const body = await httpRequest('https://yy.kxwa.top/lx/api/?' + qs, {
     method: 'GET',
     headers: { 'User-Agent': 'lx-music-desktop' },
     // 真机实测星海常以「连接超时」失败（3 次中 2 次，每次耗尽 12s）。

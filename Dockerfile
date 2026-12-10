@@ -56,6 +56,8 @@ COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
 # （只放行不带查询串的本地路径），于是封面 /api/img?u=... 会被图片
 # 优化器统一拒绝为 400，表现为「歌曲封面全部不显示」。
 COPY --from=builder --chown=nextjs:nodejs /app/next.config.ts ./next.config.ts
+# 管理员密码兜底 CLI：docker exec ... node scripts/reset-admin.mjs <username> <password>
+COPY --from=builder --chown=nextjs:nodejs /app/scripts/reset-admin.mjs ./scripts/reset-admin.mjs
 
 # 预建 Next 缓存目录并交给运行用户：挂载持久卷时可继承正确属主，
 # 让「图片优化结果 + fetch 缓存」跨容器重建存活，显著提升二次加载速度

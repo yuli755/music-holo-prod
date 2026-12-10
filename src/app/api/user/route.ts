@@ -503,7 +503,7 @@ export async function POST(request: Request) {
         .select()
         .from(playlistTracks)
         .where(eq(playlistTracks.playlistId, pid));
-      const target = rows.find((r) => (r.trackData as { id?: string } | null)?.id === tid);
+      const target = rows.find(r => String((r.trackData as { id?: string } | null)?.id) === tid && (!body.platform || r.platform === String(body.platform)));
       if (target) await db.delete(playlistTracks).where(eq(playlistTracks.id, target.id));
       return NextResponse.json({ success: true });
     }

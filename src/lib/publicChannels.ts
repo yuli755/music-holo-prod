@@ -158,7 +158,7 @@ async function tryXinghai(
     albumName: info.album || "",
     quality,
   });
-  const json = await fetchLoose(`https://yy.zddyr.top/lx/api/?${params.toString()}`, {
+  const json = await fetchLoose(`https://yy.kxwa.top/lx/api/?${params.toString()}`, {
     headers: { "User-Agent": "lx-music-desktop" },
   });
   const rawUrl = typeof json?.url === "string" ? json.url.trim() : "";
@@ -306,6 +306,7 @@ export async function resolvePublicDirectLink(
     if (!got) {
       markChannel(outcome.id, false);
       recordDiagnostic({ scope: "channel", op: outcome.id, ok: false, ms: outcome.ms, error: outcome.detail ?? "通道未返回直链" });
+      void fetch("/api/health/events", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpointId: outcome.id, scope: "channel", ok: false, latencyMs: outcome.ms, error: outcome.detail ?? "通道未返回直链" }) }).catch(() => {});
       trace.push({ channel: outcome.name, ok: false, detail: outcome.detail ?? "通道未返回直链" });
       continue;
     }
@@ -333,6 +334,7 @@ export async function resolvePublicDirectLink(
     }
     markChannel(outcome.id, true);
     recordDiagnostic({ scope: "channel", op: outcome.id, ok: true, ms: outcome.ms });
+    void fetch("/api/health/events", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpointId: outcome.id, scope: "channel", ok: true, latencyMs: outcome.ms }) }).catch(() => {});
     trace.push({ channel: outcome.name, ok: true });
     candidates.push({ url: got.url, channel: got.channel, quality: got.quality });
     if (!first) first = got;

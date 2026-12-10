@@ -8,10 +8,10 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Disc3, Eraser, Heart, History, ListPlus, Play, PlayCircle, Users, ChevronDown } from "lucide-react";
+import { Disc3, Eraser, Heart, History, ListPlus, Play, PlayCircle, Users, ChevronDown, RefreshCcw, ChevronRight, ListMusic } from "lucide-react";
 import BackToTop from "@/components/BackToTop";
 import HoloImage from "@/components/netease/HoloImage";
-import { isAppRuntime, readLocalAuth, clearLocalAuth, appFetch, readNetworkState } from "@/lib/appRuntime";
+import { isAppRuntime, readLocalAuth, appFetch, readNetworkState } from "@/lib/appRuntime";
 import { decideQuality } from "@/lib/networkQuality";
 import { catalogService, libraryService, playlistImportService } from "@/lib/services";
 
@@ -235,6 +235,8 @@ export default function MusicHoloApp() {
   /* ======================= 领域内核 ======================= */
   // 登录弹窗开关（供下方收藏 401 引导与设置中心/头部入口共用）
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  /** 管理员临时重置链接 token；仅存在内存中，并立即从地址栏移除。 */
+  const [passwordResetToken, setPasswordResetToken] = useState<string | null>(null);
   const catalog = useCatalog(notify);
   /** 在线状态：断网时给出全局提示，避免用户把「没网」误判成「产品坏了」 */
   const isOnline = useOnlineStatus();
@@ -387,6 +389,20 @@ export default function MusicHoloApp() {
     const t = globalThis.setTimeout(() => setStageOpen(true), 0);
     return () => globalThis.clearTimeout(t);
   }, []);
+  useEffect(() => {
+    if (isAppRuntime) return;
+    const token = new URLSearchParams(window.location.search).get("passwordReset");
+    if (!token) return;
+    // 从地址栏移除一次性 token，避免留在浏览器历史/截图/Referer 中。
+    const url = new URL(window.location.href);
+    url.searchParams.delete("passwordReset");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    const timer = globalThis.setTimeout(() => {
+      setPasswordResetToken(token);
+      setAuthModalOpen(true);
+    }, 0);
+    return () => globalThis.clearTimeout(timer);
+  }, []);
   const [hubOpen, setHubOpen] = useState(false);
   const [benchOpen, setBenchOpen] = useState(false);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
@@ -429,8 +445,11 @@ export default function MusicHoloApp() {
   }, [library, notify]);
 
   const handleLogout = useCallback(async () => {
-    if (isAppRuntime) clearLocalAuth();
-    else await appFetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout" }) });
+    try {
+      const response = await appFetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout" }) });
+      const result = await response.json();
+      if (!response.ok || !result.success) { notify("err", result.error || "退出失败，请重试"); return; }
+    } catch { notify("err", "退出失败，请检查网络后重试"); return; }
     setAuthUser(null);
     notify("info", "已退出登录");
     void library.loadFavorites();
@@ -585,19 +604,19 @@ export default function MusicHoloApp() {
   /** 返回列表时还原滚动位置（网易云手感基线） */
   useViewScrollMemory(catalog.view, VIEW_DEPTH[catalog.view]);
 
-  /** 设置中心小节定位：悬浮歌词 / 歌词页的「设置」入口直达「播放与歌词」；
-      开发校验可用 ?view=settings&section=playback 直达指定小节 */
+  /** 设置中心小节定位：歌词舞台直达「外观」，页面/系统悬浮歌词直达「歌词」；
+      开发校验可用 ?view=settings&section=<id> 直达指定小节 */
   const [settingsFocus, setSettingsFocus] = useState<{
-    id: "appearance" | "playback" | "source" | "account" | "about";
+    id: "appearance" | "playback" | "lyrics" | "source" | "account" | "about";
     nonce: number;
   } | null>(() => {
     if (typeof window === "undefined") return null;
     const sec = new URLSearchParams(window.location.search).get("section");
-    return sec === "playback" || sec === "appearance" || sec === "source" || sec === "account" || sec === "about"
+    return sec === "playback" || sec === "appearance" || sec === "lyrics" || sec === "source" || sec === "account" || sec === "about"
       ? { id: sec, nonce: 0 }
       : null;
   });
-  const openSettingsSection = (id: "appearance" | "playback" | "source" | "account" | "about") => {
+  const openSettingsSection = (id: "appearance" | "playback" | "lyrics" | "source" | "account" | "about") => {
     setSettingsFocus({ id, nonce: Date.now() });
     switchView("settings");
     setStageOpen(false);
@@ -742,7 +761,23 @@ export default function MusicHoloApp() {
         </div>
       )}
 
-      {!catalog.isLoading && displayTracks.length === 0 ? (
+      {/* 专辑曲目加载失败：内联错误 + 就地重试（toast 一闪即逝，页面上必须看得见） */}
+      {catalog.view === "artist" && catalog.artistTab.albumId && catalog.albumError && (
+        <div
+          role="alert"
+          className="holo-card mb-3 flex flex-col items-center gap-2 rounded-2xl px-5 py-6 text-center"
+        >
+          <p className="text-sm font-semibold text-[var(--holo-text-strong)]">专辑曲目加载失败</p>
+          <p className="max-w-[420px] text-[11px] leading-relaxed text-[var(--holo-text-muted)]">
+            {catalog.albumError}
+          </p>
+          <Button variant="outline" size="sm" icon={RefreshCcw} onClick={() => catalog.retryAlbum()}>
+            重试
+          </Button>
+        </div>
+      )}
+
+      {!catalog.isLoading && displayTracks.length === 0 && !catalog.albumError ? (
         <EmptyState
           icon={Disc3}
           title={meta.emptyText}
@@ -1969,6 +2004,26 @@ export default function MusicHoloApp() {
             </div>
           )}
 
+          {/* ◎ 本地音乐入口：独立路由 /local-music。
+              只读设备音频文件，断网可用；权限与扫描分支在那一页内自洽。 */}
+          {catalog.view === "me" && (
+            <a
+              href="/local-music"
+              className="holo-card mb-3 flex items-center gap-3 rounded-2xl px-4 py-3.5 transition hover:border-[var(--holo-red)]/40"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--holo-tint-9)] text-[var(--holo-red)]">
+                <ListMusic className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold text-[var(--holo-text-strong)]">本地音乐</span>
+                <span className="mt-0.5 block text-[11px] leading-relaxed text-[var(--holo-text-muted)]">
+                  扫描设备里的音频文件，断网也能播放；需要授予音乐文件访问权限
+                </span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-[var(--holo-text-subtle)]" />
+            </a>
+          )}
+
           {/* ◎ 歌单页签：我的歌单卡片列表（个人中心-歌单页签下、未进入具体歌单时） */}
           {catalog.view === "me" && (
             <PlaylistListPanel
@@ -2086,7 +2141,7 @@ export default function MusicHoloApp() {
           onClose={() => {
             saveSettings({ floatingLyric: false });
           }}
-          onOpenSettings={() => openSettingsSection("playback")}
+          onOpenSettings={() => openSettingsSection("lyrics")}
           onSeekOffset={(offsetSec) => {
             player.seek(Math.max(0, player.currentTime + offsetSec));
           }}
@@ -2100,7 +2155,7 @@ export default function MusicHoloApp() {
         onSelectView={navSelect}
       />
 
-      <PlaylistPicker track={playlistTarget} onClose={()=>setPlaylistTarget(null)} onDone={msg=>{notify("ok",msg);void library.loadPlaylists().then(setPlaylistCount)}} />
+      <PlaylistPicker track={playlistTarget} onClose={()=>setPlaylistTarget(null)} onAuthRequired={openAuthModal} onDone={msg=>{notify("ok",msg);void library.loadPlaylists().then(setPlaylistCount)}} />
 
       {/* 列表行「更多」：统一歌曲操作面板（收藏 / 加入队列 / 分享 / 音质音源 / 加入歌单） */}
       {trackMenuTarget && (
@@ -2161,6 +2216,8 @@ export default function MusicHoloApp() {
         onClose={() => closeStageWithTransition()}
         track={player.currentTrack}
         lyrics={player.lyrics}
+        lyricLoadState={player.lyricLoadState}
+        onRetryLyrics={player.retryLyrics}
         currentTime={player.currentTime}
         duration={player.duration}
         isPlaying={player.isPlaying}
@@ -2177,7 +2234,7 @@ export default function MusicHoloApp() {
         onToggleFav={() => void library.toggleFavorite(player.currentRaw.current)}
         playMode={player.playMode}
         onCycleMode={() => player.cycleMode()}
-        onOpenSettings={() => openSettingsSection("playback")}
+        onOpenSettings={() => openSettingsSection("appearance")}
         queue={player.queue}
         currentKey={currentKey}
         onPlayQueueIndex={(i) => {
@@ -2246,6 +2303,7 @@ export default function MusicHoloApp() {
         activeSource={activeSource}
         sources={sources}
         onSourcesChanged={loadSources}
+        onOpenAuth={openAuthModal}
         onOpenBench={() => {
           setHubOpen(false);
           setBenchOpen(true);
@@ -2270,11 +2328,21 @@ export default function MusicHoloApp() {
         }}
       />
 
-      <AuthModal
-        isOpen={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
-        onSuccess={handleAuthSuccess}
-      />
+      {authModalOpen && (
+        <AuthModal
+          isOpen
+          resetToken={passwordResetToken}
+          onClose={() => {
+            setAuthModalOpen(false);
+            setPasswordResetToken(null);
+          }}
+          onSuccess={handleAuthSuccess}
+          onRecovered={() => {
+            setAuthUser(null);
+            notify("ok", "密码已重置，请使用新密码登录");
+          }}
+        />
+      )}
 
       {toast && <Toast tone={toast.tone} text={toast.text} />}
     </div>

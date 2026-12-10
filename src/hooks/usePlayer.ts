@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateA
 import { isAppRuntime, readNetworkState, onNetworkChange } from "@/lib/appRuntime";
 import { registerPlugin } from "@capacitor/core";
 import { appLocalStore } from "@/lib/appLocalStore";
-import type { LyricLine, MusicInfo, RawPlatformTrack, ResolvedAudioResult } from "@/types/music";
+import type { LyricLine, LyricLoadState, MusicInfo, RawPlatformTrack, ResolvedAudioResult } from "@/types/music";
 import { toMusicInfo, trackKey, type PlayMode, type QualityKey } from "@/lib/platforms";
 import { auditTrack, ensurePlayableTrack } from "@/lib/trackNormalize";
 import { classifyFailure, shouldAutoSkip, globalFailureMessage } from "@/lib/failureClass";
@@ -106,6 +106,9 @@ const NativeAudio = registerPlugin<{
   }>;
   /** 读取并清除「渲染进程死亡后重建」标记：重建过的页面据此自动续播 */
   consumeRendererRecovery: () => Promise<{ recovered?: boolean }>;
+  /** 音量 / 倍速同步到原生播放器（App 内音频由 Media3 直接播放，Web 元素不存在） */
+  setVolume: (o: { volume: number }) => Promise<unknown>;
+  setPlaybackRate: (o: { rate: number }) => Promise<unknown>;
   addListener: (
     event: string,
     callback: (data: {
@@ -169,6 +172,8 @@ export function usePlayer(deps: PlayerDeps) {
   const [quality, setQuality] = useState<QualityKey>("320k");
   const [queue, setQueueState] = useState<RawPlatformTrack[]>([]);
   const [lyrics, setLyrics] = useState<LyricLine[]>([]);
+  const [lyricLoadState, setLyricLoadState] = useState<LyricLoadState>("idle");
+  const lyricRequestRef = useRef(0);
   /** 歌词实际来源（跨平台回退时 UI 标注用；null 表示未知/未加载） */
   const [lyricSource, setLyricSource] = useState<LyricSourceId | null>(null);
   const [failure, setFailure] = useState<(AppError & { raw?: unknown }) | null>(null);
@@ -881,6 +886,7 @@ export function usePlayer(deps: PlayerDeps) {
       const code = a.error?.code ?? 0;
       const detail = a.error?.message || `媒体错误 ${code}`;
       depsRef.current.notify("err", `音频加载失败：${detail}`);
+      void fetch("/api/health/events", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpointId: `playback:${infoRef.current?.id || "unknown"}`, scope: "playback", ok: false, error: detail, platform: infoRef.current?.platform, quality: qualityRef.current }) }).catch(() => {});
       void handleMediaError(a);
     };
     audioRef.current = a;
@@ -1067,11 +1073,35 @@ export function usePlayer(deps: PlayerDeps) {
 
   /* ---------------- 歌词 ---------------- */
   const loadLyrics = useCallback(async (info: MusicInfo, sourceId: number | null) => {
-    const res = await catalogService.lyric(info, sourceId);
-    if (infoRef.current?.id !== info.id) return; // 已切歌，丢弃过期响应
-    setLyrics(res.ok ? attachCharTimings(mergeLyrics(res.data.lyric, res.data.tlyric), res.data.yrc) : []);
-    // 跨平台歌词来源：标注「歌词来自 QQ/酷狗」，让用户理解为什么这个平台有词
-    setLyricSource(res.ok ? (res.data.source ?? null) : null);
+    const requestId = ++lyricRequestRef.current;
+    setLyricLoadState("loading");
+    setLyricSource(null);
+    try {
+      const res = await catalogService.lyric(info, sourceId);
+      const current = infoRef.current;
+      if (
+        requestId !== lyricRequestRef.current ||
+        current?.id !== info.id ||
+        current?.platform !== info.platform
+      ) return; // 已切歌或已发起新请求，丢弃过期响应
+
+      const nextLyrics = res.ok
+        ? attachCharTimings(mergeLyrics(res.data.lyric, res.data.tlyric), res.data.yrc)
+        : [];
+      setLyrics(nextLyrics);
+      setLyricSource(res.ok ? (res.data.source ?? null) : null);
+      setLyricLoadState(!res.ok ? "error" : nextLyrics.length ? "ready" : "empty");
+    } catch {
+      const current = infoRef.current;
+      if (
+        requestId !== lyricRequestRef.current ||
+        current?.id !== info.id ||
+        current?.platform !== info.platform
+      ) return;
+      setLyrics([]);
+      setLyricSource(null);
+      setLyricLoadState("error");
+    }
   }, []);
 
   /* ---------------- 预解析下一批（移动端后台连播） ---------------- */
@@ -1547,12 +1577,29 @@ export function usePlayer(deps: PlayerDeps) {
      * 必须把定位请求转发给原生播放器。
      */
     if (isAppRuntime) {
+      /**
+       * 乐观更新 UI，原生 seek 失败时回滚到真实位置。
+       *
+       * 旧实现把 catch 静默吞掉：UI 已经跳到目标秒数，声音却还停在原处。
+       * 在歌词页尤其致命 —— 点某句歌词后高亮会先跳过去，随后又被
+       * activeIndex 的跟随逻辑拽回来，用户看到的是「点了没反应」，
+       * 且没有任何提示可查。这里改为失败即回滚 + 明确提示。
+       */
+      const previous = currentTimeRef.current;
       setCurrentTime(target);
-      void NativeAudio.seek({ position: Math.round(target * 1000) }).catch(() => {});
+      void NativeAudio.seek({ position: Math.round(target * 1000) }).catch(() => {
+        setCurrentTime(previous);
+        currentTimeRef.current = previous;
+        depsRef.current.notify("err", "定位失败，请重试或检查播放状态");
+      });
       return;
     }
     const a = audioRef.current;
-    if (!a || !a.src) return;
+    if (!a || !a.src) {
+      // 没有可定位的音频源时给出提示，避免「点了歌词没反应」且无从判断原因
+      depsRef.current.notify("err", "当前没有可定位的播放源");
+      return;
+    }
     a.currentTime = target;
     setCurrentTime(target);
   }, []);
@@ -1561,6 +1608,8 @@ export function usePlayer(deps: PlayerDeps) {
     playbackRateRef.current = r;
     setPlaybackRate(r);
     if (audioRef.current) audioRef.current.playbackRate = r;
+    // App 内音频走原生 Media3：网页元素不存在，必须显式同步，否则按钮只改数值不改实际播放
+    void NativeAudio.setPlaybackRate({ rate: r }).catch(() => {});
     saveSettings({ playbackRate: r });
   }, []);
 
@@ -1568,6 +1617,7 @@ export function usePlayer(deps: PlayerDeps) {
     volumeRef.current = v;
     setVolume(v);
     if (audioRef.current) audioRef.current.volume = v;
+    void NativeAudio.setVolume({ volume: v }).catch(() => {});
     saveSettings({ volume: v });
   }, []);
 
@@ -1807,6 +1857,12 @@ export function usePlayer(deps: PlayerDeps) {
     return removed;
   }, [queue, setQueue]);
 
+  const retryLyrics = useCallback(() => {
+    const info = infoRef.current;
+    if (!info) return;
+    void loadLyrics(info, depsRef.current.getSourceId());
+  }, [loadLyrics]);
+
   return {
     // 状态
     currentTrack,
@@ -1822,6 +1878,8 @@ export function usePlayer(deps: PlayerDeps) {
     quality,
     queue,
     lyrics,
+    lyricLoadState,
+    retryLyrics,
     /** 歌词来源（"qq" / "kugou" / "netease-lookup" 表示跨平台取词） */
     lyricSource,
     failure,
@@ -1877,9 +1935,11 @@ export function usePlayer(deps: PlayerDeps) {
     },
     applySettings: (s: { volume: number; playMode: PlayMode; quality: QualityKey; playbackRate?: number }) => {
       volumeRef.current = s.volume;
+      void NativeAudio.setVolume({ volume: s.volume }).catch(() => {});
       modeRef.current = s.playMode;
       qualityRef.current = s.quality;
       playbackRateRef.current = s.playbackRate ?? 1;
+      void NativeAudio.setPlaybackRate({ rate: s.playbackRate ?? 1 }).catch(() => {});
       setVolume(s.volume);
       setPlaybackRate(s.playbackRate ?? 1);
       setPlayMode(s.playMode);

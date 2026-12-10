@@ -40,6 +40,29 @@
   border-radius:50%;background:#0b0d18;
 }
 
+/* ---------- 本地音乐运行态 ---------- */
+.local-state{
+  margin:0 16px 12px;padding:11px 12px;border-radius:12px;
+  border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);
+  font-size:10.5px;line-height:1.6;color:rgba(255,255,255,.74);
+}
+.local-state b{display:block;color:#fff;font-size:11.5px;margin-bottom:3px}
+.local-state.warn{border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.12);color:#fde3b8}
+.local-state.err{border-color:rgba(225,29,72,.42);background:rgba(225,29,72,.14);color:#ffd3dc}
+.local-state .act{
+  margin-top:8px;display:inline-flex;align-items:center;justify-content:center;
+  min-height:36px;padding:0 14px;border-radius:10px;border:0;
+  background:#fff;color:#1b1d2b;font-size:10.5px;font-weight:700;font-family:inherit;cursor:pointer;
+}
+.local-empty{
+  padding:34px 16px;text-align:center;font-size:11px;line-height:1.6;color:rgba(255,255,255,.5);
+}
+.state-table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:var(--shadow);font-size:10.5px}
+.state-table th,.state-table td{padding:9px 11px;text-align:left;border-bottom:1px solid #eceef4;vertical-align:top;line-height:1.55}
+.state-table th{background:#f0f1f7;color:#555b70;font-size:9.5px}
+.state-table tr:last-child td{border-bottom:0}
+.state-table code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:9.5px;color:#6245b8;background:#f2eefe;border-radius:4px;padding:1px 4px}
+
 /* ---------- 雷达 / 漫游 ---------- */
 .radar-wrap{
   margin:12px;border-radius:18px;padding:22px 18px;position:relative;overflow:hidden;
@@ -192,7 +215,10 @@
   <p class="lead">本地播放器、雷达漫游、轮播位、错误页、多选编辑、PWA 提示。补齐后产品页面清单才算完整。</p>
 
   <div class="section-title">本地播放器（独立形态）</div>
-  <p class="section-note">这是 LocalPlayerApp —— App 首次安装、断网、或用户主动选择时的独立入口。</p>
+  <p class="section-note">
+    对应 <code>src/components/LocalPlayerApp.tsx</code>：独立全屏页面，只读设备上的音频文件，不需要服务器。
+    <b>实现状态：</b>已接入独立路由 <code>/local-music</code>，入口在「我的」页（见 <a href="6-me-all.html">6 · 个人中心</a>）。仅 Android 授权后可用，浏览器端会提示安装 App。
+  </p>
   <div class="grid">
     <div>
       <div class="phone"><div class="notch"></div><div class="screen local-app">
@@ -233,7 +259,34 @@
           </div>
         </div>
       </div></div>
-      <div class="ph-label">本地播放器</div>
+      <div class="ph-label">本地播放器 · 正常态</div>
+      <div class="ph-note">顶部「重新扫描」常驻；收藏保存在本机</div>
+    </div>
+
+    <!-- 权限未授予 -->
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen local-app">
+        <div class="status dark"><span>9:41</span><span>▲ 5G ▮▮▮ 82%</span></div>
+        <div class="body">
+          <div class="local-hero2">
+            <h2>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+              本地音乐
+            </h2>
+            <div class="sub">设备里的音频文件。断网、无服务器时也能完整使用。</div>
+          </div>
+
+          <div class="local-state warn" style="margin-top:14px">
+            <b>请允许访问设备音乐文件</b>
+            Music Holo 只读取音频文件用于本地播放，不会上传任何内容。授权后可扫描设备中的音乐。
+            <span class="act">前往系统设置授权</span>
+          </div>
+
+          <div class="local-empty">把音乐文件放入手机后点击「重新扫描」</div>
+        </div>
+      </div></div>
+      <div class="ph-label">本地播放器 · 权限未授予</div>
+      <div class="ph-note">拒绝授权不阻断应用其它功能，仅本页无内容</div>
     </div>
 
     <!-- 发现页增强 -->
@@ -344,9 +397,26 @@
     </div>
   </div>
 
-  <div class="section-title">多选编辑 / PWA 提示</div>
+  <div class="section-title">本地音乐运行态：文案与恢复动作</div>
+  <p class="section-note">以下为 <code>LocalPlayerApp.tsx</code> 的既有文案口径，实现时保持一致；新增分支请沿用同一「说明 + 动作」结构。</p>
+  <table class="state-table">
+    <thead><tr><th>分支</th><th>页面文案</th><th>恢复动作</th><th>实现位置</th></tr></thead>
+    <tbody>
+      <tr><td>非 Android 原生环境</td><td>请安装 Android App 后扫描本地音乐</td><td>仅显示提示，不请求权限</td><td><code>!Capacitor.isNativePlatform()</code></td></tr>
+      <tr><td>权限被拒绝</td><td>请允许访问设备音乐文件</td><td>「前往系统设置授权」</td><td><code>requestPermission().granted === false</code></td></tr>
+      <tr><td>扫描成功且有文件</td><td>找到 N 首本地音乐</td><td>顶部「重新扫描」</td><td><code>LocalMusic.scan()</code></td></tr>
+      <tr><td>扫描成功但无文件</td><td>设备中还没有可播放的音乐文件</td><td>列表区提示「把音乐文件放入手机后点击重新扫描」</td><td><code>tracks.length === 0</code></td></tr>
+      <tr><td>读取失败</td><td>无法读取本地音乐，请重新授予音乐权限后重试</td><td>「重新扫描」</td><td><code>catch</code> 分支</td></tr>
+      <tr><td>单个文件无法播放</td><td>该文件无法播放，请尝试其他音频文件</td><td>保留列表，用户改选其它文件</td><td><code>audio.play()</code> 拒绝回调</td></tr>
+    </tbody>
+  </table>
+
+  <div class="section-title">多选编辑（待实现规格）/ PWA 提示</div>
+  <p class="section-note">
+    <b>多选编辑尚未实现</b>：当前列表长按打开的是「更多」操作面板（<code>TrackActionSheet</code>），没有进入多选模式，也没有批量选择状态。本屏是<b>待实现规格</b>，实现前不要按已上线功能对待；接入时需要产品先确认批量动作范围（加入歌单 / 加入队列 / 删除 / 移出歌单）。
+  </p>
   <div class="grid">
-    <!-- 多选 -->
+    <!-- 多选（待实现规格） -->
     <div>
       <div class="phone"><div class="notch"></div><div class="screen">
         <div class="status"><span>9:41</span><span>▲ 5G ▮▮▮ 82%</span></div>
@@ -406,7 +476,7 @@
           <button class="danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>删除</button>
         </div>
       </div></div>
-      <div class="ph-label">多选编辑</div>
+      <div class="ph-label">多选编辑 · 待实现规格</div>
     </div>
 
     <!-- PWA 提示 -->

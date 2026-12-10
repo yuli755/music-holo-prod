@@ -13,18 +13,25 @@ services:
       - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD:-postgres123}@postgres:5432/${POSTGRES_DB:-music_holo}
       - ADMIN_TOKEN=${ADMIN_TOKEN:-change_this_to_a_secure_token}
       - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
-      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-Admin_Holo_Music_2025!}
+      # 不给 ADMIN_PASSWORD 兜底公开默认值：未配置时容器内该变量为空，
+      # 由 src/lib/seedAdmin.ts 走「仅首次建号」的内置回退并打印告警；
+      # 若在这里注入公开默认密码，管理员账号一旦被误删重建，
+      # 任何人都能用仓库里的公开口令登录。真实口令写在 .env（不入库）。
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
       - ADMIN_DISPLAY_NAME=${ADMIN_DISPLAY_NAME:-超级管理员}
-      # 出网走「宿主机中继」（deploy/net-relay.cjs）。
-      # 原因：容器的桥接出口流量会被 Windows 上的代理客户端（TUN 模式）按
-      # 真实 IP 匹配并送到境外节点，网易云音乐随即重置/502，表现为榜单 502、
-      # 歌词 500、封面 504、音频直链 502（歌能搜到却播不了），且坏窗口可达
-      # 数分钟。宿主机的网络栈不存在这个问题（API 233ms / 音频 124ms 全绿），
-      # 于是把所有上游请求都经中继借道宿主机的网络栈出去。
+      # 容器出网经宿主机代理客户端，复用其域名分流规则。
+      # Windows 代理客户端的 TUN 出口曾导致网易云榜单、歌词、封面、
+      # 音频接口重置或超时；宿主机代理 7897 已在容器内验证可用。
       # --use-env-proxy 让 Node 内置 fetch 自动读取下面的代理变量。
       - NODE_OPTIONS=--use-env-proxy
-      - HTTP_PROXY=http://host.docker.internal:8890
-      - HTTPS_PROXY=http://host.docker.internal:8890
+      # 出网借道宿主机代理客户端（Clash 等 mixed 端口 7897）。
+      # 为什么不用 deploy/net-relay.cjs(8890)：中继是裸 TCP 直连，
+      # 在公司网（YZ-Office）会被网关重置裸 TLS，表现为
+      # 「平台目录接口不可用 / fetch failed」+ 歌词 500 + 解析 502；
+      # 而走宿主机代理客户端可复用其域名分流（DIRECT 分支），实测可用。
+      # 换网络环境（个人热点）时本机代理端口可能不同，改这两行即可。
+      - HTTP_PROXY=http://host.docker.internal:${HOST_PROXY_PORT:-7897}
+      - HTTPS_PROXY=http://host.docker.internal:${HOST_PROXY_PORT:-7897}
       # 内网服务（数据库）与本地回环不走代理
       - NO_PROXY=localhost,127.0.0.1,postgres
     extra_hosts:
@@ -54,6 +61,9 @@ services:
     image: postgres:16-alpine
     container_name: music-aggregator-db
     restart: always
+    # 仅允许本机 Navicat / DBeaver 连接，不向局域网发布数据库端口。
+    ports:
+      - "127.0.0.1:5432:5432"
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres123}

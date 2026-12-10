@@ -476,7 +476,7 @@ export default function LyricPosterModal({ track, lyrics, activeIndex, currentTi
         </div>
         <div className="flex items-center justify-between gap-2 border-t border-white/10 px-4 py-3">
           <span className="text-[11px] text-white/45">
-            {tainted ? "封面跨域受限，重试或下载渐变版" : "导出 PNG 后可直接分享到社交平台"}
+            {tainted ? "封面跨域受限，重试或下载渐变版" : "1080 × 1440 PNG · 本地生成；分享由下载后系统或用户完成"}
           </span>
           <div className="flex gap-2">
             {tainted && (
@@ -495,7 +495,7 @@ export default function LyricPosterModal({ track, lyrics, activeIndex, currentTi
             <button
               onClick={download}
               disabled={busy}
-              className="flex items-center gap-1.5 rounded-full bg-[var(--holo-red)] px-4 py-1.5 text-xs font-bold text-white transition hover:brightness-110 disabled:opacity-50 [&_svg]:inline"
+              className="flex items-center gap-1.5 rounded-full bg-[var(--holo-fill)] px-4 py-1.5 text-xs font-bold text-white transition hover:brightness-110 disabled:opacity-50 [&_svg]:inline"
             >
               <ImageDown className="inline h-3.5 w-3.5" />
               下载海报

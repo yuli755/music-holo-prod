@@ -40,7 +40,7 @@ export default function AppError({
       </div>
       <button
         onClick={reset}
-        className="rounded-full bg-[var(--holo-red)] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 active:scale-95"
+        className="rounded-full bg-[var(--holo-fill)] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 active:scale-95"
       >
         重试
       </button>

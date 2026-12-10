@@ -95,6 +95,7 @@ const HOST_SUFFIXES = [
   "zddyr.top",
   "kxwa.top",
   "gdstudio.xyz",
+  "chksz.com",
 ];
 const PORT_ALLOW = new Set([443, 80]); // 443 = API/图床；80 = 网易云音频直链（http://）
 const PORT_ALLOW_DEFAULT = 443;

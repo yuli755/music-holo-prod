@@ -9,6 +9,7 @@ import { API, HISTORY_WINDOW, LIMIT, type HistoryWindow } from "@/lib/constants"
 import { Capacitor } from "@capacitor/core";
 import { CATALOG_PLATFORMS, PLATFORM_ADAPTERS, type SquarePlaylist, type SquareArtist } from "@/lib/adapters";
 import { appLocalStore } from "@/lib/appLocalStore";
+import { localHistoryPage } from "@/lib/localHistory";
 import { cacheKey, readCached, writeCached, clearCatalogCache } from "@/lib/catalogCache";
 import { resolveCacheKey, loadResolveCached, saveResolveCached } from "@/lib/resolveCache";
 import { builtinAppSource, normalizeAppSources, pickActiveSourceCode } from "@/lib/appSources";
@@ -89,9 +90,11 @@ async function request<T>(
     const res = await fetch(url, { ...init, headers, signal: controller.signal });
     const text = await res.text();
     try {
-      const data=JSON.parse(text) as T;
-      if(cacheable) GET_CACHE.set(url,{expires:Date.now()+60_000,data});
-      return data;
+      const data = JSON.parse(text) as T;
+      if (cacheable && res.ok && (data as { success?: boolean })?.success !== false) {
+        GET_CACHE.set(url, { expires: Date.now() + 60_000, data });
+      }
+      return !res.ok && data && typeof data === "object" ? { ...data, success: false } : data;
     } catch {
       // 网关超时常返回 HTML 错误页，转换为可读错误而非 JSON 解析异常
       if (/^\s*<!doctype html|^\s*<html/i.test(text) || !res.ok) {
@@ -176,6 +179,10 @@ const fail = <T>(data: T, e: unknown, code?: AppError["code"]): ServiceResult<T>
   data,
   error: toAppError(e, code),
 });
+
+const localResult = <T>(fallback: T, execute: () => T): ServiceResult<T> => {
+  try { return ok(execute()); } catch (error) { return fail(fallback, error); }
+};
 
 /**
  * 进行中的目录请求（按缓存键合并），实现见 inflight.ts。
@@ -329,7 +336,7 @@ export const catalogService = {
             errors: json.errors ?? {},
             cachedPlatforms: (json as { cachedPlatforms?: string[] }).cachedPlatforms ?? [],
           })
-        : fail(empty, json.error);
+        : fail(empty, json);
     } catch (e) {
       return fail(empty, e);
     }
@@ -556,7 +563,7 @@ export const catalogService = {
         `${API.album}?id=${encodeURIComponent(albumId)}`,
         { timeoutMs: 20_000 }
       );
-      return json.success ? ok(json.data ?? empty) : fail(empty, json.error);
+      return json.success ? ok(json.data ?? empty) : fail(empty, json);
     } catch (e) {
       return fail(empty, e);
     }
@@ -695,7 +702,7 @@ export const catalogService = {
               | LyricSourceId
               | undefined,
           })
-        : fail(empty, json.error);
+        : fail(empty, json);
     } catch (e) {
       return fail(empty, e);
     }
@@ -1076,7 +1083,22 @@ export const sourceService = {
 
 export const playlistImportService = {
   async import(raw: string): Promise<ServiceResult<any | null>> {
-    try { const idValue = await resolveNeteasePlaylistId(raw); const meta = await fetchNeteasePlaylistMeta(idValue); if (!meta) return fail(null, "无法获取歌单"); const tracks = await fetchNeteasePlaylistTracks(meta, 200); return meta ? ok({ ...meta, tracks, imported: tracks.length }) : fail(null, "无法获取歌单"); } catch (e) { return fail(null, e); }
+    try {
+      if (!APP_INTERNAL) {
+        const json = await post<{ success: boolean; data?: unknown; error?: string; code?: string }>(
+          API.playlistImport, { playlistId: raw }, 90_000,
+        );
+        return json.success ? ok(json.data ?? null) : fail(null, json);
+      }
+      const idValue = await resolveNeteasePlaylistId(raw);
+      if (!idValue) return fail(null, "无法识别歌单：请粘贴歌单 ID 或分享链接");
+      const meta = await fetchNeteasePlaylistMeta(idValue);
+      if (!meta) return fail(null, "歌单不存在、已删除或已设为隐私");
+      const tracks = await fetchNeteasePlaylistTracks(meta, 500);
+      if (!tracks.length) return fail(null, "歌单内没有可导入的曲目");
+      const playlist = appLocalStore.createPlaylist(meta.name, `导入自网易云歌单（ID ${idValue}）`, tracks);
+      return ok({ playlistId: playlist.id, name: playlist.name, imported: tracks.length, total: meta.trackCount, truncated: meta.trackCount > tracks.length });
+    } catch (error) { return fail(null, error); }
   },
 };
 
@@ -1084,11 +1106,11 @@ export const libraryService = {
   async favorites(): Promise<ServiceResult<unknown[]>> {
     if (APP_INTERNAL) return ok(appLocalStore.favorites());
     try {
-      const json = await request<{ success: boolean; data?: unknown[] }>(
+      const json = await request<{ success: boolean; data?: unknown[]; error?: string; code?: string }>(
         `${API.user}?type=favorites`,
         { timeoutMs: 15_000 }
       );
-      return ok(json.data ?? []);
+      return json.success ? ok(json.data ?? []) : fail([], json);
     } catch (e) {
       return fail([], e);
     }
@@ -1115,7 +1137,7 @@ export const libraryService = {
     window: HistoryWindow = HISTORY_WINDOW.week
   ): Promise<ServiceResult<HistoryPage>> {
     const empty: HistoryPage = { rows: [], page: 1, pageSize, total: 0, totalPages: 1, totalPlays: 0 };
-    if (APP_INTERNAL) { const rows = appLocalStore.history(); return ok({ rows, page: 1, pageSize, total: rows.length, totalPages: Math.max(1, Math.ceil(rows.length / pageSize)), totalPlays: rows.reduce((sum, item) => sum + (item.playCount || 1), 0) }); }
+    if (APP_INTERNAL) return ok(localHistoryPage(appLocalStore.history(), { page, pageSize, window }));
     try {
       const json = await request<{
         success: boolean;
@@ -1129,7 +1151,7 @@ export const libraryService = {
       }>(`${API.user}?type=history&mode=recent&window=${window}&page=${page}&pageSize=${pageSize}`, {
         timeoutMs: 15_000,
       });
-      if (!json.success) return fail(empty, json.error);
+      if (!json.success) return fail(empty, json);
       return ok({
         rows: json.data ?? [],
         page: json.page ?? page,
@@ -1149,6 +1171,7 @@ export const libraryService = {
     window: HistoryWindow = HISTORY_WINDOW.week
   ): Promise<ServiceResult<HistoryPage>> {
     const empty: HistoryPage = { rows: [], page: 1, pageSize: limit, total: 0, totalPages: 1, totalPlays: 0 };
+    if (APP_INTERNAL) return ok(localHistoryPage(appLocalStore.history(), { pageSize: limit, window, top: true }));
     try {
       const json = await request<{
         success: boolean;
@@ -1157,7 +1180,7 @@ export const libraryService = {
         totalPlays?: number;
         error?: string;
       }>(`${API.user}?type=historyStats&mode=top&window=${window}&limit=${limit}`, { timeoutMs: 15_000 });
-      if (!json.success) return fail(empty, json.error);
+      if (!json.success) return fail(empty, json);
       return ok({
         rows: json.data ?? [],
         page: 1,
@@ -1174,7 +1197,7 @@ export const libraryService = {
   async toggleFavorite(
     track: RawPlatformTrack
   ): Promise<ServiceResult<{ favorited: boolean } | null>> {
-    if (APP_INTERNAL) return ok({ favorited: appLocalStore.toggleFavorite(track) });
+    if (APP_INTERNAL) return localResult<{ favorited: boolean } | null>(null, () => ({ favorited: appLocalStore.toggleFavorite(track) }));
     try {
       const json = await post<{ success: boolean; favorited?: boolean; error?: string; code?: string }>(
         API.user,
@@ -1195,10 +1218,10 @@ export const libraryService = {
   },
 
   async clearHistory(): Promise<ServiceResult<null>> {
-    if (APP_INTERNAL) { appLocalStore.clearHistory(); return ok(null); }
     try {
-      await post(API.user, { action: "clear_history" }, 15_000);
-      return ok(null);
+      if (APP_INTERNAL) { appLocalStore.clearHistory(); return ok(null); }
+      const json = await post<{ success: boolean; error?: string; code?: string }>(API.user, { action: "clear_history" }, 15_000);
+      return json.success ? ok(null) : fail(null, json);
     } catch (e) {
       return fail(null, e);
     }
@@ -1206,45 +1229,66 @@ export const libraryService = {
 
   /** 记录播放（静默失败，不打断播放流程）；
    *  同一首歌在合并窗口内重复播放只会累加计数，故把响应交回调用方，用于同步列表里的次数 */
-  recordPlay(track: RawPlatformTrack) {
-    return APP_INTERNAL ? Promise.resolve(appLocalStore.recordPlay(track)) : recordPlayRequest(track.platformId, track);
+  async recordPlay(track: RawPlatformTrack) {
+    try { return APP_INTERNAL ? appLocalStore.recordPlay(track) : await recordPlayRequest(track.platformId, track); }
+    catch { return null; }
   },
 
-  /** 本机歌单列表，统一返回服务端兼容结构 */
+  /** 个人歌单：Web 走用户 API，App 走本机存储，失败统一返回结构化错误。 */
   async playlists(): Promise<ServiceResult<any[]>> {
-    if (APP_INTERNAL) return ok(appLocalStore.playlists().map((item) => ({ id: item.id, name: item.name, description: item.description, trackCount: item.tracks.length, cover: item.tracks[0]?.picUrl || null })));
-    try { const json = await request<{ success: boolean; data?: any[] }>(`${API.user}?type=playlists`, { timeoutMs: 15_000 }); return ok(json.data ?? []); } catch (e) { return fail([], e); }
+    try {
+      if (APP_INTERNAL) return ok(appLocalStore.playlists().map(item => ({ id: item.id, name: item.name, description: item.description, trackCount: item.tracks.length, cover: item.tracks[0]?.picUrl || null })));
+      const json = await request<{ success: boolean; data?: any[]; error?: string; code?: string }>(`${API.user}?type=playlists`, { timeoutMs: 15_000 });
+      return json.success ? ok(json.data ?? []) : fail([], json);
+    } catch (e) { return fail([], e); }
   },
   async createPlaylist(name: string, description?: string): Promise<ServiceResult<any>> {
-    if (APP_INTERNAL) return ok(appLocalStore.createPlaylist(name, description));
-    try { const json = await post<{ success: boolean; data?: any; error?: string }>(API.user, { action: "create_playlist", name, description }, 15_000); return json.success ? ok(json.data) : fail(null, json.error); } catch (e) { return fail(null, e); }
+    try {
+      if (!name.trim()) return fail(null, "请填写歌单名称");
+      if (APP_INTERNAL) return ok(appLocalStore.createPlaylist(name.trim(), description));
+      const json = await post<{ success: boolean; data?: unknown; error?: string; code?: string }>(API.user, { action: "create_playlist", name: name.trim(), description }, 15_000);
+      return json.success ? ok(json.data) : fail(null, json);
+    } catch (e) { return fail(null, e); }
   },
   async deletePlaylist(idValue: number): Promise<ServiceResult<null>> {
-    if (APP_INTERNAL) { appLocalStore.deletePlaylist(idValue); return ok(null); }
-    try { const json = await post<{ success: boolean; error?: string }>(API.user, { action: "delete_playlist", playlistId: idValue }, 15_000); return json.success ? ok(null) : fail(null, json.error); } catch (e) { return fail(null, e); }
+    try {
+      if (APP_INTERNAL) { appLocalStore.deletePlaylist(idValue); return ok(null); }
+      const json = await post<{ success: boolean; error?: string; code?: string }>(API.user, { action: "delete_playlist", playlistId: idValue }, 15_000);
+      return json.success ? ok(null) : fail(null, json);
+    } catch (e) { return fail(null, e); }
   },
   async playlistDetail(idValue: number): Promise<ServiceResult<any | null>> {
-    if (APP_INTERNAL) { const item = appLocalStore.playlist(idValue); return ok(item ? { ...item, trackCount: item.tracks.length } : null); }
-    try { const json = await request<{ success: boolean; data?: any }>(`${API.user}?type=playlistDetail&playlistId=${idValue}`, { timeoutMs: 15_000 }); return ok(json.data ?? null); } catch (e) { return fail(null, e); }
+    try {
+      if (APP_INTERNAL) { const item = appLocalStore.playlist(idValue); return item ? ok({ ...item, trackCount: item.tracks.length }) : fail(null, "歌单不存在"); }
+      const json = await request<{ success: boolean; data?: unknown; error?: string; code?: string }>(`${API.user}?type=playlistDetail&playlistId=${idValue}`, { timeoutMs: 15_000 });
+      return json.success ? ok(json.data ?? null) : fail(null, json);
+    } catch (e) { return fail(null, e); }
   },
-  async removeFromPlaylist(idValue: number, trackId: string): Promise<ServiceResult<null>> {
-    if (APP_INTERNAL) { appLocalStore.removeFromPlaylist(idValue, trackId); return ok(null); }
-    try { const json = await post<{ success: boolean; error?: string }>(API.user, { action: "remove_from_playlist", playlistId: idValue, trackId }, 15_000); return json.success ? ok(null) : fail(null, json.error); } catch (e) { return fail(null, e); }
+  async removeFromPlaylist(idValue: number, trackId: string, platform?: string): Promise<ServiceResult<null>> {
+    try {
+      if (APP_INTERNAL) { appLocalStore.removeFromPlaylist(idValue, trackId, platform); return ok(null); }
+      const json = await post<{ success: boolean; error?: string; code?: string }>(API.user, { action: "remove_from_playlist", playlistId: idValue, trackId, platform }, 15_000);
+      return json.success ? ok(null) : fail(null, json);
+    } catch (e) { return fail(null, e); }
   },
   async addToPlaylist(idValue: number, track: RawPlatformTrack): Promise<ServiceResult<{ added: boolean }>> {
-    if (APP_INTERNAL) return ok({ added: appLocalStore.addToPlaylist(idValue, track) });
-    try { const json = await post<{ success: boolean; added?: boolean; error?: string }>(API.user, { action: "add_to_playlist", playlistId: idValue, track }, 15_000); return json.success ? ok({ added: json.added !== false }) : fail({ added: false }, json.error); } catch (e) { return fail({ added: false }, e); }
+    try {
+      if (APP_INTERNAL) return appLocalStore.playlist(idValue) ? ok({ added: appLocalStore.addToPlaylist(idValue, track) }) : fail({ added: false }, "歌单不存在");
+      const json = await post<{ success: boolean; added?: boolean; error?: string; code?: string }>(API.user, { action: "add_to_playlist", playlistId: idValue, track }, 15_000);
+      return json.success ? ok({ added: json.added !== false }) : fail({ added: false }, json);
+    } catch (e) { return fail({ added: false }, e); }
   },
 
   /** 收藏的榜单歌单列表 */
   async favoritePlaylists(): Promise<ServiceResult<FavoritePlaylistRow[]>> {
     const empty: FavoritePlaylistRow[] = [];
+    if (APP_INTERNAL) return ok(appLocalStore.favoritePlaylists());
     try {
       const json = await request<{ success: boolean; data?: FavoritePlaylistRow[]; error?: string }>(
         `${API.user}?type=favoritePlaylists`,
         { timeoutMs: 15_000 }
       );
-      return json.success ? ok(json.data ?? empty) : fail(empty, json.error);
+      return json.success ? ok(json.data ?? empty) : fail(empty, json);
     } catch (e) {
       return fail(empty, e);
     }
@@ -1259,6 +1303,7 @@ export const libraryService = {
     description?: string | null;
     updateFreq?: string | null;
   }): Promise<ServiceResult<{ favorited: boolean } | null>> {
+    if (APP_INTERNAL) return localResult<{ favorited: boolean } | null>(null, () => ({ favorited: appLocalStore.toggleFavoritePlaylist(chart) }));
     try {
       const json = await post<{ success: boolean; favorited?: boolean; error?: string; code?: string }>(
         API.user,

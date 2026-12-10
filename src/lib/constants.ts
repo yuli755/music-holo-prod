@@ -12,6 +12,7 @@ export const API = {
   comments: "/api/music/comments",
   artist: "/api/music/artist",
   album: "/api/music/album",
+  playlistImport: "/api/music/playlist-import",
   proxy: "/api/music/proxy",
   alternates: "/api/music/alternates",
   sources: "/api/sources",

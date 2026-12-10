@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Search,
   Play,
@@ -18,7 +18,8 @@ import {
 } from "lucide-react";
 import type { CustomSourceScript, RawPlatformTrack } from "@/types/music";
 import { PLATFORMS, QUALITY_OPTIONS, toLxMusicInfo, toMusicInfo, type QualityKey } from "@/lib/platforms";
-import { resolveService } from "@/lib/services";
+import { catalogService, resolveService } from "@/lib/services";
+import type { PlatformId } from "@/lib/platforms";
 import Dropdown from "@/components/ui/Dropdown";
 import HoloImage from "./HoloImage";
 
@@ -58,6 +59,14 @@ export default function AuditionBench({
 
   const [playing, setPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const operationRef = useRef(0);
+  useEffect(() => {
+    return () => {
+      operationRef.current += 1;
+      const audio = audioRef.current;
+      if (audio) { audio.pause(); audio.removeAttribute("src"); audio.load(); }
+    };
+  }, [isOpen]);
 
   /*
    * 「开合边沿重置默认值」用 React 官方的**渲染期状态调整**模式：
@@ -86,13 +95,12 @@ export default function AuditionBench({
     setSelected(null);
     setOutcome(null);
     setBenchError(null);
+    const operation = ++operationRef.current;
     try {
-      const res = await fetch(
-        `/api/music/search?keyword=${encodeURIComponent(q)}&platform=${platform}&pageSize=15`
-      );
-      const json = await res.json();
-      setResults(json.success ? json.data ?? [] : []);
-      if (!json.success) setBenchError(json.error || "平台目录搜索失败");
+      const result = await catalogService.search(q, platform as PlatformId);
+      if (operation !== operationRef.current) return;
+      setResults(result.ok ? result.data.tracks : []);
+      if (!result.ok) setBenchError(result.error?.detail || "平台目录搜索失败");
     } catch (e: any) {
       setBenchError(e?.message || "搜索失败");
       setResults([]);
@@ -109,6 +117,26 @@ export default function AuditionBench({
     setPlaying(false);
   };
 
+  /**
+   * 惰性创建试听音频元素（只在首次试听时 new Audio()）。
+   *
+   * 独立函数持有 ref 写入，而不是在 useEffect/异步回调里写 audioRef.current ——
+   * 后者会被 react-hooks/immutability 判为「effect 内修改 ref」而报错。
+   */
+  const ensureBenchAudio = (): HTMLAudioElement => {
+    const existing = audioRef.current;
+    if (existing) return existing;
+    const created = new Audio();
+    created.onplay = () => setPlaying(true);
+    created.onpause = () => setPlaying(false);
+    created.onerror = () => {
+      setPlaying(false);
+      setBenchError("试听台无法解码该直链（可能已过期或被 CDN 拒绝）");
+    };
+    audioRef.current = created;
+    return created;
+  };
+
   const runResolve = async () => {
     if (!musicInfo) {
       setBenchError("请先从平台搜索结果中选择一首曲目");
@@ -118,21 +146,16 @@ export default function AuditionBench({
     setResolving(true);
     setOutcome(null);
     setBenchError(null);
+    const operation = ++operationRef.current;
     try {
       const result = await resolveService.resolve({ musicInfo, sourceId, sourceMode: sourceId ? "single" : "auto", quality, publicFallback });
+      if (operation !== operationRef.current) return;
       const json = result.ok ? { success: true, data: result.data } : { success: false, error: result.error?.detail || "解析失败" };
       setOutcome(json);
       if (json.success && json.data?.url) {
         const playable = json.data.url;
-        const a = audioRef.current ?? new Audio();
-        audioRef.current = a;
+        const a = ensureBenchAudio();
         a.src = playable;
-        a.onplay = () => setPlaying(true);
-        a.onpause = () => setPlaying(false);
-        a.onerror = () => {
-          setPlaying(false);
-          setBenchError("试听台无法解码该直链（可能已过期或被 CDN 拒绝）");
-        };
         a.play().catch(() => setPlaying(false));
       } else {
         setBenchError(json.error || "未获得可播放直链");
@@ -151,6 +174,8 @@ export default function AuditionBench({
     else a.pause();
   };
 
+  const closeBench = () => { operationRef.current += 1; stopAudio(); setResolving(false); setSearching(false); onClose(); };
+
   if (!isOpen) return null;
 
   return (
@@ -167,7 +192,7 @@ export default function AuditionBench({
               平台适配器实时选歌 → 自动填充真实原生 ID → 指定音源解析 → 内联试听验证
             </p>
           </div>
-          <button onClick={onClose} className="rounded-full p-2 hover:bg-white/15" title="关闭">
+          <button onClick={closeBench} className="rounded-full p-2 hover:bg-white/15" title="关闭">
             <X className="h-5 w-5" />
           </button>
         </header>
@@ -215,7 +240,7 @@ export default function AuditionBench({
                 <button
                   type="submit"
                   disabled={searching}
-                  className="rounded-lg bg-[var(--holo-red)] px-3 text-xs font-semibold text-white hover:bg-[var(--holo-red)] disabled:opacity-50"
+                  className="rounded-lg bg-[var(--holo-fill)] px-3 text-xs font-semibold text-white hover:bg-[var(--holo-fill)] disabled:opacity-50"
                 >
                   {searching ? "检索中" : "搜索"}
                 </button>
@@ -301,7 +326,7 @@ export default function AuditionBench({
                       onClick={() => setQuality(q.value)}
                       className={`rounded-md px-2 py-1 text-[11px] transition ${
                         quality === q.value
-                          ? "bg-[var(--holo-red)] text-white"
+                          ? "bg-[var(--holo-fill)] text-white"
                           : "bg-[var(--holo-surface-hover)] text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface-hover)]"
                       }`}
                     >
@@ -343,7 +368,7 @@ export default function AuditionBench({
                 <button
                   onClick={() => void runResolve()}
                   disabled={!musicInfo || resolving}
-                  className="flex items-center gap-1.5 rounded-lg bg-[var(--holo-red)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--holo-red)] disabled:opacity-40"
+                  className="flex items-center gap-1.5 rounded-lg bg-[var(--holo-fill)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--holo-fill)] disabled:opacity-40"
                 >
                   {resolving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
                   {resolving ? "解析中…" : "解析并试听"}
@@ -359,8 +384,9 @@ export default function AuditionBench({
                     </button>
                     <button
                       onClick={() => {
+                        stopAudio();
                         if (selected) onSendToPlayer(selected);
-                        onClose();
+                        closeBench();
                       }}
                       className="flex items-center gap-1.5 rounded-lg border border-emerald-300 px-3 py-2 text-xs text-emerald-700 hover:bg-emerald-50"
                     >

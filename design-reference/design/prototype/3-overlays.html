@@ -9,6 +9,37 @@
 /* 弹层用背景页 */
 .bg-page{position:absolute;inset:0;background:var(--bg);overflow:hidden}
 .bg-top{padding:40px 16px 0}
+
+/* 账号找回：三种方式 + 一次性恢复码 */
+.auth-tabs{display:flex;gap:0;border-bottom:1px solid var(--line);margin:-4px -16px 14px;padding:0 16px}
+.auth-tabs button{
+  flex:1;padding:9px 0;border:0;background:0;cursor:pointer;font-family:inherit;
+  font-size:12px;font-weight:700;color:var(--ink-3);border-bottom:2px solid transparent;
+}
+.auth-tabs button.on{color:var(--red);border-bottom-color:var(--red)}
+.method-pick{display:flex;gap:5px;margin-bottom:11px}
+.method-pick button{
+  flex:1;min-height:32px;border:1px solid #e4e6ef;border-radius:10px;background:#fff;
+  font-size:10.5px;font-weight:700;color:var(--ink-3);cursor:pointer;font-family:inherit;
+}
+.method-pick button.on{border-color:var(--red);background:#fff1f3;color:var(--red)}
+.codes{
+  display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:11px;border-radius:11px;
+  background:#f6f7fb;margin:10px 0;
+}
+.codes span{
+  font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;font-weight:800;
+  color:var(--ink);letter-spacing:.06em;
+}
+.warn-box{
+  display:flex;gap:8px;align-items:flex-start;padding:10px 11px;border-radius:11px;
+  background:#fff8ec;border:1px solid #fbe3bb;color:#8a5a00;font-size:10px;line-height:1.55;
+}
+.warn-box svg{width:14px;height:14px;flex-shrink:0;margin-top:1px}
+.info-box{
+  padding:10px 11px;border-radius:11px;background:#eef6ff;border:1px solid #d8e8fb;
+  color:#2d5b8a;font-size:10px;line-height:1.55;
+}
 </style>
 </head>
 <body>
@@ -56,6 +87,106 @@
         </div>
       </div></div>
       <div class="ph-label">登录 / 注册</div>
+      <div class="ph-note">登录 · 注册 · 找回三个页签；Android 端无「找回」页签</div>
+    </div>
+
+    <!-- 找回密码：三种方式 -->
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="bg-page">
+          <div class="bg-top">
+            <div style="display:flex;align-items:center;gap:9px;margin-bottom:18px">
+              <div class="logo">H</div>
+              <div style="font-size:14px;font-weight:800">Music Holo</div>
+            </div>
+            <div style="height:150px;border-radius:16px;background:linear-gradient(135deg,#c20c0c,#9872ff)"></div>
+          </div>
+        </div>
+        <div class="sheet center">
+          <div class="sheet-in">
+            <div class="sheet-hd">
+              <div>
+                <h4>找回账号密码</h4>
+                <div class="tiny muted" style="margin-top:3px">可用恢复码、密保答案或管理员临时链接重置</div>
+              </div>
+              <button class="iconbtn" style="width:28px;height:28px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+            </div>
+            <div class="sheet-bd">
+              <div class="auth-tabs">
+                <button>登录</button>
+                <button>注册</button>
+                <button class="on">找回</button>
+              </div>
+
+              <div class="method-pick">
+                <button class="on">恢复码</button>
+                <button>密保答案</button>
+                <button>临时链接</button>
+              </div>
+
+              <div class="field"><label>恢复码</label><input placeholder="例如 ABCD-2345" value="ABCD-2345"></div>
+              <div class="field"><label>新密码</label><input type="password" placeholder="至少 8 位"></div>
+
+              <div class="info-box" style="margin-bottom:12px">
+                恢复码是注册时生成的 8 组一次性凭据，<b>每组仅可使用一次</b>；用掉后请换用下一组或改用密保答案。
+              </div>
+
+              <button class="btn-primary">重置密码</button>
+              <div style="text-align:center;margin-top:10px">
+                <button class="tiny muted" style="border:0;background:0;cursor:pointer;font-family:inherit">管理员临时链接方式</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+      <div class="ph-label">找回密码 · 三种方式</div>
+      <div class="ph-note">恢复码 / 密保答案 / 管理员 15 分钟临时链接</div>
+    </div>
+
+    <!-- 注册成功：一次性恢复码 -->
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="bg-page">
+          <div class="bg-top">
+            <div style="display:flex;align-items:center;gap:9px;margin-bottom:18px">
+              <div class="logo">H</div>
+              <div style="font-size:14px;font-weight:800">Music Holo</div>
+            </div>
+            <div style="height:150px;border-radius:16px;background:linear-gradient(135deg,#c20c0c,#9872ff)"></div>
+          </div>
+        </div>
+        <div class="sheet center">
+          <div class="sheet-in">
+            <div class="sheet-hd">
+              <div>
+                <h4>账号已创建</h4>
+                <div class="tiny muted" style="margin-top:3px">请立即保存以下恢复码</div>
+              </div>
+            </div>
+            <div class="sheet-bd">
+              <div class="warn-box">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
+                <span>账号已创建。请立即保存以下恢复码；<b>每组仅可使用一次</b>，关闭后将不再显示原文。</span>
+              </div>
+
+              <div class="codes">
+                <span>ABCD-2345</span><span>EFGH-6789</span>
+                <span>IJKL-1357</span><span>MNOP-2468</span>
+                <span>QRST-1122</span><span>UVWX-3344</span>
+                <span>YZ01-5566</span><span>AB23-7788</span>
+              </div>
+
+              <div style="display:flex;gap:8px;margin-bottom:12px">
+                <button class="btn-outline" style="height:38px;font-size:12px">复制</button>
+                <button class="btn-outline" style="height:38px;font-size:12px">下载</button>
+              </div>
+              <button class="btn-primary">我已安全保存</button>
+            </div>
+          </div>
+        </div>
+      </div></div>
+      <div class="ph-label">注册成功 · 一次性恢复码</div>
+      <div class="ph-note">只在注册成功时展示一次；关闭后不可再查看</div>
     </div>
 
     <!-- 音源中枢 -->

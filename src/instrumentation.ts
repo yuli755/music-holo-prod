@@ -28,6 +28,15 @@ export async function register(): Promise<void> {
   }
 
   try {
+    // 审计日志生命周期：启动时清理一次，之后每 24 小时执行一次；失败不影响服务。
+    const { purgeExpiredAuditLogs } = await import("@/lib/adminUsers");
+    void purgeExpiredAuditLogs().catch((error) => console.warn("[Audit] 启动清理失败：", error instanceof Error ? error.message : String(error)));
+    setInterval(() => void purgeExpiredAuditLogs().catch((error) => console.warn("[Audit] 定时清理失败：", error instanceof Error ? error.message : String(error))), 24 * 60 * 60 * 1000).unref?.();
+  } catch (error) {
+    console.warn("[Audit] 自动清理初始化失败（不影响服务）：", error instanceof Error ? error.message : String(error));
+  }
+
+  try {
     // 1) 先把表结构补齐（空库自动建表 / 旧库自动补 avatar 等新列）
     const { ensureSchemaReady } = await import("@/lib/ensureSchema");
     await ensureSchemaReady();

@@ -133,15 +133,15 @@
 
           <div class="card" style="margin-top:10px">
             <div class="card-hd"><h3>本机已缓存</h3><button class="more">管理 ›</button></div>
-            <div class="track"><span class="idx">01</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat wy">网易云</b><span class="name">晴天</span></span><span class="t2"><span class="txt">周杰伦 · 已下载</span></span></span></div>
-            <div class="track"><span class="idx">02</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat qq">QQ</b><span class="name">十年</span></span><span class="t2"><span class="txt">陈奕迅 · 已下载</span></span></span></div>
-            <div class="track"><span class="idx">03</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat kg">酷狗</b><span class="name">年少有为</span></span><span class="t2"><span class="txt">李荣浩 · 目录缓存</span></span></span></div>
+            <div class="track"><span class="idx">01</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat wy">网易云</b><span class="name">晴天</span></span><span class="t2"><span class="txt">周杰伦 · 已下载（可离线播放）</span></span></span></div>
+            <div class="track"><span class="idx">02</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat qq">QQ</b><span class="name">十年</span></span><span class="t2"><span class="txt">陈奕迅 · 已下载（可离线播放）</span></span></span></div>
+            <div class="track"><span class="idx">03</span><span class="cov"></span><span class="meta"><span class="t1"><b class="badge-plat kg">酷狗</b><span class="name">年少有为</span></span><span class="t2"><span class="txt">李荣浩 · 仅目录缓存（离线不可播放）</span></span></span></div>
           </div>
 
           <div class="card">
             <div class="card-hd"><h3>本地音乐</h3><button class="more">38 首 ›</button></div>
             <div style="padding:0 14px 14px;font-size:10.5px;color:var(--ink-4);line-height:1.6">
-              断网时自动接管播放来源，不需要手动切换。
+              设备里已授权读取的音频文件，断网时照常播放。在线曲目的「目录缓存」只用于浏览列表，<b style="color:var(--ink-3)">不代表音频已下载</b>，断网时需要联网才能解析播放。
             </div>
           </div>
         </div>
@@ -302,6 +302,10 @@
       <div class="it ok">
         <b>为什么这三个值得单独出图</b>
         <span>它们决定了产品在「不顺利」时是否还像样。网易云的断网体验是弹窗 + 灰屏；这里选择常驻细条 + 保留内容 + 就地重试，属于「去弊端」的一部分。</span>
+      </div>
+      <div class="it">
+        <b>离线边界：缓存 ≠ 已下载</b>
+        <span>列表里的「已下载」表示音频本体在本机、断网可播；「目录缓存」只缓存了歌单元数据，断网时仍需联网解析。两者必须在文案上区分，否则用户会以为断网也能听任意缓存歌曲。本地音乐（设备音频文件）是第三类，独立于在线缓存。</span>
       </div>
     </div>
   </div>

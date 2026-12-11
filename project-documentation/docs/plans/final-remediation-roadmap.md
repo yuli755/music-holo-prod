@@ -48,6 +48,7 @@
 4. **上传与图片处理**
    - 15MB 硬上限、HEIC/HEIF 转换提示、EXIF 方向处理、焦点调整、压缩与错误反馈。
    - 背景图片按本地压缩 + 登录后云同步口径实现，并提供删除入口。
+   - **实现状态**：已完成并推送。`src/lib/imageProcess.ts`（15MB 硬上限 / HEIC 转换提示 / EXIF 归一 / 长边 1920 + 2.8MB 阶梯压缩 / 中文错误反馈），FloatingLyricSettings 接入校验→压缩→错误反馈全流程，清除入口沿用云同步删除；`imageProcess.test.mjs` 7/7，全量 npm test 60 套件 0 失败，tsc 0 错误，eslint 0 警告。
 
 ### P1 · 生产对齐补篇与平台能力
 

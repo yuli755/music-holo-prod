@@ -8,7 +8,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Disc3, Eraser, Heart, History, ListPlus, Play, PlayCircle, Users, ChevronDown, RefreshCcw, ChevronRight, ListMusic } from "lucide-react";
+import { Disc3, Eraser, Heart, History, ListPlus, Play, PlayCircle, Users, ChevronDown, RefreshCcw, ChevronRight, ListMusic, CheckSquare } from "lucide-react";
 import BackToTop from "@/components/BackToTop";
 import HoloImage from "@/components/netease/HoloImage";
 import { isAppRuntime, readLocalAuth, appFetch, readNetworkState } from "@/lib/appRuntime";
@@ -153,6 +153,12 @@ export default function MusicHoloApp() {
   const [playlistTarget, setPlaylistTarget] = useState<RawPlatformTrack | null>(null);
   /** 列表行「更多」目标：打开统一歌曲操作面板（对标网易云/QQ 列表行的 ⋮ 入口） */
   const [trackMenuTarget, setTrackMenuTarget] = useState<RawPlatformTrack | null>(null);
+  /** 多选编辑模式（对标 10 号稿高保「多选编辑」规格）：顶栏进入，批量条执行后退出 */
+  const [multiSelectEnabled, setMultiSelectEnabled] = useState(false);
+  /** 多选模式下已勾选的曲目键集合（platformId::id） */
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
+  /** 批量加入歌单的目标曲目数组（单首时为单元素数组，多选时为全部勾选曲目） */
+  const [batchPlaylistTracks, setBatchPlaylistTracks] = useState<RawPlatformTrack[]>([]);
   /**
    * 悬浮歌词开关：从 appSettings 派生，不要 useState(() => loadSettings()...)。
    * 后者会在「客户端首帧」读到 localStorage，而 SSR 输出的是默认值 ——
@@ -594,6 +600,59 @@ export default function MusicHoloApp() {
       prev.some((x) => x.id === t.id && x.platformId === t.platformId) ? prev : [...prev, t]
     );
 
+  /* ================= 多选编辑（10 号稿高保规格：选择歌曲 → 勾选 → 批量条） ================= */
+  /** 进入/退出多选：切换时清空已选，避免残留上一批勾选 */
+  const enterMultiSelect = () => {
+    setMultiSelectEnabled(true);
+    setSelectedKeys(new Set());
+  };
+  const exitMultiSelect = () => {
+    setMultiSelectEnabled(false);
+    setSelectedKeys(new Set());
+  };
+  const toggleSelect = (t: RawPlatformTrack) => {
+    setSelectedKeys((prev) => {
+      const next = new Set(prev);
+      const key = trackKey(t.platformId, t.id);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+  /** 全选/取消全选：作用于当前列表全部曲目 */
+  const toggleSelectAll = (selectAll: boolean) => {
+    setSelectedKeys(selectAll ? new Set(displayTracks.map((t) => trackKey(t.platformId, t.id))) : new Set());
+  };
+  /** 批量加入队列：与单首 addToQueue 同去重语义，逐首合并 */
+  const batchAddQueue = (tracks: RawPlatformTrack[]) => {
+    const fresh = tracks.filter(
+      (t) => !player.queue.some((x) => x.id === t.id && x.platformId === t.platformId)
+    );
+    if (fresh.length) {
+      player.setQueue((prev) => [...prev, ...fresh]);
+      notify("ok", `已将 ${fresh.length} 首加入队列`);
+    } else {
+      notify("info", "所选歌曲已在队列中");
+    }
+  };
+  /** 批量删除：收藏视图从收藏移除；历史视图从播放历史移除；其余视图提示无意义 */
+  const batchDelete = (tracks: RawPlatformTrack[]) => {
+    if (!tracks.length) return;
+    if (catalog.view === "favorites") {
+      tracks.forEach((t) => void library.toggleFavorite(t));
+      notify("ok", `已从收藏移除 ${tracks.length} 首`);
+      exitMultiSelect();
+      return;
+    }
+    if (catalog.view === "history") {
+      void library.removeHistory(tracks).then((result) => {
+        if (result.ok) exitMultiSelect();
+      });
+      return;
+    }
+    notify("info", "当前视图不支持删除曲目");
+  };
+
   const switchView = (v: ViewKey) =>
     catalog.changeView(v, library.loadFavorites, () =>
       // 进入最近播放时沿用当前选中的统计窗口与视图模式，避免切页后口径被重置
@@ -722,6 +781,16 @@ export default function MusicHoloApp() {
         className="mb-3 border-b border-[var(--holo-border)] pb-2.5"
         actions={
           <>
+            {multiSelectEnabled && (
+              <Button variant="ghost" size="xs" icon={CheckSquare} onClick={exitMultiSelect} data-testid="exit-multi-select">
+                退出多选
+              </Button>
+            )}
+            {!multiSelectEnabled && displayTracks.length > 0 && (
+              <Button variant="ghost" size="xs" icon={CheckSquare} onClick={enterMultiSelect} data-testid="enter-multi-select">
+                选择歌曲
+              </Button>
+            )}
             {displayTracks.length > 0 && (
               <Button variant="ghost" size="xs" icon={PlayCircle} onClick={playAll}>
                 播放全部
@@ -816,6 +885,14 @@ export default function MusicHoloApp() {
             onAddQueue={addToQueue}
             onAddPlaylist={setPlaylistTarget}
             onMore={setTrackMenuTarget}
+            multiSelectEnabled={multiSelectEnabled}
+            selectedKeys={selectedKeys}
+            onToggleSelect={toggleSelect}
+            onExitMultiSelect={exitMultiSelect}
+            onToggleSelectAll={toggleSelectAll}
+            onBatchAddPlaylist={(tracks) => { setPlaylistTarget(tracks[0] ?? null); setBatchPlaylistTracks(tracks); }}
+            onBatchAddQueue={batchAddQueue}
+            onBatchDelete={batchDelete}
           />
 
           {/* 最近播放分页：总条数来自服务端，不再被固定条数截断 */}
@@ -2187,7 +2264,12 @@ export default function MusicHoloApp() {
         onSelectView={navSelect}
       />
 
-      <PlaylistPicker track={playlistTarget} onClose={()=>setPlaylistTarget(null)} onAuthRequired={openAuthModal} onDone={msg=>{notify("ok",msg);void library.loadPlaylists().then(setPlaylistCount)}} />
+      <PlaylistPicker
+        tracks={batchPlaylistTracks.length ? batchPlaylistTracks : (playlistTarget ? [playlistTarget] : [])}
+        onClose={() => { setPlaylistTarget(null); setBatchPlaylistTracks([]); }}
+        onAuthRequired={openAuthModal}
+        onDone={(msg) => { notify("ok", msg); void library.loadPlaylists().then(setPlaylistCount); }}
+      />
 
       {/* 列表行「更多」：统一歌曲操作面板（收藏 / 加入队列 / 分享 / 音质音源 / 加入歌单） */}
       {trackMenuTarget && (

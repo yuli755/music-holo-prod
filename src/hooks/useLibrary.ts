@@ -254,6 +254,21 @@ export function useLibrary(
     notify("ok", MESSAGE.historyCleared);
   }, [notify, handleAuthAware]);
 
+  /** 批量删除历史记录（多选删除）：成功后按当前窗口/模式刷新列表与统计 */
+  const removeHistory = useCallback(
+    async (tracks: RawPlatformTrack[]) => {
+      if (!tracks.length) return { ok: false, error: undefined };
+      const result = await libraryService.removeHistory(tracks);
+      if (!result.ok) { handleAuthAware(result.error, "删除历史记录失败"); return result; }
+      // 删除后复用现有加载口径刷新，保证计数与列表一致
+      await loadHistory(historyMode, historyMode === HISTORY_MODE.top ? historyPage : historyPage, historyWindow);
+      const removed = result.data?.removed ?? 0;
+      notify("ok", removed > 0 ? `已删除 ${removed} 条历史记录` : "所选曲目不在历史记录中");
+      return result;
+    },
+    [handleAuthAware, historyMode, historyPage, historyWindow, loadHistory, notify]
+  );
+
   /** 返回歌单数量，供侧栏计数展示 */
   const loadPlaylists = useCallback(async (): Promise<number> => {
     return libraryService.playlistCount();
@@ -310,5 +325,6 @@ export function useLibrary(
     toggleFavorite,
     toggleFavoritePlaylist,
     clearHistory,
+    removeHistory,
   };
 }

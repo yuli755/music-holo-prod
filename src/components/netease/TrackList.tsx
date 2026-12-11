@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { AlertTriangle, Disc3, FolderPlus, Heart, ListPlus, Loader2, MoreHorizontal, Play, Radio, Repeat } from "lucide-react";
+import { AlertTriangle, CheckSquare, Disc3, FolderPlus, Heart, ListPlus, Loader2, MoreHorizontal, Play, Radio, Repeat, Trash2 } from "lucide-react";
 import type { RawPlatformTrack } from "@/types/music";
 import { formatTime } from "@/lib/lrcParser";
 import { getPlatform, trackKey } from "@/lib/platforms";
@@ -31,6 +31,24 @@ interface TrackListProps {
    * 手指点不中；面板行则是 44px，见 TrackActionSheet 的 failure 行。
    */
   onMore?: (track: RawPlatformTrack) => void;
+
+  /* ---------- 多选编辑（G8） ---------- */
+  /** 是否允许进入多选模式（由父级在合适的视图开启） */
+  multiSelectEnabled?: boolean;
+  /** 当前已选中的曲目键集合 */
+  selectedKeys?: Set<string>;
+  /** 切换某首的选中态 */
+  onToggleSelect?: (track: RawPlatformTrack) => void;
+  /** 退出多选模式 */
+  onExitMultiSelect?: () => void;
+  /** 全选 / 取消全选 */
+  onToggleSelectAll?: (selectAll: boolean) => void;
+  /** 批量加入歌单（打开歌单选择器） */
+  onBatchAddPlaylist?: (tracks: RawPlatformTrack[]) => void;
+  /** 批量加入队列 */
+  onBatchAddQueue?: (tracks: RawPlatformTrack[]) => void;
+  /** 批量删除（收藏/历史列表移除；目录类列表由父级决定语义） */
+  onBatchDelete?: (tracks: RawPlatformTrack[]) => void;
 }
 
 /**
@@ -67,7 +85,11 @@ function LoadingSkeleton() {
   );
 }
 
-export default function TrackList({ tracks, currentKey, isPlaying, favKeys, failedKeys, isLoading, emptyText="暂无曲目", showRank=false, showPlayCount=false, onPlay, onToggleFav, onAddQueue, onAddPlaylist, onArtistClick, onMore }: TrackListProps) {
+export default function TrackList({ tracks, currentKey, isPlaying, favKeys, failedKeys, isLoading, emptyText="暂无曲目", showRank=false, showPlayCount=false, onPlay, onToggleFav, onAddQueue, onAddPlaylist, onArtistClick, onMore, multiSelectEnabled, selectedKeys, onToggleSelect, onToggleSelectAll, onBatchAddPlaylist, onBatchAddQueue, onBatchDelete }: TrackListProps) {
+  /** 多选模式：开启且父级提供了选中态管理 */
+  const multiSelect = !!multiSelectEnabled && !!onToggleSelect;
+  const selected = selectedKeys ?? new Set<string>();
+
   if (isLoading) return <LoadingSkeleton />;
   if (!tracks.length) return <div className="holo-card flex min-h-[210px] flex-col items-center justify-center rounded-2xl px-6 text-center"><Disc3 className="mb-3 h-7 w-7 text-[var(--holo-text-subtle)]"/><p className="text-sm font-semibold text-[var(--holo-text-strong)]">{emptyText}</p><p className="mt-1 text-xs text-[var(--holo-text-muted)]">目录与解析相互独立；系统只播放已校验的平台原生 ID。</p></div>;
 
@@ -97,7 +119,7 @@ export default function TrackList({ tracks, currentKey, isPlaying, favKeys, fail
         key={`${key}-${i}`}
         className="border-b border-[var(--holo-divider)] last:border-0"
         ariaLabel={`播放 ${t.name}`}
-        onOpen={() => onPlay(t, i)}
+        onOpen={() => (multiSelect ? onToggleSelect?.(t) : onPlay(t, i))}
         onLongPress={onMore ? () => onMore(t) : undefined}
         actions={[
           ...(onAddQueue
@@ -128,6 +150,15 @@ export default function TrackList({ tracks, currentKey, isPlaying, favKeys, fail
         ]}
       >
         <div className={`group flex min-h-[58px] cursor-pointer items-center gap-2.5 px-3 py-1.5 ${active ? "bg-[var(--holo-surface-active)]" : "bg-[var(--holo-surface)]"}`}>
+        {multiSelect && (
+          <span
+            onClick={(e) => { e.stopPropagation(); onToggleSelect?.(t); }}
+            className="flex w-6 shrink-0 items-center justify-center"
+            aria-label={selected.has(key) ? `取消选择 ${t.name}` : `选择 ${t.name}`}
+          >
+            <CheckSquare className={`h-4 w-4 ${selected.has(key) ? "text-[var(--holo-red)]" : "text-[var(--holo-text-muted)]"}`} />
+          </span>
+        )}
         <span className="w-6 shrink-0 text-center font-mono text-[11px] text-[var(--holo-text-muted)]">{active&&isPlaying?<EqBars/>:<b className={showRank&&i<3?"text-[var(--holo-red)]":"font-normal"}>{String(i+1).padStart(2,"0")}</b>}</span>
         <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-md"><TrackCover src={t.picUrl||t.album?.picUrl} alt={t.name} className="h-full w-full"/><span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100"><Play className="h-4 w-4 fill-white text-white"/></span></span>
         <span className="min-w-0 flex-1"><span className={`flex items-center gap-1 truncate text-[14px] leading-tight ${active?"font-semibold text-[var(--holo-red)]":"font-normal text-[var(--holo-text-strong)]"}`}><b className="shrink-0 rounded-[3px] px-1 py-px font-mono text-[8px] not-italic leading-none text-white" style={{background:p?.color}}>{p?.short}</b><span className="truncate">{t.name}</span>{countBadge(t)}{failed&&<span role="img" aria-label="解析失败" title="解析失败 · 在「更多」里查看原因" className="flex shrink-0 items-center justify-center text-rose-500"><AlertTriangle className="h-3.5 w-3.5"/></span>}</span><span className="mt-1 block truncate text-[11px] leading-tight text-[var(--holo-text-muted)]"><span className="font-mono">{formatTime(t.duration||0)}</span> · {artists} · {t.album?.name||"未知专辑"}</span></span>
@@ -140,16 +171,25 @@ export default function TrackList({ tracks, currentKey, isPlaying, favKeys, fail
       </SwipeRow>
     );
     return (
-      <li key={`${key}-${i}`} onClick={()=>onPlay(t,i)} tabIndex={0}
+      <li key={`${key}-${i}`} onClick={()=>(multiSelect?onToggleSelect?.(t):onPlay(t,i))} tabIndex={0}
         onKeyDown={(e)=>{
           // 行本身可聚焦（tabIndex=0），但回车此前没有绑定：
           // 键盘用户能 Tab 到这一行，按 Enter 却毫无反应。
           // e.target 判断避免把行内收藏 / 更多按钮的 Enter/Space 也当成「播放」。
           if(e.target!==e.currentTarget) return;
-          if(e.key==="Enter"||e.key===" "){e.preventDefault();onPlay(t,i);}
+          if(e.key==="Enter"||e.key===" "){e.preventDefault(); if(multiSelect){onToggleSelect?.(t);} else {onPlay(t,i);}}
         }}
         aria-label={`播放 ${t.name}`}
-        className={`group grid min-h-[62px] cursor-pointer grid-cols-[34px_minmax(210px,2.4fr)_minmax(100px,1fr)_52px_82px] items-center gap-3 border-b border-[var(--holo-divider)] px-3 last:border-0 xl:grid-cols-[34px_minmax(220px,2.3fr)_minmax(110px,.9fr)_minmax(110px,1fr)_52px_82px] ${active?"bg-[var(--holo-surface-active)]":"bg-[var(--holo-surface)] hover:bg-[var(--holo-surface-hover)]"}`}>
+        className={`group grid min-h-[62px] cursor-pointer items-center gap-3 border-b border-[var(--holo-divider)] px-3 last:border-0 ${multiSelect?"grid-cols-[24px_34px_minmax(210px,2.4fr)_minmax(100px,1fr)_52px_82px] xl:grid-cols-[24px_34px_minmax(220px,2.3fr)_minmax(110px,.9fr)_minmax(110px,1fr)_52px_82px]":"grid-cols-[34px_minmax(210px,2.4fr)_minmax(100px,1fr)_52px_82px] xl:grid-cols-[34px_minmax(220px,2.3fr)_minmax(110px,.9fr)_minmax(110px,1fr)_52px_82px]"} ${active?"bg-[var(--holo-surface-active)]":"bg-[var(--holo-surface)] hover:bg-[var(--holo-surface-hover)]"}`}>
+        {multiSelect && (
+          <span
+            onClick={(e) => { e.stopPropagation(); onToggleSelect?.(t); }}
+            className="flex items-center justify-center"
+            aria-label={selected.has(key) ? `取消选择 ${t.name}` : `选择 ${t.name}`}
+          >
+            <CheckSquare className={`h-4 w-4 ${selected.has(key) ? "text-[var(--holo-red)]" : "text-[var(--holo-text-muted)]"}`} />
+          </span>
+        )}
         <span className="text-center font-mono text-[11px] text-[var(--holo-text-muted)]">{active&&isPlaying?<EqBars/>:<b className={showRank&&i<3?"text-[var(--holo-red)]":"font-normal"}>{String(i+1).padStart(2,"0")}</b>}</span>
         <span className="flex min-w-0 items-center gap-3"><span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg"><TrackCover src={t.picUrl||t.album?.picUrl} alt={t.name} className="h-full w-full"/></span><span className="min-w-0"><span className={`flex items-center gap-1 truncate text-[13px] font-semibold ${active?"text-[var(--holo-red)]":"text-[var(--holo-text-strong)]"}`}><span className="truncate">{t.name}</span>{countBadge(t)}{failed&&<span role="img" aria-label="解析失败" title="解析失败 · 在「更多」里查看原因" className="flex shrink-0 items-center justify-center text-rose-500"><AlertTriangle className="h-3.5 w-3.5"/></span>}</span>
           {/* 原生 ID 不再占用视觉位（9px 低对比度且只有排障价值），
@@ -164,5 +204,76 @@ export default function TrackList({ tracks, currentKey, isPlaying, favKeys, fail
     );
   };
 
-  return <div className="holo-card overflow-hidden rounded-2xl"><div className="hidden md:block"><div className="grid h-10 grid-cols-[34px_minmax(210px,2.4fr)_minmax(100px,1fr)_52px_82px] items-center gap-3 border-b border-[var(--holo-border)] bg-[var(--holo-surface-sunken)] px-3 text-[10px] font-semibold text-[var(--holo-text-muted)] xl:grid-cols-[34px_minmax(220px,2.3fr)_minmax(110px,.9fr)_minmax(110px,1fr)_52px_82px]"><span>#</span><span>歌曲</span><span>歌手</span><span className="hidden xl:block">专辑</span><span className="text-right">时长</span><span className="text-center">操作</span></div><ul>{tracks.map((t,i)=>row(t,i,false))}</ul></div><ul className="md:hidden">{tracks.map((t,i)=>row(t,i,true))}</ul><div className="flex justify-between bg-[var(--holo-surface-sunken)] px-4 py-2 text-[10px] text-[var(--holo-text-muted)]"><span className="flex items-center gap-1"><Radio className="h-3 w-3"/>平台目录直出 · ID 已保留</span><span>{tracks.length} 首</span></div></div>;
+  const allSelected = tracks.length > 0 && tracks.every((t) => selected.has(trackKey(t.platformId, t.id)));
+  const selectedCount = tracks.filter((t) => selected.has(trackKey(t.platformId, t.id))).length;
+  const selectedTracks = tracks.filter((t) => selected.has(trackKey(t.platformId, t.id)));
+
+  /** 多选模式的顶部条：标题态 + 全选（对标 10 号稿高保规格） */
+  const multiTopBar = multiSelect ? (
+    <div className="flex items-center justify-between gap-2 border-b border-[var(--holo-border)] bg-[var(--holo-surface-sunken)] px-4 py-2">
+      <span className="text-[13px] font-bold text-[var(--holo-text-strong)]">选择歌曲</span>
+      <button
+        type="button"
+        onClick={() => onToggleSelectAll?.(!allSelected)}
+        className="text-[12px] font-bold text-[var(--holo-red)] transition hover:opacity-80"
+        data-testid="select-all"
+      >
+        {allSelected ? "取消全选" : "全选"}
+      </button>
+    </div>
+  ) : null;
+
+  /** 多选模式的底部批量条：已选计数 + 加入歌单/加入队列/删除（10 号稿规格） */
+  const multiBottomBar = multiSelect ? (
+    <div className="flex items-center justify-between gap-2 border-t border-[var(--holo-border)] bg-[var(--holo-surface-sunken)] px-4 py-2">
+      <span className="text-[11px] font-semibold text-[var(--holo-text-strong)]">
+        已选 {selectedCount} 首<span className="ml-1 font-normal text-[var(--holo-text-muted)]">共 {tracks.length} 首</span>
+      </span>
+      <div className="flex items-center gap-1.5">
+        {onBatchAddPlaylist && (
+          <button
+            type="button"
+            onClick={() => onBatchAddPlaylist(selectedTracks)}
+            disabled={!selectedCount}
+            className="flex items-center gap-1 rounded-full bg-[var(--holo-surface)] px-3 py-1 text-[11px] font-semibold text-[var(--holo-text-strong)] ring-1 ring-[var(--holo-border)] transition hover:bg-[var(--holo-surface-hover)] disabled:opacity-40"
+          >
+            <FolderPlus className="h-3.5 w-3.5" />加入歌单
+          </button>
+        )}
+        {onBatchAddQueue && (
+          <button
+            type="button"
+            onClick={() => onBatchAddQueue(selectedTracks)}
+            disabled={!selectedCount}
+            className="flex items-center gap-1 rounded-full bg-[var(--holo-surface)] px-3 py-1 text-[11px] font-semibold text-[var(--holo-text-strong)] ring-1 ring-[var(--holo-border)] transition hover:bg-[var(--holo-surface-hover)] disabled:opacity-40"
+          >
+            <ListPlus className="h-3.5 w-3.5" />加入队列
+          </button>
+        )}
+        {onBatchDelete && (
+          <button
+            type="button"
+            onClick={() => onBatchDelete(selectedTracks)}
+            disabled={!selectedCount}
+            className="flex items-center gap-1 rounded-full bg-[var(--holo-bad)] px-3 py-1 text-[11px] font-bold text-white transition hover:brightness-90 disabled:opacity-40"
+          >
+            <Trash2 className="h-3.5 w-3.5" />删除
+          </button>
+        )}
+      </div>
+    </div>
+  ) : null;
+
+  return (
+    <div className="holo-card overflow-hidden rounded-2xl">
+      {multiTopBar}
+      <div className="hidden md:block">
+        <div className={`grid h-10 items-center gap-3 border-b border-[var(--holo-border)] bg-[var(--holo-surface-sunken)] px-3 text-[10px] font-semibold text-[var(--holo-text-muted)] ${multiSelect?"grid-cols-[24px_34px_minmax(210px,2.4fr)_minmax(100px,1fr)_52px_82px] xl:grid-cols-[24px_34px_minmax(220px,2.3fr)_minmax(110px,.9fr)_minmax(110px,1fr)_52px_82px]":"grid-cols-[34px_minmax(210px,2.4fr)_minmax(100px,1fr)_52px_82px] xl:grid-cols-[34px_minmax(220px,2.3fr)_minmax(110px,.9fr)_minmax(110px,1fr)_52px_82px]"}`}>{multiSelect && <span className="flex justify-center"><CheckSquare className="h-3.5 w-3.5" /></span>}<span>#</span><span>歌曲</span><span>歌手</span><span className="hidden xl:block">专辑</span><span className="text-right">时长</span><span className="text-center">操作</span></div>
+        <ul>{tracks.map((t,i)=>row(t,i,false))}</ul>
+      </div>
+      <ul className="md:hidden">{tracks.map((t,i)=>row(t,i,true))}</ul>
+      <div className="flex justify-between bg-[var(--holo-surface-sunken)] px-4 py-2 text-[10px] text-[var(--holo-text-muted)]"><span className="flex items-center gap-1"><Radio className="h-3 w-3"/>平台目录直出 · ID 已保留</span><span>{tracks.length} 首</span></div>
+      {multiBottomBar}
+    </div>
+  );
 }

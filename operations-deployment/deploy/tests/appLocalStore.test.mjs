@@ -201,5 +201,29 @@ check("撞车后歌单总数为 2", ids.length, 2);
 check("两个歌单 id 不相同", new Set(ids).size, 2);
 check("重新发的 id 仍是整数", ids.every(Number.isInteger), true);
 
+/* ---------- 历史记录批量删除（多选编辑） ---------- */
+
+console.log("历史记录批量删除");
+
+reset();
+appLocalStore.recordPlay(track(1));
+appLocalStore.recordPlay(track(2));
+appLocalStore.recordPlay(track(3));
+check("删除前历史为 3 条", appLocalStore.history().length, 3);
+
+const removed = appLocalStore.removeHistory([track(1), track(2)]);
+check("批量删除返回删除条数 2", removed, 2);
+check("删除后历史剩 1 条", appLocalStore.history().length, 1);
+check("被删曲目已不在历史", appLocalStore.history().some((t) => t.id === "1"), false);
+
+// 删除不存在的曲目：返回 0，不破坏现有数据
+const removedMissing = appLocalStore.removeHistory([track(999)]);
+check("删除不存在的曲目返回 0", removedMissing, 0);
+check("删除不存在曲目不影响现有历史", appLocalStore.history().length, 1);
+
+// 空数组：无操作
+const removedEmpty = appLocalStore.removeHistory([]);
+check("空数组删除返回 0", removedEmpty, 0);
+
 console.log(`\n结果: ${passed} 通过 / ${failed} 失败\n`);
 if (failed > 0) process.exit(1);

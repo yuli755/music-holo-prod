@@ -1230,6 +1230,17 @@ export const libraryService = {
     }
   },
 
+  /** 批量删除历史记录（多选删除）：本地模式返回删除条数；服务端模式调用 remove_history 端点 */
+  async removeHistory(items: Array<{ platformId: string; id: string }>): Promise<ServiceResult<{ removed: number } | null>> {
+    try {
+      if (APP_INTERNAL) { return ok({ removed: appLocalStore.removeHistory(items) }); }
+      const json = await post<{ success: boolean; removed?: number; error?: string; code?: string }>(API.user, { action: "remove_history", items }, 15_000);
+      return json.success ? ok({ removed: json.removed ?? 0 }) : fail(null, json);
+    } catch (e) {
+      return fail(null, e);
+    }
+  },
+
   /** 记录播放（静默失败，不打断播放流程）；
    *  同一首歌在合并窗口内重复播放只会累加计数，故把响应交回调用方，用于同步列表里的次数 */
   async recordPlay(track: RawPlatformTrack) {

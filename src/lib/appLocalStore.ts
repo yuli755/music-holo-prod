@@ -137,6 +137,16 @@ export const appLocalStore = {
     return { merged: !!found, playCount };
   },
   clearHistory(): void { localStorage.removeItem(keys.history); },
+  /** 删除指定历史记录（多选批量删除用）：按平台原生 ID 匹配 */
+  removeHistory(items: Array<{ platformId: string; id: string }>): number {
+    if (!items.length) return 0;
+    const set = new Set(items.map(i => `${i.platformId}::${i.id}`));
+    const current = this.history();
+    const next = current.filter(item => !set.has(`${item.platformId}::${item.id}`));
+    if (next.length === current.length) return 0;
+    write(keys.history, next);
+    return current.length - next.length;
+  },
   queue(): RawPlatformTrack[] { return tracks(read(keys.queue, [])); },
   setQueue(value: RawPlatformTrack[]): void { write(keys.queue, value); },
   playlists(): LocalPlaylist[] { return normalizePlaylists(read(keys.playlists, [])); },

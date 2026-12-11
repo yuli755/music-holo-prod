@@ -6,8 +6,9 @@ import type { RawPlatformTrack } from "@/types/music";
 import { libraryService } from "@/lib/services";
 import { ERROR_CODE } from "@/lib/errors";
 
-export default function PlaylistPicker({ track, onClose, onDone, onAuthRequired }: {
-  track: RawPlatformTrack | null;
+export default function PlaylistPicker({ tracks, onClose, onDone, onAuthRequired }: {
+  /** 支持单首与多选批量：多选模式传入选中曲目数组 */
+  tracks: RawPlatformTrack[];
   onClose: () => void;
   onDone: (msg: string) => void;
   onAuthRequired?: () => void;
@@ -18,7 +19,7 @@ export default function PlaylistPicker({ track, onClose, onDone, onAuthRequired 
   const [needsLogin, setNeedsLogin] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (!track) return;
+    if (!tracks.length) return;
     let cancelled = false;
     void libraryService.playlists().then(result => {
       if (cancelled) return;
@@ -27,17 +28,25 @@ export default function PlaylistPicker({ track, onClose, onDone, onAuthRequired 
       setNeedsLogin(result.error?.code === ERROR_CODE.AUTH_REQUIRED);
     });
     return () => { cancelled = true; };
-  }, [track]);
-  if (!track) return null;
+  }, [tracks]);
+  if (!tracks.length) return null;
 
+  /** 批量加入：逐首加入并汇总结果（与单首语义一致，已存在的歌曲不计入新增） */
   const add = async (playlistId: number) => {
-    const result = await libraryService.addToPlaylist(playlistId, track);
-    if (!result.ok) {
-      setError(result.error?.detail || "加入歌单失败，请重试");
-      setNeedsLogin(result.error?.code === ERROR_CODE.AUTH_REQUIRED);
-      return;
+    let added = 0, skipped = 0;
+    for (const track of tracks) {
+      const result = await libraryService.addToPlaylist(playlistId, track);
+      if (!result.ok) {
+        setError(result.error?.detail || "加入歌单失败，请重试");
+        setNeedsLogin(result.error?.code === ERROR_CODE.AUTH_REQUIRED);
+        return;
+      }
+      if (result.data.added) added += 1; else skipped += 1;
     }
-    onDone(result.data.added ? "已加入歌单" : "歌曲已在歌单中");
+    const parts = [added > 0 ? `已加入 ${added} 首` : ""]
+      .filter(Boolean)
+      .concat(skipped > 0 ? `${skipped} 首已在歌单中` : []);
+    onDone(parts.join("，") || "歌曲已在歌单中");
     onClose();
   };
   const submit = async (playlistId?: number) => {

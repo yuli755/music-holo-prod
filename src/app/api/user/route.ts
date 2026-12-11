@@ -451,6 +451,27 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, favorited: true });
     }
 
+    if (action === "remove_history") {
+      // 批量删除历史记录（多选删除）：按平台 + 曲目原生 ID 定位流水行。
+      // 传空数组视为无操作，避免误清空。
+      const items = Array.isArray(body.items) ? body.items : [];
+      if (!items.length) {
+        return NextResponse.json({ success: false, error: "缺少待删除的曲目" }, { status: 400 });
+      }
+      const removed = [];
+      for (const item of items) {
+        const platform = String(item.platformId || item.platform || "");
+        const trackId = String(item.id || item.trackId || "");
+        if (!platform || !trackId) continue;
+        const scope = open
+          ? and(isNull(playHistory.userId), eq(playHistory.platform, platform), sql`${playHistory.trackData}->>'id' = ${trackId}`)
+          : and(eq(playHistory.userId, uid!), eq(playHistory.platform, platform), sql`${playHistory.trackData}->>'id' = ${trackId}`);
+        const rows = await db.delete(playHistory).where(scope).returning({ id: playHistory.id });
+        removed.push(...rows);
+      }
+      return NextResponse.json({ success: true, removed: removed.length });
+    }
+
     if (action === "clear_history") {
       const historyOwner = open ? isNull(playHistory.userId) : eq(playHistory.userId, uid!);
       const statsOwner = open ? isNull(trackPlayStats.userId) : eq(trackPlayStats.userId, uid!);

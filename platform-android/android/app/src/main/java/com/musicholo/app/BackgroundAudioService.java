@@ -111,6 +111,49 @@ public class BackgroundAudioService extends Service {
     public static final String EXTRA_ARTIST = "artist";
     public static final String EXTRA_ARTWORK = "artwork";
     public static final String EXTRA_PLAYING = "playing";
+
+    /**
+     * 画中画（PiP）元数据快照。
+     *
+     * 进入画中画由插件在 Activity 上完成（系统 API 要求 Activity 上下文），
+     * 但元数据（标题/副标题/封面）真值在服务里。这里用静态快照把两者解耦：
+     * 服务每次收到元数据更新就同步刷新快照，插件进入 PiP 时直接读取，
+     * 避免插件反向持有服务实例。
+     *
+     * 副标题沿用 artist 字段的口径：网页把当前歌词行放进 artist，
+     * 于是 PiP 小窗与锁屏副标题展示同一份内容，不会出现两处口径打架。
+     */
+    private static volatile String pipTitle = "Music Holo";
+    private static volatile String pipSubtitle = "";
+    private static volatile String pipArtwork = "";
+    /** 是否正在播放的静态快照：MainActivity 自动进 PiP 时据此判断 */
+    private static volatile boolean pipPlaying = false;
+
+    /** 供插件读取：进入画中画时的标题 / 副标题 / 封面 */
+    public static String getPiPTitle() { return pipTitle; }
+    public static String getPiPSubtitle() { return pipSubtitle; }
+    public static String getPiPArtwork() { return pipArtwork; }
+    /** 供 MainActivity 判断「播放中离开页面时是否自动进 PiP」 */
+    public static boolean isPiPPlaying() { return pipPlaying; }
+
+    /**
+     * 把画中画的开合状态转交网页（经既有的媒体按键回调桥）。
+     *
+     * 网页收到 pip:on / pip:off 后可以更新播放条按钮态、
+     * 决定是否继续高频歌词推送（PiP 窗口里歌词不显示，推送可降级）。
+     * 网页没接入回调就静默忽略，与既有指令转发的容错口径一致。
+     */
+    public static void dispatchPiPMode(boolean inPiP) {
+        try {
+            if (mediaCallback != null) {
+                mediaCallback.onMediaCommand(inPiP ? "pip:on" : "pip:off");
+            } else {
+                Log.w(TAG, "网页尚未接入媒体按键回调，忽略 PiP 状态：pip=" + inPiP);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "转发 PiP 状态失败：", t);
+        }
+    }
     /**
      * 当前曲目是否已被收藏：决定通知栏红心按钮是空心还是实心。
      * 真值在网页的收藏表里，原生只是把它显示出来。
@@ -363,6 +406,11 @@ public class BackgroundAudioService extends Service {
                 if (a != null && !a.isEmpty()) currentArtist = a;
                 if (art != null) currentArtwork = art;
                 if (playingExtra != null) isPlaying = playingExtra;
+                /** 同步刷新画中画元数据快照（供插件进入 PiP 时读取） */
+                pipTitle = currentTitle;
+                pipSubtitle = currentArtist;
+                pipArtwork = currentArtwork;
+                pipPlaying = isPlaying;
                 if (intent.hasExtra(EXTRA_POSITION)) {
                     positionMs = intent.getLongExtra(EXTRA_POSITION, 0);
                     // 记录基准时刻：后台时网页冻结不再推送，靠它外推进度

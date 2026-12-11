@@ -99,7 +99,56 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onPause() {
         NativeAudioPlugin.setAppVisible(false);
+        autoEnterPiPIfNeeded();
         super.onPause();
+    }
+
+    /**
+     * 播放中离开页面时自动进入画中画（PiP）。
+     *
+     * 为什么放 onPause：用户在播放中切到桌面 / 别的应用时，
+     * 系统默认只是把 Activity 压入后台；开启 supportsPictureInPicture
+     * 后，在 onPause 里发起 enterPictureInPictureMode 就能把画面
+     * 收进角落小窗，配合前台服务（BackgroundAudioService）继续出声，
+     * 体验与网易云 / QQ 音乐一致。
+     *
+     * 安全边界（缺一不可）：
+     *   - 仅在「前台服务在跑且正在播放」时发起，暂停/无曲目时绝不自动进；
+     *   - 已在 PiP 中则跳过，避免重复进入被系统拒绝；
+     *   - 全流程包在 try/catch 里：自动进 PiP 是体验增强，
+     *     任何异常（含个别定制 ROM 不支持）都不允许影响正常退后台。
+     */
+    private void autoEnterPiPIfNeeded() {
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+            if (isInPictureInPictureMode()) return;
+            if (!BackgroundAudioService.isRunning() || !BackgroundAudioService.isPiPPlaying()) return;
+
+            android.app.PictureInPictureParams params = new android.app.PictureInPictureParams.Builder()
+                    .setTitle(BackgroundAudioService.getPiPTitle())
+                    .setSubtitle(BackgroundAudioService.getPiPSubtitle())
+                    .build();
+            enterPictureInPictureMode(params);
+        } catch (Throwable t) {
+            android.util.Log.w(TAG, "自动进入画中画失败（不影响播放）：", t);
+        }
+    }
+
+    /**
+     * 画中画开合状态变化 → 通知网页。
+     *
+     * 网页收到 pip:on / pip:off 后可以更新播放条按钮态、
+     * 并降级歌词推送（PiP 小窗不显示歌词行，逐句刷新没有意义）。
+     * 通知走 BackgroundAudioService 既有的媒体按键回调桥，网页没接入就静默。
+     */
+    @Override
+    public void onPictureInPictureModeChanged(boolean inPictureInPictureMode, android.content.res.Configuration newConfig) {
+        super.onPictureInPictureModeChanged(inPictureInPictureMode, newConfig);
+        try {
+            BackgroundAudioService.dispatchPiPMode(inPictureInPictureMode);
+        } catch (Throwable t) {
+            android.util.Log.w(TAG, "转发 PiP 状态失败（不影响播放）：", t);
+        }
     }
 
     /**

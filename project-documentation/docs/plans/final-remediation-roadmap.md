@@ -78,6 +78,7 @@
    - 创建 iOS Capacitor 工程，补后台音频、锁屏、PiP。
    - Android 保留并继续使用现有原生后台、通知、悬浮歌词能力。
    - 补充 PiP、权限拒绝、不支持说明的原型与实现。
+   - **实现状态（Android，2026-12-11）**：Android PiP 已实现并推送。清单声明 `supportsPictureInPicture`；`BackgroundAudioService` 提供 PiP 元数据快照与状态转发；`BackgroundAudioPlugin` 新增 `enterPiP` / `isInPiP` / `getApiLevel`；`MainActivity` 播放中离场自动进 PiP 并经生命周期回调通知网页；Web 侧 `useNativePiP` Hook + 播放条按钮 + `pipDecision` 纯函数（11 用例）；全量 npm test 60 套件 0 失败，tsc / eslint 全绿。iOS Capacitor 工程待后续。
 
 ### P2 · 视觉重构与质量加固
 

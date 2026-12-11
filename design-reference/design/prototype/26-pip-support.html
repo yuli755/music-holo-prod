@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Holo · 画中画原型稿 26（PiP 入口/小窗/不支持说明）</title>
+<link rel="stylesheet" href="proto.css">
+<style>
+/* ==========================================================
+   P1 第 8 项：画中画（PiP）原型补充
+   入口与按钮态 / PiP 小窗 / 权限拒绝与不支持说明。
+   与 25 号稿同口径：实现已落地，本稿补可视化并注记实现锚点。
+   ========================================================== */
+
+/* ---------- PiP 按钮态 ---------- */
+.pip-btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:999px;font-size:11px;font-weight:600;border:1px solid var(--holo-border);background:var(--holo-surface);color:var(--holo-text-muted)}
+.pip-btn svg{width:14px;height:14px}
+.pip-btn.on{background:#e9f7ef;color:#1e9d5c;border-color:#bfe8d2;font-weight:700}
+.pip-btn.off{color:var(--holo-text-muted)}
+.pip-btn.disabled{opacity:.45;cursor:not-allowed}
+
+/* ---------- PiP 小窗 ---------- */
+.pip-win{position:relative;margin:10px 12px 0;border-radius:16px;overflow:hidden;background:linear-gradient(135deg,#252942,#4d3b74);box-shadow:0 14px 40px rgba(20,24,52,.4);aspect-ratio:16/9}
+.pip-win .pw-art{position:absolute;inset:0;display:grid;place-items:center;color:#fff;opacity:.9}
+.pip-win .pw-art .disc{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#ff1e42,#6710db);display:grid;place-items:center;font-size:14px;font-weight:800}
+.pip-win .pw-top{position:absolute;left:8px;top:8px;display:flex;align-items:center;gap:5px;background:rgba(0,0,0,.4);color:#fff;border-radius:999px;padding:2px 8px;font-size:9px;font-weight:600}
+.pip-win .pw-ctrl{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:10px;padding:8px 12px;background:linear-gradient(transparent,rgba(0,0,0,.6));color:#fff}
+.pip-win .pw-ctrl .pbtn{width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.22);display:grid;place-items:center}
+.pip-win .pw-ctrl .pbtn svg{width:11px;height:11px}
+.pip-win .pw-title{flex:1;min-width:0}
+.pip-win .pw-title b{display:block;font-size:10px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pip-win .pw-title span{display:block;font-size:8.5px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pip-bg{background:repeating-linear-gradient(45deg,#1a1d33,#1a1d33 12px,#171a2e 12px,#171a2e 24px);padding:8px 0}
+
+/* ---------- 不支持说明 ---------- */
+.pip-note{margin:10px 12px 0;border-radius:12px;background:#fff8ec;border:1px solid #fbe3bb;padding:10px 12px;font-size:9.5px;line-height:1.6;color:#8a5a00}
+.pip-note.blue{background:#eef4ff;border-color:#d4e2fb;color:#3b6fd6}
+.pip-note b{display:block;font-size:10px;margin-bottom:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>26 · 画中画原型（PiP 入口 / 小窗 / 不支持说明）</h1>
+  <p class="lead">
+    P1 第 8 项：Android 画中画能力的可视化补充——播放条入口与按钮态、PiP 小窗、权限拒绝与平台不支持说明。<br>
+    实现已落地（原生 enterPiP / 生命周期回调 / Web 桥接），本稿补可视化，各屏注记<b>实现锚点</b>。手机屏 <b>4 屏</b>。
+  </p>
+
+  <div class="section-title">① 播放条 · PiP 入口与按钮态</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div class="topbar"><div class="logo">H</div><div class="searchbox" style="flex:1"><input placeholder="发现" readonly></div></div>
+          <div style="padding:10px 14px 6px;font-size:10.5px;font-weight:700">正在播放 · 晴天</div>
+          <div style="padding:0 14px">
+            <div class="pip-btn off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 15V9h6v6"/></svg>进入画中画</div>
+            <p style="font-size:9px;color:var(--ink-4);margin:8px 0 0">点一下，切到别的应用时画面收进角落小窗，音乐继续播放</p>
+          </div>
+          <div class="pip-note blue" style="margin-top:10px">
+            <b>已进入画中画时</b>
+            按钮变为 ON 态并提示「退出画中画」；原生生命周期回调会实时同步该状态，用户从系统小窗退出时按钮自动回落。
+          </div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>入口与按钮态</b><span>按钮仅在「原生 + Android + API≥26 + 播放中」渲染；状态由 enterPiP 返回值与 pip:on/pip:off 事件双通道维护。锚点：<span class="src">src/lib/pipDecision.ts、useNativePiP、PlayerBar onEnterPiP/pipInP</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">② 画中画小窗</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div class="topbar"><div class="logo">H</div><div class="searchbox" style="flex:1"><input placeholder="发现" readonly></div></div>
+          <div style="padding:10px 14px 4px;font-size:10.5px;font-weight:700">已切到后台 · 画中画运行中</div>
+          <div class="pip-bg">
+            <div class="pip-win">
+              <div class="pw-art"><div class="disc">晴</div></div>
+              <div class="pw-top"><span style="width:6px;height:6px;border-radius:50%;background:#1e9d5c;display:inline-block"></span>Music Holo · 播放中</div>
+              <div class="pw-ctrl">
+                <div class="pbtn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div>
+                <div class="pw-title"><b>晴天</b><span>周杰伦 · 叶惠美</span></div>
+                <div class="pbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg></div>
+              </div>
+            </div>
+          </div>
+          <div class="pip-note">
+            <b>小窗内容</b>
+            标题为曲目名、副标题为歌词/歌手（与锁屏、通知栏同一份元数据）；小窗可拖动、可缩放，点关闭即退出。音频由前台服务继续播放，切应用、锁屏都不中断。
+          </div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>画中画小窗</b><span>标题/副标题/封面复用 BackgroundAudioService 的 PiP 元数据快照，与通知、锁屏口径一致。锚点：<span class="src">PictureInPictureParams、getPiPTitle/Subtitle、foregroundServiceType=mediaPlayback</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">③ 权限拒绝说明</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div class="topbar"><div class="logo">H</div><div class="searchbox" style="flex:1"><input placeholder="发现" readonly></div></div>
+          <div style="padding:10px 14px 6px;font-size:10.5px;font-weight:700">正在播放 · 晴天</div>
+          <div style="padding:0 14px">
+            <div class="pip-btn disabled"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 15V9h6v6"/></svg>进入画中画</div>
+          </div>
+          <div class="pip-note" style="margin-top:10px">
+            <b>暂不可用</b>
+            系统未授予画中画所需的悬浮/显示权限，或当前系统策略限制了画中画。可在系统设置中为 Music Holo 开启画中画权限后重试；音乐播放不受影响。
+          </div>
+          <div class="pip-note blue" style="margin-top:8px">
+            <b>失败降级</b>
+            进入动作失败（{ ok:false }）只如实提示，绝不阻断播放；网页可提示用户手动检查权限，原生侧不抛错、不中断音频。
+          </div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>权限拒绝</b><span>失败降级口径：桥调用失败仅提示，不影响播放主链路。锚点：<span class="src">enterPiP 的 try/catch 与 { ok:false } 上报、useNativePiP.enter</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">④ 平台不支持说明</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div class="topbar"><div class="logo">H</div><div class="searchbox" style="flex:1"><input placeholder="发现" readonly></div></div>
+          <div style="padding:10px 14px 6px;font-size:10.5px;font-weight:700">正在播放 · 晴天</div>
+          <div style="padding:0 14px">
+            <div class="pip-btn disabled"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 15V9h6v6"/></svg>进入画中画</div>
+          </div>
+          <div class="pip-note" style="margin-top:10px">
+            <b>当前环境不支持画中画</b>
+            画中画是 Android 8.0（API 26）及以上的系统能力，且仅在原生 App 壳内提供。浏览器 / PWA、iOS 及低于 API 26 的系统不渲染该入口，请使用全屏歌词舞台获得沉浸式体验。
+          </div>
+          <div class="pip-note blue" style="margin-top:8px">
+            <b>判定口径</b>
+            not-native / platform-unsupported / api-too-low 三类拒绝均隐藏按钮，避免用户点了没反应。锚点：<span class="src">pipDecision.decidePiP 的判定顺序</span>。
+          </div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>平台不支持</b><span>浏览器/PWA、iOS、低 API 系统不渲染入口，判定顺序见 decidePiP。锚点：<span class="src">src/lib/pipDecision.ts、PlayerBar 的 onEnterPiP 传参条件</span></span></div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

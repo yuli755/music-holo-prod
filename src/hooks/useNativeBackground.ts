@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { loadServerUrlOverride } from "@/lib/settings";
 import { buildMediaPayload, decideMediaSync, shouldSkipPositionSync } from "@/lib/mediaSync";
+import { buildPiPParams, decidePiP, type PiPDecision } from "@/lib/pipDecision";
 
 /**
  * 移动端原生后台保活桥（Android）
@@ -45,6 +46,12 @@ type NativeBridge = {
   requestOverlayPermission?: () => Promise<unknown>;
   /** 注册锁屏 / 耳机按键回调（原生 MediaSession -> 网页） */
   setMediaCallback?: () => Promise<unknown>;
+  /** 进入画中画（仅 Android 原生壳） */
+  enterPiP?: (o: Record<string, unknown>) => Promise<{ ok?: boolean; error?: string } | undefined>;
+  /** 查询当前是否处于画中画 */
+  isInPiP?: () => Promise<{ ok?: boolean; inPiP?: boolean } | undefined>;
+  /** 查询系统 API 级别（PiP 可用性判定） */
+  getApiLevel?: () => Promise<{ ok?: boolean; apiLevel?: number } | undefined>;
   /** Capacitor 插件的事件订阅接口（addListener 由原生注入） */
   addListener?: (
     eventName: string,
@@ -315,6 +322,141 @@ export function useNativeMediaCommands(
       }
     };
   }, [enabled]);
+}
+
+/**
+ * 画中画（PiP）原生能力 · 仅 Android APK 生效
+ * ------------------------------------------------------------------
+ * 把「能不能进 PiP、进 PiP 时带什么元数据、当前是否已在 PiP」
+ * 收敛到一个 Hook：播放条按钮的渲染与点击都从这里取状态。
+ *
+ * 状态来源有两个，必须都接：
+ *   1. 进入动作的返回值（enterPiP 的 { ok }）；
+ *   2. 原生生命周期事件（onPictureInPictureModeChanged → pip:on/pip:off，
+ *      包括用户从系统小窗退出、切到全屏等网页不感知的开合）。
+ * 只信其中一个会漏状态：比如用户点系统返回退出 PiP，网页不更新就会
+ * 把按钮错标成「已在 PiP」。
+ *
+ * 浏览器 / PWA 环境桥不存在，Hook 静默降级：inPiP 恒为 false、
+ * enterPiP 返回 false，按钮在判定层就被隐藏（decidePiP 的 not-native）。
+ */
+export function useNativePiP(input: {
+  /** 是否原生壳环境（Capacitor.isNativePlatform()） */
+  isNative: boolean;
+  /** 当前平台（Capacitor.getPlatform()） */
+  platform: string;
+  /** 系统 API 级别初值：浏览器传 0，原生挂载后异步刷新为真实值 */
+  apiLevel: number;
+  /** 是否正在播放 */
+  playing: boolean;
+  /** 当前曲目名（PiP 小窗标题） */
+  title: string;
+  /** 副标题：优先当前歌词行，退回歌手 */
+  subtitle: string;
+  /** 封面直链 */
+  artwork: string;
+}): {
+  /** 按钮是否应渲染 */
+  showButton: boolean;
+  /** 当前是否处于画中画 */
+  inPiP: boolean;
+  /** 允许发起进入 */
+  canEnter: boolean;
+  /** 拒绝原因（canEnter 为 false 时给出，便于提示） */
+  reason: PiPDecision["reason"];
+  /** 发起进入画中画；非原生或不满足条件时直接返回 false */
+  enter: () => Promise<boolean>;
+} {
+  /**
+   * PiP 状态需要可响应：原生事件（进入/退出）与 API 级别查询都是异步到达，
+   * 用 state 驱动重渲染，让按钮态与判定结果随桥状态同步更新。
+   */
+  const [inPiP, setInPiP] = useState(false);
+  const [apiLevel, setApiLevel] = useState(input.apiLevel);
+
+  // 挂载时查询一次系统 API 级别（原生壳才有；浏览器保持 0 → 判定为不支持）
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const b = await getBridge();
+        if (!b?.getApiLevel || cancelled) return;
+        const res = await b.getApiLevel();
+        if (!cancelled && res && typeof res.apiLevel === "number" && res.apiLevel >= 0) {
+          setApiLevel(res.apiLevel);
+        }
+      } catch {
+        /* 查询失败保持初值，判定层按不支持处理 */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // 订阅原生 PiP 开合事件（pip:on / pip:off）
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let cancelled = false;
+    let remove: (() => void) | undefined;
+
+    void (async () => {
+      const b = await getBridge();
+      if (!b || cancelled) return;
+      try {
+        const sub = await b.addListener?.("mediaCommand", (data) => {
+          const cmd = data?.command;
+          if (cmd === "pip:on") setInPiP(true);
+          else if (cmd === "pip:off") setInPiP(false);
+        });
+        if (sub && typeof sub.remove === "function") remove = () => sub.remove?.();
+      } catch {
+        /* 事件订阅失败不影响手动状态 */
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      try {
+        remove?.();
+      } catch {
+        /* 取消订阅失败无所谓 */
+      }
+    };
+  }, []);
+
+  // 进入动作：成功后同步本地状态
+  const enter = async () => {
+    try {
+      const b = await getBridge();
+      if (!b?.enterPiP) return false;
+      const params = buildPiPParams({ title: input.title, subtitle: input.subtitle, artwork: input.artwork });
+      const res = await b.enterPiP(params);
+      if (res && res.ok === true) {
+        setInPiP(true);
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  };
+
+  const decision = decidePiP({
+    isNative: input.isNative,
+    platform: input.platform,
+    apiLevel,
+    playing: input.playing,
+    inPiP,
+  });
+
+  return {
+    showButton: decision.showButton,
+    inPiP,
+    canEnter: decision.canEnter,
+    reason: decision.reason,
+    enter,
+  };
 }
 
 /** Capacitor 只在 APK 里存在；用动态 import + 运行时探测双重兜底 */

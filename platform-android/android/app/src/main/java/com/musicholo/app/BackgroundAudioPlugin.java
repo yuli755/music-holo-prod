@@ -337,6 +337,88 @@ public class BackgroundAudioPlugin extends Plugin {
         if (duration != null) intent.putExtra(BackgroundAudioService.EXTRA_DURATION, (long) duration.doubleValue());
     }
 
+    /**
+     * 进入画中画（PiP）。
+     *
+     * 系统要求由 Activity 发起：PictureInPictureParams 与
+     * enterPictureInPictureMode() 都挂在 Activity 上（API 26+），
+     * 插件从 Capacitor Bridge 取当前 Activity 执行。
+     *
+     * 设计红线：
+     *   - 音频仍由 WebView 的 <audio> 负责，进入 PiP 不触碰音频；
+     *   - 失败只如实上报（{ ok:false }），网页据此提示或降级，不抛错；
+     *   - 非 Android 或 API < 26 直接返回不支持。
+     *
+     * 元数据（标题/副标题/封面）取自 BackgroundAudioService 的静态快照，
+     * 与通知 / 锁屏共用同一份真值，保证小窗与通知栏口径一致。
+     */
+    @PluginMethod
+    public void enterPiP(PluginCall call) {
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                call.resolve(result(false, "api-too-low"));
+                return;
+            }
+            android.app.Activity activity = getBridge() != null ? getBridge().getActivity() : null;
+            if (activity == null) {
+                call.resolve(result(false, "no-activity"));
+                return;
+            }
+            android.app.PictureInPictureParams params = new android.app.PictureInPictureParams.Builder()
+                    .setTitle(BackgroundAudioService.getPiPTitle())
+                    .setSubtitle(BackgroundAudioService.getPiPSubtitle())
+                    .build();
+            boolean entered = activity.enterPictureInPictureMode(params);
+            Log.i(TAG, "进入画中画：" + entered);
+            call.resolve(result(entered));
+        } catch (Throwable t) {
+            Log.e(TAG, "进入画中画失败（不影响播放）：" + t);
+            call.resolve(result(false, t.getMessage()));
+        }
+    }
+
+    /**
+     * 查询当前是否处于画中画。
+     * 网页据此决定播放条按钮态与歌词推送策略（PiP 窗口不显示歌词行）。
+     */
+    @PluginMethod
+    public void isInPiP(PluginCall call) {
+        try {
+            boolean in = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    && getBridge() != null
+                    && getBridge().getActivity() != null
+                    && getBridge().getActivity().isInPictureInPictureMode();
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            ret.put("inPiP", in);
+            call.resolve(ret);
+        } catch (Throwable t) {
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            ret.put("inPiP", false);
+            call.resolve(ret);
+        }
+    }
+
+    /**
+     * 查询系统 API 级别（Web 侧 PiP 可用性判定需要）。
+     * 非原生环境不会走到这里；失败时返回 -1，网页按「不支持」处理。
+     */
+    @PluginMethod
+    public void getApiLevel(PluginCall call) {
+        try {
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            ret.put("apiLevel", Build.VERSION.SDK_INT);
+            call.resolve(ret);
+        } catch (Throwable t) {
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            ret.put("apiLevel", -1);
+            call.resolve(ret);
+        }
+    }
+
     private JSObject result(boolean ok) {
         return result(ok, null);
     }

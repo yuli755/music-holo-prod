@@ -40,7 +40,7 @@ import { useCatalog } from "@/hooks/useCatalog";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useLibrary } from "@/hooks/useLibrary";
 import { usePlayer } from "@/hooks/usePlayer";
-import { useNativeBackground, useNativeMediaCommands, useNativeOverlayLyric, requestNativeOverlayPermission, useServerUrlSelfHeal } from "@/hooks/useNativeBackground";
+import { useNativeBackground, useNativeMediaCommands, useNativeOverlayLyric, useNativePiP, requestNativeOverlayPermission, useServerUrlSelfHeal } from "@/hooks/useNativeBackground";
 import { FLOATING_COLOR_STYLES } from "@/lib/floatingLyric";
 import { applyOverlayWriteback, OVERLAY_SET_PREFIX } from "@/lib/overlayWriteback";
 import { resolveMediaCommandAction } from "@/lib/mediaCommand";
@@ -124,15 +124,21 @@ export default function MusicHoloApp() {
    * 初始值必须是 false（与服务端渲染一致），否则会重演 #418 水合不一致。
    */
   const [isNativeApp, setIsNativeApp] = useState(false);
+  /** 原生平台标识（Capacitor.getPlatform()）：PiP 仅 Android 支持 */
+  const [nativePlatform, setNativePlatform] = useState("web");
   useEffect(() => {
     let alive = true;
     void (async () => {
       try {
         const mod = await import("@capacitor/core");
         const native = !!mod?.Capacitor?.isNativePlatform?.();
-        if (alive && native) setIsNativeApp(true);
+        if (alive && native) {
+          setIsNativeApp(true);
+          const platform = mod?.Capacitor?.getPlatform?.() ?? "web";
+          if (alive && typeof platform === "string") setNativePlatform(platform);
+        }
       } catch {
-        /* 浏览器环境：保持 false */
+        /* 浏览器环境：保持 web */
       }
     })();
     return () => {
@@ -1144,7 +1150,27 @@ export default function MusicHoloApp() {
       duration: Math.max(0, Math.round((player.duration || 0) * 1000)),
     },
     appSettings.floating.mobileKeepAlive ?? true
-  );
+  )
+  /**
+   * 画中画（PiP）原生能力（仅 Android APK）。
+   * ------------------------------------------------------------------
+   * 按钮渲染与进入动作都收口在 Hook 里：按钮只在「原生 + 系统支持 +
+   * 播放中」时出现；进入后原生生命周期事件（onPictureInPictureModeChanged）
+   * 会经 mediaCommand 桥推回 pip:on / pip:off，驱动按钮态实时同步。
+   */
+  const pip = useNativePiP({
+    isNative: isNativeApp,
+    platform: nativePlatform,
+    apiLevel: 0,
+    playing: player.isPlaying,
+    title: player.currentTrack?.name ?? "",
+    subtitle:
+      mediaLyricLines >= 2 && nextLyricLine
+        ? `${currentLyricLine || player.currentTrack?.artist || ""}\n${nextLyricLine}`
+        : currentLyricLine || player.currentTrack?.artist || "",
+    artwork: player.currentTrack?.picUrl ?? "",
+  });
+;
 
   /**
    * 锁屏 / 通知栏 / 耳机按键 -> 网页播放控制（仅 APK 生效）
@@ -2104,6 +2130,8 @@ export default function MusicHoloApp() {
         onPlayTrack={playTrack}
         isNative={isNativeApp}
         overlayLyricOn={appSettings.floating.overlayLyric ?? false}
+        onEnterPiP={pip.showButton ? () => void pip.enter() : undefined}
+        pipInP={pip.inPiP}
         onToggleOverlayLyric={() => {
           const next = !(appSettings.floating.overlayLyric ?? false);
           saveSettings({ floating: { ...appSettings.floating, overlayLyric: next } });

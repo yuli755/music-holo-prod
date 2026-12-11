@@ -25,7 +25,7 @@
 <div class="wrap">
   <h1>Music Holo · 高保真原型</h1>
   <p class="lead">
-    <b>20 个文件 · 103 屏</b>（2026-12-09 去重 + 补缺 + 桌面规范后；2026-12-11 新增 23 生产对齐稿 9 屏、24 缺口补齐稿 9 屏、25 生产状态稿 5 屏）。歌词相关页面以 <a href="22-lyrics-dynamic.html"><b>22 · 歌词动态背景</b></a> 为唯一实现基准。<br>
+    <b>21 个文件 · 107 屏</b>（2026-12-09 去重 + 补缺 + 桌面规范后；2026-12-11 新增 23 生产对齐稿 9 屏、24 缺口补齐稿 9 屏、25 生产状态稿 5 屏、26 画中画稿 4 屏）。歌词相关页面以 <a href="22-lyrics-dynamic.html"><b>22 · 歌词动态背景</b></a> 为唯一实现基准。<br>
     配色与现有设计令牌一致（红韵 #c20c0c / 紫 #9872ff / 青 #42d9ff）。覆盖核对与「已实现 / 待接入 / 待实现规格」状态见
     <code>project-documentation/docs/plans/2026-12-06-prototype-coverage-matrix.md</code>。<br>
     <b>防腐化：</b><code>operations-deployment/deploy/tests/prototypeMatrix.test.mjs</code> 会在每次跑测试时校验「原型文件数 / 屏数 / 断链 / 已删除稿引用 / 判定与代码现状是否一致」，防止原型再次与实现脱节。
@@ -55,6 +55,12 @@
       <div class="t">生产状态补齐 · 确认交付缺失的 5 屏</div>
       <div class="d">P1 第 7 项：下载管理三态（进行中/完成/失败）、评论发布失败、音源中枢未配置、断网态完整恢复流程、联网恢复待重试队列；生产必须承载，本稿补可视化并注记实现锚点</div>
       <div class="c">5 屏</div>
+    </a>
+    <a href="26-pip-support.html" style="border-left-color:#3b6fd6">
+      <div class="n" style="color:#3b6fd6">26</div>
+      <div class="t">画中画原型 · PiP 入口/小窗/不支持说明</div>
+      <div class="d">P1 第 8 项：播放条 PiP 入口与按钮态、画中画小窗、权限拒绝与平台不支持说明；实现已落地，本稿补可视化并注记实现锚点</div>
+      <div class="c">4 屏</div>
     </a>
     <a href="18-gap-fill.html" style="border-left-color:#e84b61">
       <div class="n" style="color:#e84b61">18</div>

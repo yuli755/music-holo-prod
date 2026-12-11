@@ -27,6 +27,7 @@ import {
   Subtitles,
   MoreHorizontal,
   RefreshCcw,
+  PictureInPicture,
 } from "lucide-react";
 import type { MusicInfo, RawPlatformTrack } from "@/types/music";
 import { formatTime } from "@/lib/lrcParser";
@@ -95,6 +96,13 @@ interface PlayerBarProps {
   overlayLyricOn?: boolean;
   /** 点一下直接开/关：开的时候若没有权限，会立刻拉系统授权页 */
   onToggleOverlayLyric?: () => void;
+  /**
+   * 画中画（PiP）入口：仅 Android 原生壳且满足进入条件时由父级传入。
+   * 不传 = 不渲染按钮（浏览器 / PWA / 不满足条件时）。
+   */
+  onEnterPiP?: () => void;
+  /** 当前是否已处于画中画（按钮态：进入后图标变为「退出」语义） */
+  pipInP?: boolean;
   /** 将当前曲目追加到播放队列（歌曲操作面板用） */
   onAddToQueue?: () => void;
   /** 用指定平台候选曲目换源播放（音质与音源面板用） */
@@ -646,6 +654,31 @@ export default function PlayerBar(props: PlayerBarProps) {
               >
                 <Subtitles className="h-3.5 w-3.5" />
                 {props.overlayLyricOn && <span className="font-mono text-[10px]">ON</span>}
+              </button>
+            )}
+
+            {/*
+              画中画（PiP）：仅 Android 原生壳、播放中且未在 PiP 时由父级给入口。
+              进入后按钮态切换为「退出」语义；点击通过 onEnterPiP 走
+              useNativePiP 的桥（原生 Activity.enterPictureInPictureMode）。
+              浏览器 / PWA 下父级不传 onEnterPiP，按钮不渲染。
+            */}
+            {props.onEnterPiP && (
+              <button
+                type="button"
+                onClick={props.onEnterPiP}
+                className={`flex h-7 items-center gap-1 rounded-full px-2 text-xs transition ${
+                  props.pipInP
+                    ? "bg-emerald-50 font-bold text-emerald-700"
+                    : "text-[var(--holo-text-muted)] hover:bg-[var(--holo-surface)] hover:text-[var(--holo-text-strong)]"
+                }`}
+                title={props.pipInP ? "退出画中画：点按小窗上的关闭按钮或切回本应用" : "进入画中画：切到别的应用时画面收进角落小窗，音乐继续播放"}
+                aria-label={props.pipInP ? "退出画中画" : "进入画中画"}
+                aria-pressed={!!props.pipInP}
+                data-testid="pip-toggle"
+              >
+                <PictureInPicture className="h-3.5 w-3.5" />
+                {props.pipInP && <span className="font-mono text-[10px]">ON</span>}
               </button>
             )}
 

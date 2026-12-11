@@ -59,6 +59,7 @@ import { SCENE_LIBRARY_GROUPS } from "./LyricScene";
 import { LYRIC_SCENES, sceneForm, type LyricSceneId } from "@/lib/lyricScene";
 import type { StageLyricColorKey, StageLyricFontKey } from "@/lib/settings";
 import { requestNativeOverlayPermission } from "@/hooks/useNativeBackground";
+import { classifyImageFile, compressImageToDataUrl, ImageProcessError } from "@/lib/imageProcess";
 
 /** 安卓 App 壳内才显示「跨应用悬浮歌词」开关；浏览器里是纯 no-op，摆出来只会误导 */
 function useIsNativeAndroid(): boolean {
@@ -82,26 +83,6 @@ function useIsNativeAndroid(): boolean {
 
 /** 舞台歌词色板展示顺序（与 LyricStage 里消费的色板一致） */
 const STAGE_COLOR_ORDER = ["cyan", "crimson", "gold", "aurora", "white", "violet", "emerald", "sunset"] as const;
-
-/** 压缩本地图片到指定长边并转 dataURL（>6MB 原图用，防 localStorage 膨胀） */
-async function compressImageToDataUrl(file: File, maxEdge: number): Promise<string> {
-  try {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
-    const w = Math.max(1, Math.round(bitmap.width * scale));
-    const h = Math.max(1, Math.round(bitmap.height * scale));
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return "";
-    ctx.drawImage(bitmap, 0, 0, w, h);
-    bitmap.close?.();
-    return canvas.toDataURL("image/jpeg", 0.86);
-  } catch {
-    return "";
-  }
-}
 
 /** 场景选择项的图标（用户一眼能读懂的心情/风格） */
 const SCENE_ICON: Record<LyricSceneId, React.ElementType> = {
@@ -963,6 +944,8 @@ export function LyricStageConfig({
   onBgFocus: (x: number, y: number) => void;
   onBgContinueWhenPaused: (v: boolean) => void;
 }) {
+  /** 背景图上传错误反馈（15MB 上限 / HEIC 转换提示 / 压缩失败） */
+  const [bgError, setBgError] = React.useState<string | null>(null);
   // 当前场景绑定的文字形态名（auto 不预览，避免误导）
   const formName = scene !== "auto" ? sceneForm(LYRIC_SCENES[scene as Exclude<LyricSceneId, "auto">]).name : null;
   /** 动效三档 */
@@ -1285,21 +1268,25 @@ export function LyricStageConfig({
             <input
               ref={bgFileRef}
               type="file"
-              accept="image/*"
+              accept="image/*,.heic,.heif"
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0];
-                if (!file) return;
-                // >6MB 的原图先压缩到长边 1920 再转 dataURL，控制 localStorage 体积
-                const maxBytes = 6 * 1024 * 1024;
-                if (file.size > maxBytes) {
-                  compressImageToDataUrl(file, 1920).then((d) => onBgImage(d));
-                } else {
-                  const reader = new FileReader();
-                  reader.onload = () => onBgImage(typeof reader.result === "string" ? reader.result : "");
-                  reader.readAsDataURL(file);
-                }
+                // 先复位 value：重复选择同一文件也能再次触发 onChange
                 e.target.value = "";
+                if (!file) return;
+                // P0 第 4 步：15MB 硬上限 → HEIC 转换提示 → EXIF 归一压缩，失败给明确反馈
+                const report = classifyImageFile(file);
+                if (!report.ok) {
+                  setBgError(report.message ?? "图片无法使用，请更换");
+                  return;
+                }
+                setBgError(null);
+                compressImageToDataUrl(file)
+                  .then((r) => onBgImage(r.dataUrl))
+                  .catch((err: unknown) =>
+                    setBgError(err instanceof ImageProcessError ? err.message : "图片处理失败，请更换图片")
+                  );
               }}
             />
             <button
@@ -1339,6 +1326,11 @@ export function LyricStageConfig({
               <span className="text-[10px] text-[var(--holo-text-subtle)]">未设置 · 舞台使用当前场景默认背景</span>
             )}
           </div>
+          {bgError && (
+            <div className="mt-1.5 rounded-md border border-[var(--holo-red)]/40 bg-[var(--holo-red)]/10 px-2 py-1 text-[10px] leading-snug text-[var(--holo-red)]">
+              {bgError}
+            </div>
+          )}
         </div>
       </div>
       <div>

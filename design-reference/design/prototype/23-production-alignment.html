@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Holo · 生产对齐原型（隐私登录 / 云同步四态 / 权限 / 安全区 / 降级）</title>
+<link rel="stylesheet" href="proto.css">
+<style>
+/* ==========================================================
+   P1 第 5 项：生产对齐原型 23
+   覆盖 P0 已落地但原型集未画过的生产态：
+   渐进认证（隐私门禁 / 首位管理员认领）、云同步四态、
+   混合音源与本地导入、旧设置迁移、系统能力权限、
+   iOS 安全区、降级状态。
+   实现锚点见各屏 .why 注记。
+   ========================================================== */
+
+/* ---------- 隐私门禁 ---------- */
+.gate{padding:18px 16px 14px;text-align:center}
+.gate .gi{width:52px;height:52px;margin:0 auto 12px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(135deg,#ff1e42,#e6005c 55%,#6710db);color:#fff}
+.gate .gi svg{width:26px;height:26px}
+.gate h3{font-size:14.5px;margin:0 0 6px}
+.gate p{font-size:10.5px;line-height:1.62;color:var(--ink-3);margin:0 0 14px}
+.gate .opts{display:flex;flex-direction:column;gap:8px}
+.gate .opts button{font-family:inherit}
+.gate .deny{background:#fff;border:1px solid var(--line);color:var(--ink-2);font-size:11.5px;font-weight:700;border-radius:12px;padding:11px}
+
+/* ---------- 开放模式提示条 ---------- */
+.open-note{margin:10px 12px 0;padding:9px 11px;border-radius:11px;background:#f2f4f9;border:1px solid #e4e6ef;font-size:10px;line-height:1.55;color:#5a6072;display:flex;gap:7px;align-items:flex-start}
+.open-note svg{width:13px;height:13px;flex-shrink:0;margin-top:1px;color:#707487}
+
+/* ---------- 认领卡 ---------- */
+.claim-card{margin:10px 12px 0;padding:11px 12px;border-radius:13px;background:#fff;border:1px solid #fbe3bb;box-shadow:var(--shadow)}
+.claim-card .ch{display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:800;color:#8a5a00}
+.claim-card .ch svg{width:14px;height:14px;color:#f59e0b;flex-shrink:0}
+.claim-card p{font-size:10px;line-height:1.6;color:#7a5a12;margin:7px 0 9px}
+.claim-card .acts{display:flex;gap:8px}
+.claim-card .acts button{flex:1;font-family:inherit}
+
+/* ---------- 同步四态 ---------- */
+.sync-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 12px 0}
+.sync-cell{border-radius:12px;padding:10px 11px;background:#fff;box-shadow:var(--shadow);border:1px solid var(--line)}
+.sync-cell .st{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800}
+.sync-cell .st svg{width:13px;height:13px;flex-shrink:0}
+.sync-cell p{font-size:9.5px;line-height:1.55;color:var(--ink-3);margin:6px 0 0}
+.sync-cell.s-ok .st{color:#10b981}
+.sync-cell.s-ok{border-color:#cdeee4}
+.sync-cell.s-busy .st{color:#3b82f6}
+.sync-cell.s-busy{border-color:#cfe3fb}
+.sync-cell.s-off .st{color:#b45309}
+.sync-cell.s-off{border-color:#fbe3bb}
+.sync-cell.s-err .st{color:#e5484d}
+.sync-cell.s-err{border-color:#f9c9cd}
+.spin{animation:spin 1.1s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sync-cell .btn-retry{margin-top:7px;font-family:inherit}
+
+/* ---------- 音源中枢 ---------- */
+.src-row{display:flex;align-items:center;gap:9px;padding:10px 12px;border-bottom:1px solid #f1f2f7}
+.src-row:last-child{border-bottom:0}
+.src-row .si{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex-shrink:0;background:#f6f3ff;color:#7b5bd6}
+.src-row .si svg{width:17px;height:17px}
+.src-row .tx{flex:1;min-width:0}
+.src-row .tx b{display:block;font-size:11.5px;font-weight:700}
+.src-row .tx span{display:block;font-size:9.5px;color:var(--ink-4);margin-top:1px}
+
+/* ---------- 迁移卡 ---------- */
+.mig-card{margin:10px 12px 0;padding:11px 12px;border-radius:13px;background:#f6f3ff;border:1px solid #e6ddff;font-size:10.5px;line-height:1.6;color:#4a3a78}
+.mig-card b{display:block;font-size:11.5px;margin-bottom:5px}
+.mig-card .acts{display:flex;gap:8px;margin-top:9px}
+.mig-card .acts button{flex:1;font-family:inherit}
+
+/* ---------- 权限卡 ---------- */
+.perm-card{margin:0 12px 9px;padding:11px 12px;border-radius:13px;background:#fff;box-shadow:var(--shadow)}
+.perm-card .ph{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:800}
+.perm-card .ph .pi{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;flex-shrink:0;background:#fde8ed;color:#ac304b}
+.perm-card .ph .pi svg{width:15px;height:15px}
+.perm-card p{font-size:10px;line-height:1.6;color:var(--ink-3);margin:6px 0 8px}
+.perm-card.denied{border:1px solid #f9c9cd;background:#fff5f6}
+.perm-card.denied .pi{background:#fde8ed;color:#ac304b}
+.perm-card .acts{display:flex;gap:8px}
+.perm-card .acts button{flex:1;font-family:inherit}
+
+/* ---------- iOS 安全区 ---------- */
+.safe-wrap{padding:14px 12px 0}
+.safe-device{position:relative;height:300px;border-radius:26px;background:#1b1d2b;border:6px solid #2a2c3e;margin:0 auto;max-width:250px}
+.safe-device .cam{position:absolute;top:0;left:50%;transform:translateX(-50%);width:70px;height:20px;border-radius:0 0 14px 14px;background:#0d0f1a;z-index:2}
+.safe-device .scr{position:absolute;inset:6px;border-radius:20px;background:linear-gradient(160deg,#2a2240,#1b1d2b);overflow:hidden}
+.safe-device .topbar-safe{position:absolute;top:0;left:0;right:0;height:34px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:5px;font-size:9px;color:#8f93a8;z-index:1}
+.safe-device .bottom-safe{position:absolute;bottom:0;left:0;right:0;height:26px;display:flex;align-items:center;justify-content:center;font-size:9px;color:#8f93a8;z-index:1}
+.safe-device .mid{position:absolute;inset:52px 14px 34px;display:grid;place-items:center;color:#6ee7ff;font-size:10px;text-align:center;line-height:1.7}
+.safe-device .bar-h{position:absolute;left:14px;right:14px;height:4px;border-radius:4px;background:rgba(255,255,255,.16)}
+.safe-device .bar-h.t{top:46px}
+.safe-device .bar-h.b{bottom:32px}
+.safe-note{margin:12px 12px 0;font-size:9.5px;line-height:1.6;color:var(--ink-4)}
+.safe-note b{color:var(--ink-2)}
+
+/* ---------- 降级四联 ---------- */
+.deg-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 12px 0}
+.deg-cell{border-radius:12px;padding:9px 10px;background:#fff;box-shadow:var(--shadow);border:1px solid var(--line)}
+.deg-cell .dt{font-size:10.5px;font-weight:800;display:flex;align-items:center;gap:5px}
+.deg-cell .dt svg{width:12px;height:12px;flex-shrink:0}
+.deg-cell p{font-size:9px;line-height:1.55;color:var(--ink-3);margin:5px 0 0}
+.deg-cell.w .dt{color:#b45309}
+.deg-cell.e .dt{color:#e5484d}
+.deg-cell.b .dt{color:#3b82f6}
+.deg-cell.g .dt{color:#10b981}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>23 · 生产对齐原型</h1>
+  <p class="lead">
+    P1 第 5 项：把 P0 已落地、但原型集从未画过的<b>生产态</b>补齐——渐进认证（隐私门禁 / 首位管理员认领）、云同步四态、混合音源与本地导入、旧设置迁移、系统能力权限、iOS 安全区、降级状态。<br>
+    各屏下方注记给出<b>实现锚点</b>（与代码一一对应，供实现核对）。本稿为新增生产对齐稿，手机屏 <b>9 屏</b>。
+  </p>
+
+  <div class="section-title">① 渐进认证：隐私门禁 → 开放模式 → 登录</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div class="gate">
+            <div class="gi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 4v5c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V7z"/><path d="m9 12 2 2 4-4"/></svg></div>
+            <h3>隐私门禁</h3>
+            <p>首次启动前，请确认隐私政策与数据使用说明。我们仅采集必要的运行事件，不采集歌词正文与本地文件内容。</p>
+            <div class="opts">
+              <button class="btn-primary">同意并继续</button>
+              <button class="deny">拒绝（仅本地模式）</button>
+            </div>
+          </div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>隐私门禁</b><span>首次启动隐私门禁，拒绝则进入仅本地模式。锚点：<span class="src">P2 隐私与埋点 / 最小必要事件表</span></span></div>
+      </div>
+    </div>
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div class="topbar"><div class="logo">H</div><div class="searchbox" style="flex:1"><input placeholder="账号" readonly></div></div>
+          <div style="padding:14px 16px 6px">
+            <h3 style="font-size:14px;margin:0 0 4px">登录 Music Holo</h3>
+            <p style="font-size:10px;color:var(--ink-3);margin:0 0 12px;line-height:1.6">登录后偏好、背景图与播放记录可云同步，多端保持一致。</p>
+            <div class="field" style="margin-bottom:9px"><input placeholder="用户名"></div>
+            <div class="field" style="margin-bottom:12px"><input type="password" placeholder="密码"></div>
+            <button class="btn-primary" style="width:100%">登录</button>
+          </div>
+          <div class="open-note">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><circle cx="12" cy="16.5" r=".6" fill="currentColor"/></svg>
+            <span>当前为本地开放模式（系统尚无注册用户）：无需登录即可使用，数据仅存本机。首位用户注册后将自动成为管理员。</span>
+          </div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>渐进认证 · 开放模式</b><span>无注册用户时开放模式（数据共享、同步停用）；存在用户后必须登录。锚点：<span class="src">/api/user resolveAccess、/api/sync resolveAccess</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">② 首位注册用户：自动管理员 + 一键认领存量数据</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div style="padding:14px 16px 6px">
+            <h3 style="font-size:14px;margin:0 0 12px">创建账号</h3>
+            <div class="field" style="margin-bottom:9px"><input placeholder="用户名（2-24 位）"></div>
+            <div class="field" style="margin-bottom:12px"><input type="password" placeholder="密码（至少 6 位）"></div>
+            <button class="btn-primary" style="width:100%">注册并成为管理员</button>
+          </div>
+          <div class="claim-card">
+            <div class="ch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 19.3 7.2 21l.9-5.4L4.2 12.7l5.4-.8z"/></svg>首位用户 · 系统管理员</div>
+            <p>检测到本机存在未归属的存量数据（播放历史 / 收藏 / 歌单）。一键认领后，这些数据将归属你的账号。</p>
+            <div class="acts">
+              <button class="btn-primary">一键认领</button>
+              <button class="btn-ghost">稍后处理</button>
+            </div>
+          </div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>自动管理员 + 认领</b><span>首位用户 <span class="src">isAdmin: !existing</span>；注册即 <span class="src">claimLegacyRows</span> 认领 userId=null 的存量行，管理员登录时兜底再认领。锚点：<span class="src">/api/auth register / login</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">③ 云同步四态</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div class="topbar"><div class="logo">H</div><div class="searchbox" style="flex:1"><input placeholder="同步状态" readonly></div></div>
+          <div class="sync-grid">
+            <div class="sync-cell s-ok">
+              <div class="st"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m5 12 4.5 4.5L19 7"/></svg>已同步</div>
+              <p>偏好 / 背景图 / 播放记录均已上云，与服务端一致。</p>
+            </div>
+            <div class="sync-cell s-busy">
+              <div class="st"><svg class="spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 3a9 9 0 1 0 9 9" stroke-linecap="round"/></svg>同步中…</div>
+              <p>正在推送本地改动或拉取服务端副本，请稍候。</p>
+            </div>
+            <div class="sync-cell s-off">
+              <div class="st"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 2l20 20"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M5 12.5a9.5 9.5 0 0 1 3-1.9"/><path d="M2 9a15 15 0 0 1 4.2-2.4"/></svg>离线待同步</div>
+              <p>离线期间的改动已入队（最多 200 条），联网后自动补录。</p>
+            </div>
+            <div class="sync-cell s-err">
+              <div class="st"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l9 16H3z"/><path d="M12 10v4"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>同步失败</div>
+              <p>服务暂时不可用，已按指数退避自动重试，也可手动重试。</p>
+              <button class="btn-retry">立即重试</button>
+            </div>
+          </div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>同步四态 + 重试</b><span>四态状态机、localStorage 离线队列（上限 200）、指数退避（封顶 30s）、手动重试。锚点：<span class="src">src/lib/sync.ts、SyncStatusBadge</span>；接口 <span class="src">/api/sync</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">④ 混合音源与本地导入</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div class="topbar"><div class="logo">H</div><div class="searchbox" style="flex:1"><input placeholder="音源中枢" readonly></div></div>
+          <div style="padding:8px 0 4px">
+            <div class="src-row">
+              <div class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></div>
+              <div class="tx"><b>网易云音源</b><span>已启用 · 歌曲 / 歌单 / 歌词</span></div>
+              <div class="chip" style="background:#eefaf4;color:#1f7a66;border-color:#cdeee4">已启用</div>
+            </div>
+            <div class="src-row">
+              <div class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17V7l8-4 8 4v10"/><path d="M9 17v-6h6v6"/></svg></div>
+              <div class="tx"><b>本地音乐</b><span>扫描本机音频文件，离线可播</span></div>
+              <div class="chip" style="background:#f2f4f9;color:#707487;border-color:#e4e6ef">已导入 32 首</div>
+            </div>
+            <div class="src-row">
+              <div class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></div>
+              <div class="tx"><b>导入本地文件</b><span>支持 mp3 / flac / m4a / wav</span></div>
+              <button class="btn-outline" style="font-size:10px;padding:5px 10px">选择文件</button>
+            </div>
+          </div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>混合音源 + 本地导入</b><span>多平台音源中枢（自定义脚本 + 平台直链兜底），本地音乐独立路由导入。锚点：<span class="src">/api/sources、src/app/local-music、appLocalStore</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">⑤ 旧设置迁移</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div class="topbar"><div class="logo">H</div><div class="searchbox" style="flex:1"><input placeholder="设置" readonly></div></div>
+          <div style="padding:12px 0 4px">
+            <div class="mig-card">
+              <b>检测到旧版本设置</b>
+              检测到本机存在旧版本（20 号稿时代）的歌词与背景设置。已按新模型自动迁移：舞台场景并入新场景库，动态背景字段补齐默认值；你手动改过的项保持不变。
+              <div class="acts">
+                <button class="btn-primary">查看迁移明细</button>
+                <button class="btn-ghost">恢复默认</button>
+              </div>
+            </div>
+            <div class="set-row"><span>迁移完成项</span><span class="chip" style="background:#eefaf4;color:#1f7a66;border-color:#cdeee4">12 项</span></div>
+            <div class="set-row"><span>保留的用户覆盖</span><span class="chip" style="background:#f2f4f9;color:#707487;border-color:#e4e6ef">3 项</span></div>
+          </div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>旧设置迁移</b><span>旧字段（stageScene / motionTier / stageBgMotion 等）在 normalize 时按新模型迁移并夹取合法值，用户显式覆盖项优先保留。锚点：<span class="src">settings.ts normalize()</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">⑥ 系统能力权限</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div class="topbar"><div class="logo">H</div><div class="searchbox" style="flex:1"><input placeholder="权限" readonly></div></div>
+          <div style="padding:8px 0 4px">
+            <div class="perm-card">
+              <div class="ph"><div class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></div>后台音频播放</div>
+              <p>允许在锁屏与后台继续播放，并显示媒体通知。仅在播放时使用。</p>
+              <div class="acts"><button class="btn-primary">允许</button><button class="btn-ghost">暂不</button></div>
+            </div>
+            <div class="perm-card">
+              <div class="ph"><div class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></svg></div>悬浮歌词（Android）</div>
+              <p>跨应用悬浮歌词需要在无障碍 / 悬浮窗权限下运行。</p>
+              <div class="acts"><button class="btn-primary">去开启</button><button class="btn-ghost">暂不</button></div>
+            </div>
+            <div class="perm-card denied">
+              <div class="ph"><div class="pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 16H3z"/><path d="M12 10v4"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg></div>通知（已拒绝）</div>
+              <p>系统已拒绝通知权限，播放与同步状态将只在应用内提示。</p>
+              <div class="acts"><button class="btn-outline">去设置开启</button></div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>权限请求与拒绝态</b><span>权限按能力逐项请求；拒绝态给出「去设置开启」引导而非死路。锚点：<span class="src">requestNativeOverlayPermission、platforms / Capacitor 权限</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">⑦ iOS 安全区适配</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div class="topbar"><div class="logo">H</div><div class="searchbox" style="flex:1"><input placeholder="安全区" readonly></div></div>
+          <div class="safe-wrap">
+            <div class="safe-device">
+              <div class="cam"></div>
+              <div class="scr">
+                <div class="topbar-safe">▲ 顶部安全区 · 状态栏与刘海避让</div>
+                <div class="bar-h t"></div>
+                <div class="mid">播放页内容<br>（进度条 / 控制区下移避让）</div>
+                <div class="bar-h b"></div>
+                <div class="bottom-safe">▲ 底部安全区 · Home 指示条避让</div>
+              </div>
+            </div>
+            <div class="safe-note">
+              <b>适配口径：</b>顶部内容避让状态栏与刘海，底部播放控制与导航避让 Home 指示条；横屏时左右同样留边。安全区通过 <b>env(safe-area-inset-*)</b> 环境变量驱动，不硬编码像素。
+            </div>
+          </div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>iOS 安全区</b><span>刘海屏 / 灵动岛的顶部与底部安全区适配，Capacitor 原生壳与 Web 端统一口径。锚点：<span class="src">capacitor.config.json、CSS env(safe-area-inset-*)</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">⑧ 降级状态</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮ 低电量 18%</span></div>
+        <div class="body">
+          <div class="topbar"><div class="logo">H</div><div class="searchbox" style="flex:1"><input placeholder="降级状态" readonly></div></div>
+          <div class="deg-grid">
+            <div class="deg-cell w">
+              <div class="dt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 2l20 20"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/></svg>弱网降级</div>
+              <p>移动数据下音质自动降为 128k，3D 声场与高码率动效暂停。</p>
+            </div>
+            <div class="deg-cell e">
+              <div class="dt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><circle cx="12" cy="16.5" r=".6" fill="currentColor"/></svg>音源失败</div>
+              <p>当前音源不可用，已切平台直链兜底，可一键重试。</p>
+            </div>
+            <div class="deg-cell b">
+              <div class="dt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/></svg>无封面占位</div>
+              <p>曲目无封面时使用品牌渐变占位，不出现破图。</p>
+            </div>
+            <div class="deg-cell g">
+              <div class="dt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>低电量动效降级</div>
+              <p>低电量 / 省电模式下循环动效与粒子关闭，仅保留切换过渡。</p>
+            </div>
+          </div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>降级状态</b><span>弱网音质自动降级、音源失败平台兜底、无封面占位、低电量 / 减少动态效果关动效。锚点：<span class="src">autoQuality、sourceCircuitBreaker、prefers-reduced-motion、LyricStage 降级分支</span></span></div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

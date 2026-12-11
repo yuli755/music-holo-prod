@@ -51,11 +51,11 @@ const matrix = read("project-documentation/docs/plans/2026-12-06-prototype-cover
 console.log("① 原型集结构：索引声明与实际文件一致");
 
 const contentFiles = protoFiles.filter((f) => f !== "index.html");
-check("原型文件数（不含索引）为 17", contentFiles.length, 17);
+check("原型文件数（不含索引）为 18", contentFiles.length, 18);
 check(
   "索引声明的文件数与实际一致",
   /(\d+)\s*个文件/.exec(indexHtml)?.[1],
-  "17"
+  "18"
 );
 
 let totalScreens = 0;
@@ -63,16 +63,16 @@ for (const f of protoFiles) {
   const t = readProto(f);
   totalScreens += (t.match(/<div class="phone/g) ?? []).length;
 }
-check("全目录屏数为 80", totalScreens, 80);
+check("全目录屏数为 89", totalScreens, 89);
 check(
   "索引声明的屏数与实际一致",
   /(\d+)\s*屏/.exec(indexHtml)?.[1],
-  "80"
+  "89"
 );
 check(
   "覆盖矩阵声明的屏数与实际一致",
   /(\d+)\s*份文件 · (\d+)\s*屏/.exec(matrix)?.[2],
-  "80"
+  "89"
 );
 
 console.log("② 不存在断链，也不引用已删除的稿");

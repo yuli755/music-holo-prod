@@ -25,7 +25,7 @@
 <div class="wrap">
   <h1>Music Holo · 高保真原型</h1>
   <p class="lead">
-    <b>17 个文件 · 80 屏</b>（2026-12-09 去重 + 补缺 + 桌面规范后）。歌词相关页面以 <a href="22-lyrics-dynamic.html"><b>22 · 歌词动态背景</b></a> 为唯一实现基准。<br>
+    <b>18 个文件 · 89 屏</b>（2026-12-09 去重 + 补缺 + 桌面规范后；2026-12-11 新增 23 生产对齐稿 9 屏）。歌词相关页面以 <a href="22-lyrics-dynamic.html"><b>22 · 歌词动态背景</b></a> 为唯一实现基准。<br>
     配色与现有设计令牌一致（红韵 #c20c0c / 紫 #9872ff / 青 #42d9ff）。覆盖核对与「已实现 / 待接入 / 待实现规格」状态见
     <code>project-documentation/docs/plans/2026-12-06-prototype-coverage-matrix.md</code>。<br>
     <b>防腐化：</b><code>operations-deployment/deploy/tests/prototypeMatrix.test.mjs</code> 会在每次跑测试时校验「原型文件数 / 屏数 / 断链 / 已删除稿引用 / 判定与代码现状是否一致」，防止原型再次与实现脱节。
@@ -37,6 +37,12 @@
       <div class="t">歌词体验规范（Web / 窄屏 / Android）</div>
       <div class="d">歌词体系的唯一当前依据：桌面双栏、窄屏上下分区、Android 歌词详情层；加载/可用/无词/失败四态；设置归属、海报三模板、系统歌词四条路径；跨屏、无障碍与离线边界</div>
       <div class="c">2 屏 + 6 组规范</div>
+    </a>
+    <a href="23-production-alignment.html" style="border-left-color:#6366f1">
+      <div class="n" style="color:#6366f1">23</div>
+      <div class="t">生产对齐 · 隐私 / 同步 / 权限 / 安全区 / 降级</div>
+      <div class="d">P1 第 5 项：P0 已落地但原型集未画的生产态——渐进认证（隐私门禁 / 首位管理员一键认领）、云同步四态、混合音源与本地导入、旧设置迁移、系统能力权限、iOS 安全区、降级状态</div>
+      <div class="c">9 屏</div>
     </a>
     <a href="18-gap-fill.html" style="border-left-color:#e84b61">
       <div class="n" style="color:#e84b61">18</div>

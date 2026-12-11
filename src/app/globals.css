@@ -1415,6 +1415,59 @@ select option:checked { background: #fdeaea; color: var(--holo-red); font-weight
     transform: scale(1.16) translate3d(-1.8%, 1.4%, 0) rotate(-0.4deg);
   }
 }
+/* 动态背景模型（22 号稿）：四种运动方式，幅度由 --bg-intensity 控制，速度由 --bg-pace 控制 */
+.holo-bg-photo[data-preset="breathe"] { animation-name: holo-bg-breathe; }
+.holo-bg-photo[data-preset="drift"] { animation-name: holo-bg-drift; }
+.holo-bg-photo[data-preset="parallax"] { animation-name: holo-bg-parallax; }
+.holo-bg-photo[data-preset="orbit"] { animation-name: holo-bg-orbit; }
+@keyframes holo-bg-breathe {
+  from { transform: scale(calc(1 + var(--bg-intensity, 0.6) * 0.04)) translate3d(0, 0, 0) rotate(0deg); }
+  to { transform: scale(calc(1 + var(--bg-intensity, 0.6) * 0.14)) translate3d(0, 0, 0) rotate(0deg); }
+}
+@keyframes holo-bg-drift {
+  from { transform: scale(calc(1 + var(--bg-intensity, 0.6) * 0.04)) translate3d(calc(var(--bg-intensity, 0.6) * -2%), 0, 0) rotate(0deg); }
+  to { transform: scale(calc(1 + var(--bg-intensity, 0.6) * 0.04)) translate3d(calc(var(--bg-intensity, 0.6) * 2%), 0, 0) rotate(0deg); }
+}
+@keyframes holo-bg-parallax {
+  from { transform: scale(calc(1 + var(--bg-intensity, 0.6) * 0.03)) translate3d(calc(var(--bg-intensity, 0.6) * -1.2%), calc(var(--bg-intensity, 0.6) * 0.6%), 0) rotate(calc(var(--bg-intensity, 0.6) * -0.18deg)); }
+  to { transform: scale(calc(1 + var(--bg-intensity, 0.6) * 0.08)) translate3d(calc(var(--bg-intensity, 0.6) * 1.2%), calc(var(--bg-intensity, 0.6) * -0.8%), 0) rotate(calc(var(--bg-intensity, 0.6) * 0.18deg)); }
+}
+@keyframes holo-bg-orbit {
+  from { transform: scale(calc(1 + var(--bg-intensity, 0.6) * 0.03)) translate3d(0, 0, 0) rotate(calc(var(--bg-intensity, 0.6) * -0.7deg)); }
+  to { transform: scale(calc(1 + var(--bg-intensity, 0.6) * 0.08)) translate3d(0, 0, 0) rotate(calc(var(--bg-intensity, 0.6) * 0.7deg)); }
+}
+/* 光晕流动与粒子漂浮（动态照片模式）：纯装饰，指针穿透 */
+.holo-bg-photo::before {
+  content: "";
+  position: absolute;
+  inset: -30%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 72% 42%, rgba(255, 190, 120, 0.2), transparent 26%),
+    radial-gradient(circle at 28% 70%, rgba(66, 217, 255, 0.12), transparent 30%);
+  mix-blend-mode: screen;
+  animation: holo-bg-leak 16s ease-in-out infinite alternate;
+}
+.holo-bg-photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.5) 1px, transparent 1.5px);
+  background-size: 46px 46px;
+  opacity: 0.18;
+  animation: holo-bg-grain 12s ease-in-out infinite alternate;
+}
+@keyframes holo-bg-leak {
+  0% { transform: translate3d(-4%, -2%, 0) rotate(-4deg); opacity: 0.55; }
+  100% { transform: translate3d(5%, 3%, 0) rotate(5deg); opacity: 0.95; }
+}
+@keyframes holo-bg-grain {
+  0% { transform: translate(0, 0); }
+  100% { transform: translate(2.5%, -2.5%); }
+}
+.holo-stage-root[data-bg-light="off"] .holo-bg-photo::before { display: none; }
+.holo-stage-root[data-bg-particles="off"] .holo-bg-photo::after { display: none; }
 /* 自定义背景存在时加深压暗，保证歌词可读（叠加在图上、歌词之下） */
 .holo-bg-veil {
   position: absolute;

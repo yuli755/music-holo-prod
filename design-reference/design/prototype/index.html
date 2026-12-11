@@ -25,15 +25,15 @@
 <div class="wrap">
   <h1>Music Holo · 高保真原型</h1>
   <p class="lead">
-    <b>17 个文件 · 80 屏</b>（2026-12-09 去重 + 补缺 + 桌面规范后）。歌词相关页面以 <a href="20-lyrics-web-app.html"><b>20 · 歌词体验规范</b></a> 为唯一实现基准。<br>
+    <b>17 个文件 · 80 屏</b>（2026-12-09 去重 + 补缺 + 桌面规范后）。歌词相关页面以 <a href="22-lyrics-dynamic.html"><b>22 · 歌词动态背景</b></a> 为唯一实现基准。<br>
     配色与现有设计令牌一致（红韵 #c20c0c / 紫 #9872ff / 青 #42d9ff）。覆盖核对与「已实现 / 待接入 / 待实现规格」状态见
     <code>project-documentation/docs/plans/2026-12-06-prototype-coverage-matrix.md</code>。<br>
     <b>防腐化：</b><code>operations-deployment/deploy/tests/prototypeMatrix.test.mjs</code> 会在每次跑测试时校验「原型文件数 / 屏数 / 断链 / 已删除稿引用 / 判定与代码现状是否一致」，防止原型再次与实现脱节。
   </p>
 
   <div class="idx">
-    <a href="20-lyrics-web-app.html" style="border-left-color:#c20c0c">
-      <div class="n" style="color:#c20c0c">20 · 实现基准<span class="flag base">基准</span></div>
+    <a href="22-lyrics-dynamic.html" style="border-left-color:#c20c0c">
+      <div class="n" style="color:#c20c0c">22 · 实现基准<span class="flag base">基准</span></div>
       <div class="t">歌词体验规范（Web / 窄屏 / Android）</div>
       <div class="d">歌词体系的唯一当前依据：桌面双栏、窄屏上下分区、Android 歌词详情层；加载/可用/无词/失败四态；设置归属、海报三模板、系统歌词四条路径；跨屏、无障碍与离线边界</div>
       <div class="c">2 屏 + 6 组规范</div>
@@ -89,7 +89,7 @@
     <a href="7-settings-all.html" style="border-left-color:#42d9ff">
       <div class="n">07</div>
       <div class="t">设置中心全分区</div>
-      <div class="d">主题外观（含明暗三态）、播放（倍速 / 均衡器 / 睡眠定时 / 输出声卡）、歌词、音源与解析、账号与安全、关于·排障；歌词详细设置以 20 号稿为基准</div>
+      <div class="d">主题外观（含明暗三态）、播放（倍速 / 均衡器 / 睡眠定时 / 输出声卡）、歌词、音源与解析、账号与安全、关于·排障；歌词详细设置以 22 号稿为基准</div>
       <div class="c">6 屏</div>
     </a>
     <a href="6-me-all.html" style="border-left-color:#9872ff">
@@ -142,7 +142,7 @@
     <div class="annot" style="width:100%;max-width:1180px;padding-top:0">
       <div class="annot-item">
         <div class="k">P0 · 歌词成为独立状态机</div>
-        <div class="v">新增 <code>20-lyrics-web-app.html</code> 作为歌词唯一实现基准；桌面双栏 / 窄屏上下 / Android 详情层三套布局分开。歌词请求独立于音频解析，失败不再显示成「纯音乐」，并提供只重试歌词的操作。</div>
+        <div class="v">新增 <code>22-lyrics-dynamic.html</code> 作为歌词唯一实现基准；桌面双栏 / 窄屏上下 / Android 详情层三套布局分开。歌词请求独立于音频解析，失败不再显示成「纯音乐」，并提供只重试歌词的操作。</div>
       </div>
       <div class="annot-item">
         <div class="k">P0 · 设置入口与字段连线归位</div>
@@ -162,7 +162,7 @@
       </div>
       <div class="annot-item">
         <div class="k">去重 · 删除 4 份冗余稿（-19 屏）</div>
-        <div class="v">删除 12（视觉稿，被 20 取代）、13（第三方复刻稿，含产品不采用的元素）、14（营销页规格，代码中不存在且与 9 号稿重复）、19（历史对照，改动已落地且记录在覆盖矩阵）。另将 18 号稿中与 2/9/20 号稿重复的 3 屏归并，并顺手修正 2 号稿的专辑年份错误。</div>
+        <div class="v">删除 12（视觉稿，被 22 取代）、13（第三方复刻稿，含产品不采用的元素）、14（营销页规格，代码中不存在且与 9 号稿重复）、19（历史对照，改动已落地且记录在覆盖矩阵）。另将 18 号稿中与 2/9/22 号稿重复的 3 屏归并，并顺手修正 2 号稿的专辑年份错误。</div>
       </div>
       <div class="annot-item">
         <div class="k">补缺 · 新增 3 屏（+3 屏）</div>
@@ -177,7 +177,7 @@
 
   <p class="lead" style="text-align:center;margin-top:34px">
     纯 HTML/CSS 静态原型，无外部依赖；可直接在浏览器打开逐页查看。<br>
-    <b>后续实现顺序建议：</b>先按 20 号稿实现歌词主线，再按各页的「运行态」小节补失败分支，最后按覆盖矩阵的「待实现 / 本期不做」两列收尾。
+    <b>后续实现顺序建议：</b>先按 22 号稿实现歌词主线，再按各页的「运行态」小节补失败分支，最后按覆盖矩阵的「待实现 / 本期不做」两列收尾。
   </p>
 </div>
 </body>

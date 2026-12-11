@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Holo · 歌词动态背景 / 时光机</title>
+<link rel="stylesheet" href="proto.css">
+<style>
+:root{--red:#c20c0c;--violet:#9872ff;--cyan:#42d9ff;--ink:#1b1d2b;--muted:#707487;--line:#eef0f6;--bg:#f7f8fc;--card:#fff;--shadow:0 2px 8px rgba(27,29,43,.06)}
+body{background:linear-gradient(160deg,#eef1f9,#f7f8fc 45%,#f3f0fa)}
+.wrap{max-width:1440px}.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:20px;flex-wrap:wrap}.page-head h1{font-size:25px;margin:0 0 7px}.page-head p{font-size:12px;color:var(--muted);line-height:1.7;margin:0;max-width:820px}.version{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:999px;background:#e7f7ef;color:#087b55;font-size:10px;font-weight:800;white-space:nowrap}.version i{width:7px;height:7px;border-radius:50%;background:#10b981}.demo-link{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:999px;background:#1b1d2b;color:#fff;text-decoration:none;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 4px 12px #1b1d2b22}.demo-link:hover{background:#33364b}.demo-link:before{content:"▶";font-size:8px;color:#42d9ff}
+.notice{margin:14px 0 22px;padding:13px 15px;border:1px solid #f4d28b;border-left:4px solid #f59e0b;border-radius:12px;background:#fffaf0;color:#684d12;font-size:11.5px;line-height:1.7}.notice b{color:#46330d}
+.section-title{font-size:13px;font-weight:800;color:var(--ink-2);letter-spacing:.04em;margin:34px 0 15px;padding-left:11px;border-left:3px solid var(--red)}
+.showcase{display:flex;flex-direction:column;align-items:center;gap:12px}.caption{text-align:center;font-size:12px;font-weight:700;color:var(--ink-2)}.caption small{display:block;font-size:10.5px;font-weight:400;color:var(--ink-4);margin-top:4px}
+
+/* ================= 动态舞台公共 ================= */
+.dynamic-stage{position:relative;overflow:hidden;color:#fff;background:#080a13;isolation:isolate}
+.scene-layer{position:absolute;inset:-6%;background-size:cover;background-position:center;opacity:0;transform:scale(1.06);transition:opacity 2.6s ease;z-index:-4;will-change:transform,opacity}
+.scene-layer.active{opacity:1;animation:sceneDrift 28s ease-in-out infinite alternate}
+.scene-layer.s1.active{animation-name:sceneDriftB}.scene-layer.s2.active{animation-name:sceneDriftC}.scene-layer.s3.active{animation-name:sceneDriftD}
+@keyframes sceneDrift{from{transform:scale(1.06) translate3d(-.6%,-.4%,0)}to{transform:scale(1.14) translate3d(1.2%,1%,0)}}
+@keyframes sceneDriftB{from{transform:scale(1.12) translate3d(1%,0,0)}to{transform:scale(1.05) translate3d(-1%,-.8%,0)}}
+@keyframes sceneDriftC{from{transform:scale(1.05) translate3d(0,1%,0)}to{transform:scale(1.14) translate3d(-.8%,-1%,0)}}
+@keyframes sceneDriftD{from{transform:scale(1.13) translate3d(-1%,.5%,0)}to{transform:scale(1.06) translate3d(.8%,-.6%,0)}}
+.stage-shade{position:absolute;inset:0;z-index:-2;background:linear-gradient(90deg,rgba(5,7,14,.78) 0%,rgba(5,7,14,.42) 38%,rgba(5,7,14,.08) 70%),linear-gradient(180deg,rgba(5,7,14,.42),transparent 28%,transparent 58%,rgba(5,7,14,.86))}
+.light-leak{position:absolute;inset:-30%;z-index:-1;pointer-events:none;background:radial-gradient(circle at 72% 42%,rgba(255,190,120,.2),transparent 26%),radial-gradient(circle at 28% 70%,rgba(66,217,255,.12),transparent 30%);mix-blend-mode:screen;animation:leak 16s ease-in-out infinite alternate}
+@keyframes leak{0%{transform:translate3d(-4%,-2%,0) rotate(-4deg);opacity:.55}100%{transform:translate3d(5%,3%,0) rotate(5deg);opacity:.95}}
+.particles{position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.75}
+.grain{position:absolute;inset:-50%;z-index:8;pointer-events:none;opacity:.055;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.7'/%3E%3C/svg%3E");animation:grain .6s steps(2) infinite}
+@keyframes grain{0%{transform:translate(0,0)}25%{transform:translate(-2%,1%)}50%{transform:translate(1%,-2%)}75%{transform:translate(2%,2%)}100%{transform:translate(-1%,-1%)}}
+.live-badge{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.2);background:rgba(8,10,19,.28);backdrop-filter:blur(14px);border-radius:999px;padding:5px 9px;font-size:9px;font-weight:800;letter-spacing:.08em;color:rgba(255,255,255,.82)}.live-badge i{width:6px;height:6px;border-radius:50%;background:#ff6b8a;box-shadow:0 0 10px #ff6b8a;animation:pulse 1.8s ease-in-out infinite}@keyframes pulse{50%{opacity:.35;transform:scale(.8)}}
+
+/* ================= 用户自定义 · 会呼吸的动态照片 ================= */
+.user-photo-layer{position:absolute;inset:-8%;background-size:cover;background-position:center;opacity:0;transform:scale(1.06);transition:opacity 1.8s ease;z-index:-4;will-change:transform,filter;overflow:hidden}
+.user-photo-layer.active{opacity:1;animation:livingPhoto var(--motion-duration,18s) ease-in-out infinite alternate}
+.user-photo-layer:before{content:"";position:absolute;inset:-12%;background-image:inherit;background-size:cover;background-position:center;filter:blur(28px) saturate(1.35);opacity:.42;transform:scale(1.16);animation:livingAura calc(var(--motion-duration,18s) * 1.35) ease-in-out infinite alternate}
+.user-photo-layer:after{content:"";position:absolute;inset:-35%;background:linear-gradient(115deg,transparent 34%,rgba(255,255,255,.13) 48%,rgba(255,220,180,.08) 53%,transparent 66%);mix-blend-mode:screen;transform:translateX(-70%);animation:livingSweep calc(var(--motion-duration,18s) * .78) cubic-bezier(.4,0,.2,1) infinite}
+@keyframes livingPhoto{from{transform:scale(var(--zoom-from,1.04)) translate3d(var(--pan-from-x,0%),var(--pan-from-y,0%),0) rotate(var(--rot-from,0deg));filter:saturate(1.02) brightness(.96)}to{transform:scale(var(--zoom-to,1.12)) translate3d(var(--pan-to-x,0%),var(--pan-to-y,0%),0) rotate(var(--rot-to,0deg));filter:saturate(1.12) brightness(1.03)}}
+@keyframes livingAura{from{transform:scale(1.14) translate3d(-2%,-1%,0)}to{transform:scale(1.24) translate3d(2%,1%,0)}}
+@keyframes livingSweep{0%,18%{transform:translateX(-70%) rotate(2deg)}72%,100%{transform:translateX(70%) rotate(-2deg)}}
+.dynamic-stage.motion-off .user-photo-layer.active,.dynamic-stage.motion-off .user-photo-layer:before,.dynamic-stage.motion-off .user-photo-layer:after,.dynamic-stage.motion-off .scene-layer.active,.dynamic-stage.motion-off .light-leak,.dynamic-stage.motion-off .grain,.dynamic-stage.motion-off .particles{animation-play-state:paused!important}
+.dynamic-stage.no-particles .particles{display:none}.dynamic-stage.no-light .light-leak{display:none}
+
+/* ================= 动态背景实验室 ================= */
+.upload-lab{display:grid;grid-template-columns:1.08fr 1.12fr .9fr;gap:14px;margin-bottom:8px}.lab-card{background:#fff;border:1px solid #e9ebf3;border-radius:17px;padding:15px;box-shadow:0 8px 24px rgba(27,29,43,.05);min-width:0}.lab-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.lab-head b{font-size:12px}.lab-head span{font-size:9px;color:var(--ink-4);text-align:right}.lab-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 7px;border-radius:999px;background:#e9f8f1;color:#087b55;font-size:8px;font-weight:800;white-space:nowrap}.lab-pill:before{content:"";width:5px;height:5px;border-radius:50%;background:#10b981}
+.upload-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:146px;border:1.5px dashed #cfd4e3;border-radius:14px;background:linear-gradient(145deg,#fafbff,#f4f2fb);cursor:pointer;transition:.25s;padding:16px}.upload-drop:hover,.upload-drop.drag{border-color:#9872ff;background:#f3efff;transform:translateY(-1px)}.upload-icon{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#ece7ff;color:#6f4bd8;margin-bottom:10px}.upload-icon svg{width:20px;height:20px}.upload-drop b{font-size:12px}.upload-drop span{font-size:10px;color:var(--ink-3);margin-top:5px}.upload-drop small{font-size:8.5px;color:var(--ink-4);margin-top:9px}.sample-row{display:flex;align-items:center;gap:7px;margin-top:12px;flex-wrap:wrap}.sample-row>span{font-size:9px;color:var(--ink-4);margin-right:2px}.sample{width:38px;height:30px;border-radius:7px;padding:0;border:2px solid transparent;overflow:hidden;background:#111;cursor:pointer;opacity:.62;transition:.2s}.sample img{width:100%;height:100%;object-fit:cover;display:block}.sample.on,.sample:hover{opacity:1;border-color:#9872ff}.text-btn{border:0;background:0;color:#6f4bd8;font:700 9px inherit;cursor:pointer;padding:5px 3px;margin-left:auto}.current-file{font-size:8.5px;color:var(--ink-4);margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.motion-presets{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.preset{border:1px solid #e7e9f2;background:#fafbff;border-radius:11px;padding:6px;color:var(--ink-2);cursor:pointer;text-align:left;transition:.2s;min-width:0}.preset:hover{border-color:#c9b8ff;transform:translateY(-1px)}.preset.on{border-color:#9872ff;box-shadow:0 0 0 1px rgba(152,114,255,.2);background:#f5f1ff}.preset-visual{display:block;height:42px;border-radius:7px;background:url('assets/scene-coast.jpg') center/cover;position:relative;overflow:hidden;margin-bottom:6px}.preset-visual:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent,rgba(0,0,0,.28))}.preset-visual.breathe{animation:presetBreathe 5s ease-in-out infinite alternate}.preset-visual.drift{animation:presetDrift 6s ease-in-out infinite alternate}.preset-visual.parallax{animation:presetDrift 4.5s ease-in-out infinite alternate}.preset-visual.orbit{animation:presetOrbit 7s ease-in-out infinite alternate}@keyframes presetBreathe{to{transform:scale(1.14)}}@keyframes presetDrift{to{transform:scale(1.12) translateX(5%)}}@keyframes presetOrbit{to{transform:scale(1.1) rotate(2deg)}}.preset b{display:block;font-size:9px;white-space:nowrap}.preset small{display:block;font-size:7.5px;color:var(--ink-4);margin-top:2px;white-space:nowrap}
+.lab-slider{margin-top:13px}.slider-label{display:flex;align-items:center;justify-content:space-between;font-size:9px;color:var(--ink-3);margin-bottom:7px}.slider-label b{color:var(--ink-2);font-size:9px}.lab-range{width:100%;height:4px;border-radius:4px;appearance:none;background:linear-gradient(90deg,#9872ff,#42d9ff);outline:none;cursor:pointer}.lab-range::-webkit-slider-thumb{appearance:none;width:13px;height:13px;border-radius:50%;background:#fff;border:2px solid #9872ff;box-shadow:0 2px 6px #0002}.lab-range::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:#fff;border:2px solid #9872ff}
+.avatar-preview-row{display:flex;align-items:center;gap:12px;padding:10px;border-radius:13px;background:linear-gradient(135deg,#f5f2ff,#eef8ff)}.avatar-live{width:58px;height:58px;border-radius:50%;background:url('assets/scene-coast.jpg') center/cover;flex-shrink:0;box-shadow:0 0 0 3px #fff,0 0 0 5px #b9a4ff,0 8px 20px #6f4bd833;animation:avatarLiving 9s ease-in-out infinite alternate;position:relative;overflow:hidden}.avatar-live:after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(135deg,rgba(255,255,255,.28),transparent 45%)}@keyframes avatarLiving{from{transform:scale(1) rotate(-1deg)}to{transform:scale(1.09) rotate(1deg)}}.avatar-preview-row .fill{flex:1;min-width:0}.avatar-preview-row b{font-size:11px}.avatar-preview-row p{font-size:8.5px;line-height:1.5;color:var(--ink-3);margin:4px 0 0}.toggle{position:relative;width:34px;height:19px;flex-shrink:0}.toggle input{position:absolute;opacity:0;pointer-events:none}.toggle span{position:absolute;inset:0;border-radius:99px;background:#d8dbe6;cursor:pointer;transition:.2s}.toggle span:after{content:"";position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0002;transition:.2s}.toggle input:checked+span{background:#8b68f5}.toggle input:checked+span:after{transform:translateX(15px)}
+.lab-switches{display:grid;gap:9px;margin-top:13px}.lab-switch-row{display:flex;align-items:center;justify-content:space-between;font-size:9.5px;color:var(--ink-3)}.lab-note{font-size:8.5px;line-height:1.6;color:var(--ink-4);background:#f7f8fc;border-radius:9px;padding:8px 9px;margin-top:12px}
+@media(max-width:1100px){.upload-lab{grid-template-columns:1fr 1fr}.upload-lab .lab-card:last-child{grid-column:1/-1}.avatar-preview-row{max-width:520px}}
+@media(max-width:680px){.upload-lab{grid-template-columns:1fr}.upload-lab .lab-card:last-child{grid-column:auto}.motion-presets{grid-template-columns:repeat(4,1fr)}.lab-head span{display:none}}
+
+/* ================= 桌面时光机 ================= */
+.desktop-frame{width:min(100%,1280px);aspect-ratio:16/9;border:8px solid #10121d;border-radius:22px;padding:6px;background:#080a13;box-shadow:0 24px 65px rgba(13,17,35,.3)}
+.desktop-stage{height:100%;border-radius:14px;display:flex;flex-direction:column;padding:22px 30px 20px}
+.stage-top{display:flex;align-items:center;gap:14px;position:relative;z-index:10}.round-btn{width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.14);background:rgba(8,10,19,.25);backdrop-filter:blur(14px);color:#fff;display:grid;place-items:center;cursor:pointer;flex-shrink:0}.round-btn svg{width:16px;height:16px}.track-head{flex:1;min-width:0}.track-head b{display:block;font-size:14px;letter-spacing:.01em}.track-head span{display:block;font-size:10.5px;color:rgba(255,255,255,.58);margin-top:3px}.mode-switch{display:flex;gap:3px;padding:4px;border:1px solid rgba(255,255,255,.14);background:rgba(8,10,19,.3);backdrop-filter:blur(16px);border-radius:999px}.mode-switch button{border:0;background:0;color:rgba(255,255,255,.58);border-radius:999px;padding:7px 12px;font-size:10.5px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap}.mode-switch button.on{background:rgba(255,255,255,.16);color:#fff}.top-actions{display:flex;gap:7px}.top-actions .round-btn{width:34px;height:34px}
+.stage-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(420px,1.1fr) minmax(260px,.55fr);gap:40px;align-items:center;padding:10px 3vw 4px;position:relative;z-index:5}
+.lyric-stack{max-width:690px}.lyric-eyebrow{display:flex;align-items:center;gap:9px;font-size:10px;color:rgba(255,255,255,.5);letter-spacing:.08em;margin-bottom:20px}.lyric-eyebrow .line{width:34px;height:1px;background:rgba(255,255,255,.35)}.lyric-prev,.lyric-next{font-size:14px;line-height:1.7;color:rgba(255,255,255,.38);margin:7px 0;letter-spacing:.01em}.lyric-prev{transform:translateX(-8px)}.lyric-next{transform:translateX(8px)}.lyric-current{font-size:clamp(27px,3.1vw,44px);font-weight:800;line-height:1.28;letter-spacing:-.025em;margin:15px 0 9px;text-shadow:0 4px 30px rgba(0,0,0,.4)}.lyric-current .en{display:block;background:linear-gradient(90deg,#fff,#cdefff 55%,#a8c7ff);-webkit-background-clip:text;background-clip:text;color:transparent}.lyric-translation{font-size:15px;line-height:1.7;color:rgba(255,255,255,.7);margin:0}.lyric-context{display:flex;align-items:center;gap:10px;margin-top:24px;font-size:10px;color:rgba(255,255,255,.4)}.lyric-context .dot{width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.3)}
+.scene-aside{align-self:stretch;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:14px}.scene-count{font-size:10px;letter-spacing:.14em;color:rgba(255,255,255,.5)}.scene-count b{color:#fff;font-size:13px}.scene-rail{display:flex;flex-direction:column;gap:9px}.scene-dot{width:30px;height:3px;border-radius:2px;border:0;background:rgba(255,255,255,.22);cursor:pointer;padding:0;transition:.3s}.scene-dot.on{width:52px;background:linear-gradient(90deg,#42d9ff,#9872ff)}.scene-name{font-size:11px;color:rgba(255,255,255,.62);text-align:right}.scene-name b{display:block;font-size:14px;color:#fff;margin-bottom:4px}
+.stage-bottom{position:relative;z-index:10}.scene-timeline{display:flex;align-items:flex-end;gap:8px;margin-bottom:14px}.scene-chip{position:relative;width:92px;height:48px;border:1px solid rgba(255,255,255,.14);border-radius:9px;overflow:hidden;background:#111;cursor:pointer;padding:0;opacity:.5;transition:.3s;flex-shrink:0}.scene-chip img{width:100%;height:100%;object-fit:cover;display:block}.scene-chip span{position:absolute;left:6px;bottom:4px;font-size:8px;font-weight:700;color:#fff;text-shadow:0 1px 5px #000}.scene-chip.on{width:118px;opacity:1;border-color:rgba(255,255,255,.6);box-shadow:0 0 0 1px rgba(66,217,255,.35)}.scene-chip.on:after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,#42d9ff,#9872ff)}.timeline-hint{margin-left:auto;font-size:9px;color:rgba(255,255,255,.38);padding-bottom:5px}
+.seek-row{display:flex;align-items:center;gap:11px;font:10px ui-monospace,SFMono-Regular,Menlo,monospace;color:rgba(255,255,255,.5)}.seekbar{flex:1;height:4px;border-radius:4px;background:rgba(255,255,255,.18);position:relative;cursor:pointer}.seekbar i{display:block;height:100%;width:34%;border-radius:4px;background:linear-gradient(90deg,#42d9ff,#9872ff);position:relative}.seekbar i:after{content:"";position:absolute;right:-5px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:#fff;box-shadow:0 0 12px #42d9ff}.controls{display:flex;align-items:center;justify-content:center;gap:22px;margin-top:12px}.ctrl{border:0;background:0;color:rgba(255,255,255,.76);display:grid;place-items:center;width:34px;height:34px;cursor:pointer}.ctrl svg{width:18px;height:18px}.ctrl.play{width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.94);color:#11131d}.ctrl.play svg{width:20px;height:20px}.quality{font-size:9px;font-weight:800;color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:6px;padding:3px 6px}.control-left,.control-right{display:flex;align-items:center;gap:12px}.controls-grid{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}.control-right{justify-content:flex-end}.volume{width:70px;height:3px;border-radius:3px;background:rgba(255,255,255,.2);position:relative}.volume i{display:block;width:62%;height:100%;background:rgba(255,255,255,.75);border-radius:3px}
+
+/* ================= 桌面动态氛围 ================= */
+.ambient-stage .stage-shade{background:linear-gradient(90deg,rgba(5,7,14,.7),rgba(5,7,14,.18) 60%),linear-gradient(180deg,rgba(5,7,14,.35),transparent 35%,rgba(5,7,14,.82))}.ambient-stage .stage-main{grid-template-columns:minmax(260px,.7fr) minmax(420px,1fr)}.ambient-visual{display:flex;align-items:center;justify-content:center;position:relative}.ambient-cover{width:min(25vw,270px);aspect-ratio:1;border-radius:18px;background:url('assets/scene-coast.jpg') center/cover;box-shadow:0 30px 80px #0009,0 0 0 1px rgba(255,255,255,.14) inset;position:relative;animation:floatCover 9s ease-in-out infinite alternate}.ambient-cover:after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(145deg,rgba(255,255,255,.2),transparent 45%,rgba(0,0,0,.2))}@keyframes floatCover{from{transform:translateY(-5px) rotate(-1deg)}to{transform:translateY(7px) rotate(1deg)}}.ambient-orbit{position:absolute;width:min(31vw,340px);aspect-ratio:1;border:1px solid rgba(255,255,255,.13);border-radius:50%;animation:spin 26s linear infinite}.ambient-orbit:before{content:"";position:absolute;left:50%;top:-3px;width:6px;height:6px;border-radius:50%;background:#42d9ff;box-shadow:0 0 16px #42d9ff}@keyframes spin{to{transform:rotate(360deg)}}.ambient-stage .scene-timeline{display:none}.ambient-stage .lyric-current{font-size:clamp(25px,2.8vw,40px)}
+
+/* ================= 手机时光机 ================= */
+.phone.dark .screen{background:#080a13;color:#fff}.mobile-dynamic{height:100%;display:flex;flex-direction:column;padding:0 16px 14px}.mobile-dynamic .stage-shade{background:linear-gradient(180deg,rgba(5,7,14,.5),transparent 25%,transparent 48%,rgba(5,7,14,.9)),linear-gradient(90deg,rgba(5,7,14,.25),transparent)}.m-dyn-top{display:flex;align-items:center;gap:9px;padding-top:10px;position:relative;z-index:10}.m-dyn-top .round-btn{width:32px;height:32px}.m-dyn-title{flex:1;min-width:0;text-align:center}.m-dyn-title b,.m-dyn-title span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.m-dyn-title b{font-size:12px}.m-dyn-title span{font-size:9px;color:rgba(255,255,255,.55);margin-top:3px}.m-dyn-mode{display:flex;justify-content:center;margin-top:14px;position:relative;z-index:10}.m-dyn-mode .mode-switch{padding:3px}.m-dyn-mode .mode-switch button{padding:6px 10px;font-size:9px}.m-lyrics-area{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;position:relative;z-index:5;padding:12px 4px}.m-lyric-prev,.m-lyric-next{font-size:11px;color:rgba(255,255,255,.35);text-align:center;line-height:1.6;margin:5px 0}.m-lyric-current{font-size:25px;font-weight:800;line-height:1.35;text-align:center;letter-spacing:-.02em;margin:12px 0 8px;text-shadow:0 3px 24px #0008}.m-lyric-current small{display:block;font-size:12px;font-weight:500;color:rgba(255,255,255,.68);margin-top:8px;line-height:1.6}.m-scene-info{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:18px;font-size:9px;color:rgba(255,255,255,.5)}.m-scene-info i{width:5px;height:5px;border-radius:50%;background:#42d9ff;box-shadow:0 0 10px #42d9ff}.m-dyn-bottom{position:relative;z-index:10}.m-scene-strip{display:flex;gap:6px;margin-bottom:12px}.m-scene-chip{flex:1;height:34px;border:1px solid rgba(255,255,255,.14);border-radius:7px;overflow:hidden;background:#111;padding:0;position:relative;opacity:.45;cursor:pointer}.m-scene-chip img{width:100%;height:100%;object-fit:cover;display:block}.m-scene-chip.on{opacity:1;border-color:rgba(255,255,255,.7)}.m-scene-chip.on:after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,#42d9ff,#9872ff)}.m-seek{display:flex;align-items:center;gap:7px;font:8px ui-monospace,monospace;color:rgba(255,255,255,.48)}.m-seek .seekbar{height:3px}.m-controls{display:flex;align-items:center;justify-content:space-between;margin-top:13px}.m-controls .ctrl{width:30px;height:30px}.m-controls .ctrl.play{width:46px;height:46px}.m-controls .ctrl svg{width:17px;height:17px}
+
+/* ================= 动态背景 · 模式设置 V4 ================= */
+.settings-phone .screen{background:#0b0d16}.settings-bg{position:absolute;inset:0;background:url('assets/scene-stars.jpg') center/cover;filter:brightness(.32) saturate(.75)}.settings-bg:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,7,14,.28),rgba(5,7,14,.86))}.settings-content{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;padding:0 12px 10px}.settings-head{display:flex;align-items:center;gap:9px;padding-top:8px;min-height:44px}.settings-head .round-btn{width:30px;height:30px}.settings-head b{flex:1;text-align:center;font-size:12px}.settings-scroll{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding-bottom:4px}.settings-scroll::-webkit-scrollbar{display:none}
+.settings-preview{display:flex;align-items:center;gap:9px;padding:8px;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:rgba(255,255,255,.07);backdrop-filter:blur(18px)}.settings-preview-photo{width:50px;height:50px;border-radius:10px;background:url('assets/scene-coast.jpg') center/cover;position:relative;overflow:hidden;flex-shrink:0;box-shadow:0 0 0 1px rgba(255,255,255,.14) inset}.settings-preview-photo:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.22) 50%,transparent 68%);animation:settingsSweep 5s ease-in-out infinite}.settings-preview-copy{flex:1;min-width:0}.settings-preview-copy span{display:block;font-size:7.5px;color:rgba(255,255,255,.42);letter-spacing:.04em}.settings-preview-copy b{display:block;font-size:10.5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.settings-preview-copy small{display:flex;align-items:center;gap:4px;font-size:7.5px;color:#8ef0c8;margin-top:4px}.settings-preview-copy small:before{content:"";width:4px;height:4px;border-radius:50%;background:#34d399;box-shadow:0 0 7px #34d399}.settings-change{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.09);color:#fff;border-radius:8px;padding:6px 8px;font:700 8.5px inherit;cursor:pointer;flex-shrink:0}@keyframes settingsSweep{0%,20%{transform:translateX(-90%)}75%,100%{transform:translateX(90%)}}
+.settings-block{margin-top:9px;padding:10px;border:1px solid rgba(255,255,255,.1);border-radius:14px;background:rgba(17,20,32,.76);backdrop-filter:blur(20px)}.settings-block-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.settings-block-head b{font-size:10px}.settings-block-head span{font-size:7.5px;color:rgba(255,255,255,.4)}
+.settings-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.settings-mode{border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.045);border-radius:10px;padding:7px 5px;color:#fff;cursor:pointer;text-align:center;transition:.2s}.settings-mode.on{border-color:#8ef0c8;background:rgba(52,211,153,.12);box-shadow:0 0 0 1px rgba(52,211,153,.18)}.settings-mode i{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;margin:0 auto 5px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.72);font-style:normal}.settings-mode.on i{background:rgba(52,211,153,.18);color:#8ef0c8}.settings-mode svg{width:13px;height:13px}.settings-mode b{display:block;font-size:8.5px}.settings-mode small{display:block;font-size:6.8px;line-height:1.35;color:rgba(255,255,255,.4);margin-top:2px}
+.settings-motions{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.settings-motion{border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);border-radius:9px;padding:6px 3px;color:#fff;cursor:pointer;transition:.2s}.settings-motion.on{border-color:#a98cff;background:rgba(152,114,255,.16)}.motion-glyph{display:block;font-size:15px;line-height:1;margin-bottom:4px;color:rgba(255,255,255,.66)}.settings-motion.on .motion-glyph{color:#c9b8ff}.settings-motion b{display:block;font-size:7.8px}.settings-slider{margin-top:9px}.settings-slider .slider-label{font-size:8px;margin-bottom:6px}.settings-slider .slider-label b{font-size:8px}.settings-range{width:100%;height:3px;border-radius:4px;appearance:none;background:linear-gradient(90deg,#8ef0c8,#42d9ff,#9872ff);outline:none;cursor:pointer}.settings-range::-webkit-slider-thumb{appearance:none;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid #8ef0c8;box-shadow:0 2px 6px #0004}.settings-range::-moz-range-thumb{width:10px;height:10px;border-radius:50%;background:#fff;border:2px solid #8ef0c8}.settings-speed{display:flex;align-items:center;justify-content:space-between;margin-top:9px;font-size:8px;color:rgba(255,255,255,.62)}.segmented{display:flex;gap:2px;padding:2px;border-radius:8px;background:rgba(255,255,255,.07)}.segmented button{border:0;background:0;color:rgba(255,255,255,.45);border-radius:6px;padding:4px 9px;font:700 7.5px inherit;cursor:pointer}.segmented button.on{background:rgba(255,255,255,.16);color:#fff}
+.settings-toggle-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.settings-toggle-item{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px;border-radius:9px;background:rgba(255,255,255,.05);font-size:7.8px;color:rgba(255,255,255,.68)}.s-toggle{position:relative;width:29px;height:16px;flex-shrink:0}.s-toggle input{position:absolute;opacity:0;pointer-events:none}.s-toggle span{position:absolute;inset:0;border-radius:99px;background:rgba(255,255,255,.16);cursor:pointer;transition:.2s}.s-toggle span:after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:.2s}.s-toggle input:checked+span{background:#34a97b}.s-toggle input:checked+span:after{transform:translateX(13px)}.settings-footer{padding-top:8px}.settings-done{width:100%;border:0;border-radius:11px;padding:10px;background:linear-gradient(90deg,#8ef0c8,#42d9ff);color:#08231b;font:800 10px inherit;cursor:pointer;box-shadow:0 8px 20px rgba(66,217,255,.16)}
+
+/* ================= 场景故事板 ================= */
+.storyboard{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.story-card{background:#fff;border-radius:15px;overflow:hidden;box-shadow:var(--shadow)}.story-card .img{aspect-ratio:16/9;background-size:cover;background-position:center;position:relative}.story-card .img:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 50%,rgba(0,0,0,.55))}.story-card .time{position:absolute;left:10px;bottom:8px;z-index:2;color:#fff;font:9px ui-monospace,monospace}.story-card .body{padding:11px 12px}.story-card b{font-size:11px}.story-card p{font-size:9.5px;line-height:1.55;color:var(--ink-4);margin:4px 0 0}.spec-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.spec-card{background:#fff;border-radius:14px;padding:14px 15px;box-shadow:var(--shadow)}.spec-card .tag{display:inline-flex;font-size:8px;font-weight:800;border-radius:999px;padding:3px 7px;background:#f0edff;color:#6245b8;margin-bottom:8px}.spec-card b{display:block;font-size:11px}.spec-card p{font-size:9.5px;line-height:1.65;color:var(--ink-3);margin:5px 0 0}
+/* ================= Visual Polish V5 · Dark Studio ================= */
+:root{--ink:#f4f5ff;--ink-2:#e7e8f5;--ink-3:#b9bbd0;--ink-4:#85889f;--muted:#9a9db2;--card:rgba(255,255,255,.055);--line:rgba(255,255,255,.09);--bg:#070912;--shadow:0 18px 50px rgba(0,0,0,.28)}
+body{background:radial-gradient(circle at 12% -10%,rgba(152,114,255,.22),transparent 34rem),radial-gradient(circle at 92% 8%,rgba(66,217,255,.14),transparent 30rem),radial-gradient(circle at 50% 110%,rgba(236,72,153,.1),transparent 36rem),#070912;color:#f4f5ff}
+body:before{content:"";position:fixed;inset:-20%;z-index:-2;pointer-events:none;background:radial-gradient(circle at 22% 28%,rgba(152,114,255,.14),transparent 26%),radial-gradient(circle at 78% 62%,rgba(66,217,255,.1),transparent 24%),radial-gradient(circle at 52% 88%,rgba(236,72,153,.08),transparent 28%);background-size:180% 180%;animation:auroraShift 20s ease-in-out infinite alternate}
+body:after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.016) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.016) 1px,transparent 1px);background-size:52px 52px;mask-image:linear-gradient(180deg,rgba(0,0,0,.7),transparent 78%)}
+@keyframes auroraShift{0%{transform:translate3d(-2%,-1%,0) rotate(-2deg)}100%{transform:translate3d(2%,1%,0) rotate(2deg)}}
+@keyframes riseIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+.wrap{max-width:1480px;position:relative;z-index:1}.page-head,.notice,.upload-lab,.showcase,.storyboard,.spec-grid{animation:riseIn .75s cubic-bezier(.2,.7,.2,1) both}.notice{animation-delay:.06s}.upload-lab{animation-delay:.1s}.showcase{animation-delay:.14s}.storyboard{animation-delay:.18s}.spec-grid{animation-delay:.22s}
+.page-head h1{font-size:clamp(29px,3.1vw,43px);line-height:1.18;letter-spacing:-.035em;background:linear-gradient(100deg,#fff 8%,#d9f6ff 48%,#c7b8ff 92%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 50px rgba(152,114,255,.14)}.page-head p{color:#a9acc0;font-size:13px;line-height:1.8;max-width:900px}.version{background:rgba(16,185,129,.1);border:1px solid rgba(52,211,153,.24);color:#8ef0c8;box-shadow:0 0 24px rgba(16,185,129,.08)}.demo-link{background:linear-gradient(135deg,#8ef0c8,#42d9ff);color:#06231b;box-shadow:0 10px 28px rgba(66,217,255,.18)}.demo-link:hover{background:linear-gradient(135deg,#b6f8dd,#7ee7ff);transform:translateY(-1px)}.demo-link:before{color:#06231b}
+.notice{background:linear-gradient(90deg,rgba(245,158,11,.13),rgba(245,158,11,.035));border:1px solid rgba(245,158,11,.24);border-left:4px solid #f59e0b;color:#d7c8a6;box-shadow:0 12px 34px rgba(0,0,0,.18);backdrop-filter:blur(18px)}.notice b{color:#ffe3a3}.section-title{color:#f4f5ff;font-size:14px;letter-spacing:.02em}.section-title:after{content:"";display:inline-block;vertical-align:middle;width:56px;height:1px;margin-left:12px;background:linear-gradient(90deg,rgba(255,255,255,.22),transparent)}
+.lab-card{background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.025));border:1px solid rgba(255,255,255,.1);box-shadow:0 22px 60px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.04);backdrop-filter:blur(24px);transition:border-color .25s,transform .25s,box-shadow .25s}.lab-card:hover{border-color:rgba(152,114,255,.3);transform:translateY(-2px);box-shadow:0 28px 70px rgba(0,0,0,.3),0 0 40px rgba(152,114,255,.06)}.lab-head b{color:#fff;font-size:12.5px}.lab-head span{color:#85889f}.lab-pill{background:rgba(16,185,129,.12);border:1px solid rgba(52,211,153,.18);color:#8ef0c8}.upload-drop{background:linear-gradient(145deg,rgba(152,114,255,.09),rgba(66,217,255,.035));border-color:rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.035)}.upload-drop:hover,.upload-drop.drag{background:linear-gradient(145deg,rgba(152,114,255,.18),rgba(66,217,255,.07));border-color:#a98cff;box-shadow:0 0 32px rgba(152,114,255,.12)}.upload-icon{background:linear-gradient(135deg,rgba(152,114,255,.24),rgba(66,217,255,.14));border:1px solid rgba(255,255,255,.1);color:#d7ccff;box-shadow:0 10px 24px rgba(152,114,255,.14)}.upload-drop b{color:#fff}.upload-drop span{color:#b9bbd0}.upload-drop small{color:#85889f}.sample-row>span,.current-file{color:#85889f}.sample{border-color:rgba(255,255,255,.12);box-shadow:0 6px 16px rgba(0,0,0,.2)}.sample.on,.sample:hover{border-color:#b9a4ff;box-shadow:0 0 0 2px rgba(152,114,255,.16)}.text-btn{color:#b9a4ff}
+.preset{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.09);color:#e7e8f5}.preset:hover{background:rgba(152,114,255,.1);border-color:rgba(185,164,255,.5)}.preset.on{background:linear-gradient(145deg,rgba(152,114,255,.2),rgba(66,217,255,.08));border-color:#a98cff;box-shadow:0 0 0 1px rgba(152,114,255,.18),0 10px 24px rgba(0,0,0,.18)}.preset b{color:#fff}.preset small{color:#85889f}.preset-visual{box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}.slider-label{color:#9a9db2}.slider-label b{color:#fff}.lab-range{box-shadow:0 0 14px rgba(152,114,255,.18)}.avatar-preview-row{background:linear-gradient(135deg,rgba(152,114,255,.16),rgba(66,217,255,.07));border:1px solid rgba(255,255,255,.08)}.avatar-preview-row b{color:#fff}.avatar-preview-row p{color:#a9acc0}.avatar-live{box-shadow:0 0 0 3px rgba(255,255,255,.9),0 0 0 5px #8f72e8,0 12px 30px rgba(152,114,255,.28)}.lab-switch-row{color:#b9bbd0}.toggle span{background:rgba(255,255,255,.16)}.toggle input:checked+span{background:linear-gradient(90deg,#8ef0c8,#42d9ff)}.lab-note{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.06);color:#85889f}
+.desktop-frame{position:relative;border-color:#202436;box-shadow:0 45px 110px rgba(0,0,0,.55),0 0 90px rgba(114,92,255,.1),inset 0 0 0 1px rgba(255,255,255,.04)}.desktop-stage{background:rgba(8,10,19,.94);box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}.stage-top{padding-bottom:13px;border-bottom:1px solid rgba(255,255,255,.055)}.track-head b{font-size:15px}.track-head span{color:rgba(255,255,255,.52)}.live-badge{background:rgba(8,10,19,.42);border-color:rgba(255,255,255,.16);box-shadow:0 8px 24px rgba(0,0,0,.18)}.mode-switch{background:rgba(8,10,19,.46);box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}.mode-switch button.on{background:linear-gradient(135deg,rgba(255,255,255,.2),rgba(255,255,255,.1));box-shadow:0 4px 14px rgba(0,0,0,.16)}.lyric-eyebrow{color:rgba(255,255,255,.56);letter-spacing:.12em}.lyric-current{font-size:clamp(30px,3.45vw,50px);font-weight:800;letter-spacing:-.035em;line-height:1.22}.lyric-current .en{background-image:linear-gradient(100deg,#fff 8%,#d9f7ff 48%,#b9a7ff 96%);-webkit-background-clip:text;background-clip:text;color:transparent}.lyric-translation{color:rgba(255,255,255,.74)}.lyric-prev,.lyric-next{color:rgba(255,255,255,.34)}.lyric-context{color:rgba(255,255,255,.46)}.scene-chip{box-shadow:0 8px 20px rgba(0,0,0,.2)}.scene-chip:hover{opacity:.85;transform:translateY(-1px)}.scene-chip.on{box-shadow:0 0 0 1px rgba(66,217,255,.4),0 10px 24px rgba(0,0,0,.26)}.seekbar i{box-shadow:0 0 14px rgba(66,217,255,.45)}.ctrl.play{background:linear-gradient(135deg,#fff,#dcecff);box-shadow:0 0 34px rgba(66,217,255,.26),0 8px 20px rgba(0,0,0,.22)}.ctrl:hover{color:#fff;transform:translateY(-1px)}.caption{color:#e7e8f5}.caption small{color:#85889f}
+.story-card,.spec-card{background:linear-gradient(145deg,rgba(255,255,255,.07),rgba(255,255,255,.025));border:1px solid rgba(255,255,255,.09);box-shadow:0 20px 54px rgba(0,0,0,.24);backdrop-filter:blur(20px)}.story-card b,.spec-card b{color:#fff}.story-card p,.spec-card p{color:#9a9db2}.spec-card .tag{background:rgba(152,114,255,.16);border:1px solid rgba(152,114,255,.18);color:#c9b8ff}.settings-phone{box-shadow:0 28px 70px rgba(0,0,0,.5),0 0 55px rgba(66,217,255,.08)}.settings-block{background:linear-gradient(145deg,rgba(24,28,44,.9),rgba(14,17,28,.82));box-shadow:inset 0 1px 0 rgba(255,255,255,.035)}.settings-done{box-shadow:0 12px 28px rgba(66,217,255,.2)}::selection{background:rgba(152,114,255,.4);color:#fff}
+/* ================= Interaction & Accessibility V4 ================= */
+.settings-preview-photo{cursor:crosshair;outline:none}.settings-preview-photo:focus-visible{box-shadow:0 0 0 2px #42d9ff,0 0 0 5px rgba(66,217,255,.18)}.settings-preview-photo .focus-dot{position:absolute;left:var(--focus-x,50%);top:var(--focus-y,50%);width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #42d9ff,0 0 12px #42d9ff;pointer-events:none;z-index:3}.settings-preview-photo .focus-dot:before,.settings-preview-photo .focus-dot:after{content:"";position:absolute;background:rgba(255,255,255,.7)}.settings-preview-photo .focus-dot:before{left:-7px;right:-7px;top:3px;height:1px}.settings-preview-photo .focus-dot:after{top:-7px;bottom:-7px;left:3px;width:1px}
+button:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:2px solid #42d9ff;outline-offset:3px}.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,14px);z-index:200;max-width:min(90vw,520px);padding:11px 16px;border-radius:12px;background:rgba(17,20,32,.94);border:1px solid rgba(255,255,255,.14);box-shadow:0 18px 50px rgba(0,0,0,.4);backdrop-filter:blur(20px);color:#fff;font-size:11px;line-height:1.5;opacity:0;pointer-events:none;transition:.25s}.toast.show{opacity:1;transform:translate(-50%,0)}.toast.error{border-color:rgba(255,107,138,.4);color:#ffd4dd}.toast.success{border-color:rgba(52,211,153,.4);color:#c9ffe9}.page-hidden .user-photo-layer.active,.page-hidden .user-photo-layer:before,.page-hidden .user-photo-layer:after,.page-hidden .scene-layer.active,.page-hidden .light-leak,.page-hidden .grain,.page-hidden .avatar-live,.page-hidden .settings-preview-photo:after{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){body:before,.page-head,.notice,.upload-lab,.showcase,.storyboard,.spec-grid{animation:none!important}}
+@media(max-width:900px){.desktop-frame{border-width:5px;border-radius:16px;padding:4px}.desktop-stage{padding:14px 18px}.stage-main{grid-template-columns:1fr;gap:0;padding:6px 2vw}.scene-aside{display:none}.lyric-current{font-size:clamp(22px,4.5vw,36px)}.scene-chip{width:70px;height:38px}.scene-chip.on{width:88px}.timeline-hint{display:none}.ambient-stage .stage-main{grid-template-columns:.7fr 1fr}.ambient-cover{width:22vw}.storyboard{grid-template-columns:1fr 1fr}}
+@media(max-width:620px){.page-head h1{font-size:clamp(24px,6.4vw,31px)}.desktop-frame{aspect-ratio:4/5;border-radius:20px}.desktop-stage{border-radius:15px;padding:12px}.stage-top{gap:7px}.track-head b{font-size:11px}.track-head span{font-size:8px}.mode-switch button{padding:6px 8px;font-size:8px}.top-actions .round-btn:not(:last-child){display:none}.stage-main{padding:8px 2px}.lyric-prev,.lyric-next{font-size:10px}.lyric-current{font-size:22px}.lyric-translation{font-size:11px}.lyric-eyebrow{font-size:8px;margin-bottom:10px}.lyric-context{display:none}.scene-timeline{gap:5px;overflow:hidden}.scene-chip{width:54px;height:30px}.scene-chip.on{width:66px}.scene-chip span{font-size:6px}.controls{gap:10px}.ctrl{width:26px;height:26px}.ctrl.play{width:40px;height:40px}.volume{display:none}.ambient-stage .stage-main{grid-template-columns:1fr}.ambient-visual{display:none}.storyboard{grid-template-columns:1fr}.grid{gap:18px}}
+@media(prefers-reduced-motion:reduce){.scene-layer.active,.user-photo-layer.active,.user-photo-layer:before,.user-photo-layer:after,.light-leak,.grain,.ambient-cover,.ambient-orbit,.live-badge i,.avatar-live,.preset-visual{animation:none!important}.scene-layer,.user-photo-layer{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="page-head">
+    <div><h1>歌词详情 · 会呼吸的动态背景</h1><p>唯一歌词权威稿：把任何照片变成“活”的背景，持续推镜、左右漫游、光晕流动与粒子漂浮；支持本地上传、焦点调整、运动参数与动态头像，并统一承载歌词四态和跨端能力。默认进入「动态照片」模式，「时光机」按播放时间切换场景。</p></div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="version"><i></i>VISUAL V4.1 · 唯一歌词权威稿</span><a class="demo-link" href="assets/living-background-demo.webm" target="_blank" rel="noopener">观看 9 秒动态演示</a></div>
+  </header>
+  <div class="notice"><b>关键变化：</b>背景默认持续运动，即使暂停歌曲也不会停下来；用户可随时关闭动态。图片先在设备本地压缩与预览，登录后可选择同步到云端，并可随时删除。无网络、弱网、省电模式或系统“减少动态效果”时，自动降级为静态帧，不阻断歌词与播放。</div>
+
+  <div class="section-title">00 · 自定义动态背景实验室</div>
+  <div class="upload-lab">
+    <section class="lab-card">
+      <div class="lab-head"><b>上传你的照片</b><span class="lab-pill">本地压缩 · 云同步可选</span></div>
+      <label class="upload-drop" id="uploadDrop">
+        <input type="file" id="photoInput" accept="image/*" hidden>
+        <span class="upload-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></span>
+        <b>选择一张喜欢的图片</b>
+        <span>点击上传，或把图片拖到这里</span>
+        <small>JPG / PNG / WebP · 建议横图 · 自动压缩</small>
+      </label>
+      <div class="sample-row"><span>试试示例</span><button class="sample on" data-sample="assets/scene-coast.jpg" title="海岸"><img src="assets/scene-coast.jpg" alt="海岸"></button><button class="sample" data-sample="assets/scene-stars.jpg" title="星野"><img src="assets/scene-stars.jpg" alt="星野"></button><button class="sample" data-sample="assets/scene-ocean.jpg" title="深海"><img src="assets/scene-ocean.jpg" alt="深海"></button><button class="sample" data-sample="assets/scene-sunrise.jpg" title="日出"><img src="assets/scene-sunrise.jpg" alt="日出"></button><button class="text-btn" id="resetPhoto">恢复默认</button></div>
+      <div class="current-file" id="currentFile">当前：海岸黄昏 · scene-coast.jpg</div>
+    </section>
+    <section class="lab-card">
+      <div class="lab-head"><b>选择运动方式</b><span>同一张图，不同生命感</span></div>
+      <div class="motion-presets">
+        <button class="preset on" data-preset="breathe"><span class="preset-visual breathe"></span><b>呼吸推近</b><small>自然舒缓</small></button>
+        <button class="preset" data-preset="drift"><span class="preset-visual drift"></span><b>左右漫游</b><small>镜头漂移</small></button>
+        <button class="preset" data-preset="parallax"><span class="preset-visual parallax"></span><b>视差漂移</b><small>前后分层</small></button>
+        <button class="preset" data-preset="orbit"><span class="preset-visual orbit"></span><b>轻微环绕</b><small>更有活力</small></button>
+      </div>
+      <div class="lab-slider"><div class="slider-label"><span>运动强度</span><b id="intensityValue">60%</b></div><input class="lab-range" id="intensityRange" type="range" min="10" max="100" value="60" aria-label="运动强度"></div>
+      <div class="lab-slider"><div class="slider-label"><span>运动速度</span><b id="speedValue">1.0×</b></div><input class="lab-range" id="speedRange" type="range" min="50" max="180" value="100" aria-label="运动速度"></div>
+    </section>
+    <section class="lab-card">
+      <div class="lab-head"><b>实时联动</b><span>背景与头像同步</span></div>
+      <div class="avatar-preview-row"><div class="avatar-live" id="avatarLive"></div><div class="fill"><b>动态头像预览</b><p>同一张照片自动生成缓慢呼吸的圆形动态头像。</p></div><label class="toggle"><input id="avatarToggle" type="checkbox" checked aria-label="显示动态头像"><span></span></label></div>
+      <div class="lab-switches">
+        <div class="lab-switch-row"><span>光晕流动</span><label class="toggle"><input id="lightToggle" type="checkbox" checked aria-label="光晕流动"><span></span></label></div>
+        <div class="lab-switch-row"><span>粒子漂浮</span><label class="toggle"><input id="particleToggle" type="checkbox" checked aria-label="粒子漂浮"><span></span></label></div>
+        <div class="lab-switch-row"><span>背景持续运动</span><label class="toggle"><input id="motionToggle" type="checkbox" checked aria-label="背景持续运动"><span></span></label></div>
+      </div>
+      <div class="lab-note">暂停歌曲时，背景仍会继续缓慢运动；关闭“背景持续运动”即可冻结画面。</div>
+    </section>
+  </div>
+
+  <div class="section-title">01 · 桌面 Web：时光机模式（按播放时间切换）</div>
+  <div class="showcase">
+    <div class="desktop-frame">
+      <div class="dynamic-stage desktop-stage" id="desktopTM" data-mode="timemachine">
+        <div class="user-photo-layer active" style="background-image:url('assets/scene-coast.jpg')"></div>
+        <div class="scene-layer s0" style="background-image:url('assets/scene-coast.jpg')"></div>
+        <div class="scene-layer s1" style="background-image:url('assets/scene-stars.jpg')"></div>
+        <div class="scene-layer s2" style="background-image:url('assets/scene-ocean.jpg')"></div>
+        <div class="scene-layer s3" style="background-image:url('assets/scene-sunrise.jpg')"></div>
+        <div class="stage-shade"></div><div class="light-leak"></div><canvas class="particles"></canvas><div class="grain"></div>
+        <header class="stage-top">
+          <button class="round-btn" aria-label="收起"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
+          <div class="track-head"><b>Infinity</b><span>Jaymes Young · Feel Something</span></div>
+          <span class="live-badge"><i></i>LIVE BACKGROUND</span>
+          <div class="mode-switch"><button class="on" data-mode="timemachine">时光机</button><button data-mode="ambient">动态氛围</button></div>
+          <div class="top-actions">
+            <button class="round-btn" data-open-upload aria-label="上传背景图片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></button>
+            <button class="round-btn" aria-label="场景列表"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8 4v5"/></svg></button>
+            <button class="round-btn" aria-label="更多"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+            <button class="round-btn" aria-label="背景设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="#11131d"/><circle cx="15" cy="17" r="3" fill="#11131d"/></svg></button>
+          </div>
+        </header>
+        <main class="stage-main">
+          <section class="lyric-stack">
+            <div class="lyric-eyebrow"><span class="line"></span>SCENE 01 · 海岸黄昏</div>
+            <p class="lyric-prev">'Cause I love you for infinity</p>
+            <h2 class="lyric-current"><span class="en">I love you for infinity</span></h2>
+            <p class="lyric-translation">我爱你无穷无尽</p>
+            <p class="lyric-next">Meet me at the bottom of the ocean</p>
+            <div class="lyric-context"><span>背景随歌词进度推进</span><span class="dot"></span><span>下一幕 00:58 · 星野</span></div>
+          </section>
+          <aside class="scene-aside">
+            <div class="scene-count"><b>01</b> / 04</div>
+            <div class="scene-rail"><button class="scene-dot on" data-scene="0" aria-label="跳转到场景 1：海岸黄昏"></button><button class="scene-dot" data-scene="1" aria-label="跳转到场景 2：星野"></button><button class="scene-dot" data-scene="2" aria-label="跳转到场景 3：深海"></button><button class="scene-dot" data-scene="3" aria-label="跳转到场景 4：日出"></button></div>
+            <div class="scene-name"><b>海岸黄昏</b>00:00 — 00:58</div>
+          </aside>
+        </main>
+        <footer class="stage-bottom">
+          <div class="scene-timeline">
+            <button class="scene-chip on" data-scene="0"><img src="assets/scene-coast.jpg" alt=""><span>00:00 海岸</span></button>
+            <button class="scene-chip" data-scene="1"><img src="assets/scene-stars.jpg" alt=""><span>00:58 星野</span></button>
+            <button class="scene-chip" data-scene="2"><img src="assets/scene-ocean.jpg" alt=""><span>01:45 深海</span></button>
+            <button class="scene-chip" data-scene="3"><img src="assets/scene-sunrise.jpg" alt=""><span>02:40 日出</span></button>
+            <span class="timeline-hint">点击场景可跳转 · 背景与播放进度同步</span>
+          </div>
+          <div class="seek-row"><span>02:01</span><div class="seekbar" role="slider" aria-label="播放进度"><i></i></div><span>03:57</span></div>
+          <div class="controls controls-grid">
+            <div class="control-left"><button class="ctrl" aria-label="播放模式"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 2v6h-6M3 12a9 9 0 0 1 15-6.7L21 8M3 12v6h6"/></svg></button><button class="ctrl" aria-label="收藏"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11Z"/></svg></button><span class="quality">Hi-Res</span></div>
+            <div style="display:flex;align-items:center;gap:18px"><button class="ctrl" aria-label="上一首"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM19 5v14l-9-7z"/></svg></button><button class="ctrl play" aria-label="暂停"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button><button class="ctrl" aria-label="下一首"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 5h2v14h-2zM5 5v14l9-7z"/></svg></button></div>
+            <div class="control-right"><div class="volume"><i></i></div><button class="ctrl" aria-label="播放队列"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button><button class="ctrl" aria-label="全屏"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button></div>
+          </div>
+        </footer>
+      </div>
+    </div>
+    <div class="caption">桌面 Web · 时光机模式<small>全屏动态场景 + 歌词叙事 + 四幕时间轴；黑胶不再是主视觉。</small></div>
+  </div>
+
+  <div class="section-title">02 · 桌面 Web：动态氛围模式（轻量替代）</div>
+  <div class="showcase">
+    <div class="desktop-frame">
+      <div class="dynamic-stage desktop-stage ambient-stage" id="desktopAmbient" data-mode="ambient">
+        <div class="user-photo-layer active" style="background-image:url('assets/scene-coast.jpg')"></div><div class="scene-layer s0" style="background-image:url('assets/scene-coast.jpg')"></div><div class="scene-layer s1" style="background-image:url('assets/scene-stars.jpg')"></div><div class="scene-layer s2" style="background-image:url('assets/scene-ocean.jpg')"></div><div class="scene-layer s3" style="background-image:url('assets/scene-sunrise.jpg')"></div>
+        <div class="stage-shade"></div><div class="light-leak"></div><canvas class="particles"></canvas><div class="grain"></div>
+        <header class="stage-top">
+          <button class="round-btn" aria-label="收起"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
+          <div class="track-head"><b>Infinity</b><span>Jaymes Young · Feel Something</span></div>
+          <span class="live-badge"><i></i>AMBIENT MOTION</span>
+          <div class="mode-switch"><button data-mode="timemachine">时光机</button><button class="on" data-mode="ambient">动态氛围</button></div>
+          <div class="top-actions"><button class="round-btn" data-open-upload aria-label="上传背景图片"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></button><button class="round-btn" aria-label="更多"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button><button class="round-btn" aria-label="背景设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="#11131d"/><circle cx="15" cy="17" r="3" fill="#11131d"/></svg></button></div>
+        </header>
+        <main class="stage-main">
+          <section class="ambient-visual"><div class="ambient-orbit"></div><div class="ambient-cover"></div></section>
+          <section class="lyric-stack">
+            <div class="lyric-eyebrow"><span class="line"></span>AMBIENT · 海岸黄昏</div>
+            <p class="lyric-prev">'Cause I love you for infinity</p>
+            <h2 class="lyric-current"><span class="en">I love you for infinity</span></h2>
+            <p class="lyric-translation">我爱你无穷无尽</p>
+            <p class="lyric-next">Meet me at the bottom of the ocean</p>
+            <div class="lyric-context"><span>轻量动态背景</span><span class="dot"></span><span>封面与光晕持续缓慢运动</span></div>
+          </section>
+        </main>
+        <footer class="stage-bottom">
+          <div class="seek-row"><span>02:01</span><div class="seekbar" role="slider" aria-label="播放进度"><i></i></div><span>03:57</span></div>
+          <div class="controls controls-grid">
+            <div class="control-left"><button class="ctrl" aria-label="播放模式"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 2v6h-6M3 12a9 9 0 0 1 15-6.7L21 8M3 12v6h6"/></svg></button><button class="ctrl" aria-label="收藏"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11Z"/></svg></button><span class="quality">Hi-Res</span></div>
+            <div style="display:flex;align-items:center;gap:18px"><button class="ctrl" aria-label="上一首"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM19 5v14l-9-7z"/></svg></button><button class="ctrl play" aria-label="暂停"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button><button class="ctrl" aria-label="下一首"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 5h2v14h-2zM5 5v14l9-7z"/></svg></button></div>
+            <div class="control-right"><div class="volume"><i></i></div><button class="ctrl" aria-label="播放队列"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button><button class="ctrl" aria-label="全屏"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button></div>
+          </div>
+        </footer>
+      </div>
+    </div>
+    <div class="caption">桌面 Web · 动态氛围模式<small>保留封面识别，但背景、光晕与粒子始终在动；适合低性能设备。</small></div>
+  </div>
+
+  <div class="section-title">03 · 移动端：时光机模式</div>
+  <div class="grid">
+    <div>
+      <div class="phone dark"><div class="notch"></div><div class="screen">
+        <div class="dynamic-stage mobile-dynamic" id="mobileTM" data-mode="timemachine">
+          <div class="user-photo-layer active" style="background-image:url('assets/scene-coast.jpg')"></div><div class="scene-layer s0" style="background-image:url('assets/scene-coast.jpg')"></div><div class="scene-layer s1" style="background-image:url('assets/scene-stars.jpg')"></div><div class="scene-layer s2" style="background-image:url('assets/scene-ocean.jpg')"></div><div class="scene-layer s3" style="background-image:url('assets/scene-sunrise.jpg')"></div>
+          <div class="stage-shade"></div><div class="light-leak"></div><canvas class="particles"></canvas><div class="grain"></div>
+          <header class="m-dyn-top"><button class="round-btn" aria-label="返回"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg></button><div class="m-dyn-title"><b>Infinity</b><span>Jaymes Young · Feel Something</span></div><button class="round-btn" aria-label="更多"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></header>
+          <div class="m-dyn-mode"><div class="mode-switch"><button class="on">时光机</button><button>动态氛围</button></div></div>
+          <main class="m-lyrics-area"><p class="m-lyric-prev">'Cause I love you for infinity</p><h2 class="m-lyric-current">I love you for infinity<small>我爱你无穷无尽</small></h2><p class="m-lyric-next">Meet me at the bottom of the ocean</p><div class="m-scene-info"><i></i><span>场景 01 / 04 · 海岸黄昏</span></div></main>
+          <footer class="m-dyn-bottom"><div class="m-scene-strip"><button class="m-scene-chip on" data-scene="0" aria-label="跳转到场景 1：海岸黄昏"><img src="assets/scene-coast.jpg" alt="海岸黄昏"></button><button class="m-scene-chip" data-scene="1" aria-label="跳转到场景 2：星野"><img src="assets/scene-stars.jpg" alt="星野"></button><button class="m-scene-chip" data-scene="2" aria-label="跳转到场景 3：深海"><img src="assets/scene-ocean.jpg" alt="深海"></button><button class="m-scene-chip" data-scene="3" aria-label="跳转到场景 4：日出"><img src="assets/scene-sunrise.jpg" alt="日出"></button></div><div class="m-seek"><span>02:01</span><div class="seekbar"><i></i></div><span>03:57</span></div><div class="m-controls"><button class="ctrl" aria-label="播放模式"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 2v6h-6M3 12a9 9 0 0 1 15-6.7L21 8M3 12v6h6"/></svg></button><button class="ctrl" aria-label="收藏"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11Z"/></svg></button><button class="ctrl" aria-label="上一首"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM19 5v14l-9-7z"/></svg></button><button class="ctrl play" aria-label="暂停"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button><button class="ctrl" aria-label="下一首"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 5h2v14h-2zM5 5v14l9-7z"/></svg></button><button class="ctrl" aria-label="播放队列"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button></div></footer>
+        </div>
+      </div></div>
+      <div class="ph-label">移动端 · 时光机动态背景</div><div class="ph-note">场景缩略条代替黑胶；当前句始终是视觉中心。</div>
+    </div>
+    <div>
+      <div class="phone dark settings-phone"><div class="notch"></div><div class="screen">
+        <div class="settings-bg"></div>
+        <div class="settings-content">
+          <header class="settings-head"><button class="round-btn" aria-label="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button><b>动态背景 · 模式设置</b><button class="round-btn" aria-label="完成"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m20 6-11 11-5-5"/></svg></button></header>
+          <div class="settings-scroll">
+            <section class="settings-preview">
+              <div class="settings-preview-photo" id="settingsPreviewPhoto" role="button" tabindex="0" aria-label="背景焦点预览，点击或方向键设置焦点，双击重置"><span class="focus-dot"></span></div>
+              <div class="settings-preview-copy"><span>当前背景 · 点击图片设焦点</span><b id="settingsPhotoName">海岸黄昏</b><small id="settingsPhotoState">动态照片 · 持续运动</small></div>
+              <button class="settings-change" data-open-upload>更换</button>
+            </section>
+            <section class="settings-block">
+              <div class="settings-block-head"><b>背景模式</b><span>决定画面如何变化</span></div>
+              <div class="settings-modes">
+                <button class="settings-mode on" data-settings-mode="photo"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m4 18 5-5 4 4 3-3 4 4"/></svg></i><b>动态照片</b><small>上传图片持续运动</small></button>
+                <button class="settings-mode" data-settings-mode="timemachine"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></i><b>时光机</b><small>随歌曲切换场景</small></button>
+                <button class="settings-mode" data-settings-mode="static"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 8h8v8H8z"/></svg></i><b>静态封面</b><small>关闭所有动态</small></button>
+              </div>
+            </section>
+            <section class="settings-block">
+              <div class="settings-block-head"><b>运动方式</b><span id="settingsMotionName">呼吸推近</span></div>
+              <div class="settings-motions">
+                <button class="settings-motion on" data-settings-preset="breathe"><span class="motion-glyph">↗</span><b>呼吸</b></button>
+                <button class="settings-motion" data-settings-preset="drift"><span class="motion-glyph">↔</span><b>漫游</b></button>
+                <button class="settings-motion" data-settings-preset="parallax"><span class="motion-glyph">◈</span><b>视差</b></button>
+                <button class="settings-motion" data-settings-preset="orbit"><span class="motion-glyph">↻</span><b>环绕</b></button>
+              </div>
+              <div class="settings-slider"><div class="slider-label"><span>运动强度</span><b id="settingsIntensityValue">60%</b></div><input class="settings-range" id="settingsIntensityRange" type="range" min="10" max="100" value="60" aria-label="设置运动强度"></div>
+              <div class="settings-speed"><span>运动速度</span><div class="segmented"><button data-settings-speed="0.65">慢</button><button class="on" data-settings-speed="1">标准</button><button data-settings-speed="1.4">快</button></div></div>
+            </section>
+            <section class="settings-block">
+              <div class="settings-block-head"><b>画面效果</b><span>即时预览</span></div>
+              <div class="settings-toggle-grid">
+                <label class="settings-toggle-item">光晕流动<span class="s-toggle"><input id="settingsLightToggle" type="checkbox" checked aria-label="设置光晕流动"><span></span></span></label>
+                <label class="settings-toggle-item">粒子漂浮<span class="s-toggle"><input id="settingsParticleToggle" type="checkbox" checked aria-label="设置粒子漂浮"><span></span></span></label>
+                <label class="settings-toggle-item">动态头像<span class="s-toggle"><input id="settingsAvatarToggle" type="checkbox" checked aria-label="设置动态头像"><span></span></span></label>
+                <label class="settings-toggle-item">暂停仍运动<span class="s-toggle"><input id="settingsContinueToggle" type="checkbox" checked aria-label="暂停歌曲仍继续运动"><span></span></span></label>
+              </div>
+            </section>
+            <section class="settings-block">
+              <div class="settings-block-head"><b>播放与省电</b><span>自动降级不影响歌词</span></div>
+              <div class="settings-toggle-grid">
+                <label class="settings-toggle-item">仅 Wi-Fi 预加载<span class="s-toggle"><input id="settingsWifiToggle" type="checkbox" checked aria-label="仅 Wi-Fi 预加载"><span></span></span></label>
+                <label class="settings-toggle-item">省电自动降级<span class="s-toggle"><input id="settingsBatteryToggle" type="checkbox" checked aria-label="省电自动降级"><span></span></span></label>
+                <label class="settings-toggle-item">跟随系统减弱动态<span class="s-toggle"><input id="settingsReducedToggle" type="checkbox" checked aria-label="跟随系统减弱动态"><span></span></span></label>
+                <label class="settings-toggle-item">加载失败保留歌词<span class="s-toggle"><input id="settingsFallbackToggle" type="checkbox" checked aria-label="加载失败保留歌词"><span></span></span></label>
+              </div>
+            </section>
+          </div>
+          <div class="settings-footer"><button class="settings-done">完成</button></div>
+        </div>
+      </div></div>
+      <div class="ph-label">动态背景 · 模式设置</div><div class="ph-note">背景来源、运动方式、效果与省电策略集中管理；上传照片即时预览。</div>
+    </div>
+  </div>
+
+  <div class="section-title">04 · 四幕场景故事板</div>
+  <div class="storyboard">
+    <article class="story-card"><div class="img" style="background-image:url('assets/scene-coast.jpg')"><span class="time">00:00 — 00:58</span></div><div class="body"><b>01 · 海岸黄昏</b><p>主歌开场。低机位缓推、海面反光与远处飞鸟，建立“相遇”的情绪。</p></div></article>
+    <article class="story-card"><div class="img" style="background-image:url('assets/scene-stars.jpg')"><span class="time">00:58 — 01:45</span></div><div class="body"><b>02 · 星野</b><p>副歌推进。星轨与流星向上流动，背景亮度随唱段轻微提升。</p></div></article>
+    <article class="story-card"><div class="img" style="background-image:url('assets/scene-ocean.jpg')"><span class="time">01:45 — 02:40</span></div><div class="body"><b>03 · 深海</b><p>桥段下沉。粒子变为气泡，镜头缓慢下潜，歌词区域保持高对比。</p></div></article>
+    <article class="story-card"><div class="img" style="background-image:url('assets/scene-sunrise.jpg')"><span class="time">02:40 — 03:57</span></div><div class="body"><b>04 · 日出</b><p>尾段释放。云层与暖光逐渐展开，最后停留在柔和日出画面。</p></div></article>
+  </div>
+
+  <div class="section-title">05 · 实现与验收约束</div>
+  <div class="spec-grid">
+    <article class="spec-card"><span class="tag">P0</span><b>用户图片上传</b><p>本地压缩、焦点调整与即时应用；登录后可同步云端并随时删除。限制 15MB，兼容横竖图与常见格式，失败时保留当前背景。</p></article>
+    <article class="spec-card"><span class="tag">P0</span><b>账号与云同步</b><p>完整产品必须登录；偏好、背景图片与播放记录同步云端。同步中、离线与失败状态清晰可见，本地数据不丢失。</p></article>
+    <article class="spec-card"><span class="tag">P0</span><b>混合音源与本地音乐</b><p>自有曲库、第三方 API 与本地音乐统一进入 Track 模型；本地导入具备进度、失败与删除反馈。</p></article>
+    <article class="spec-card"><span class="tag">P0</span><b>旧设置迁移</b><p>将 stageScene、motionTier、stageAnimSpeed、stageBgDataUrl 映射到新模式；迁移失败保留旧数据并可回滚。</p></article>
+    <article class="spec-card"><span class="tag">P0</span><b>歌词四态</b><p>loading / ready / empty / error 全端一致；歌词失败不阻断音频，空歌词不声称是纯音乐。</p></article>
+    <article class="spec-card"><span class="tag">P0</span><b>系统歌词四路径</b><p>页面浮窗、PiP、Android 跨应用、通知与锁屏分开授权与降级，不合并成一个开关。</p></article>
+    <article class="spec-card"><span class="tag">P1</span><b>海报与设置归属</b><p>海报三模板与本地 PNG 导出；舞台外观归主题，歌词能力归歌词，音质输出归播放。</p></article>
+    <article class="spec-card"><span class="tag">P0</span><b>持续动态与手动控制</b><p>歌词页显示期间背景始终缓慢运动，暂停歌曲不冻结背景；提供动态开关、强度、速度与运动方式。</p></article>
+    <article class="spec-card"><span class="tag">P0</span><b>背景状态机</b><p>idle / loading / ready / buffering / failed / fallback。场景加载不阻断音频与歌词。</p></article>
+    <article class="spec-card"><span class="tag">P0</span><b>时间同步</b><p>时光机场景由播放时间驱动，seek 后立即切换；动态照片独立持续运动，暂停歌曲不冻结，除非用户关闭动态。</p></article>
+    <article class="spec-card"><span class="tag">P0</span><b>性能与降级</b><p>优先视频；无视频源时用场景帧 + CSS/Canvas 轻量动画。省电、后台、弱网自动降级。</p></article>
+    <article class="spec-card"><span class="tag">P1</span><b>可访问性</b><p>遵循 prefers-reduced-motion；动态背景不承载唯一信息；歌词对比度始终满足阅读。</p></article>
+    <article class="spec-card"><span class="tag">P1</span><b>流量与存储</b><p>默认仅 Wi-Fi 预加载；场景缓存与音频下载分开计量，可单独清理。</p></article>
+    <article class="spec-card"><span class="tag">P1</span><b>交互一致性</b><p>桌面与移动端共用模式、场景顺序与进度映射；移动端使用缩略条，桌面使用时间轴。</p></article>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+(function(){
+  const stages=[...document.querySelectorAll('.dynamic-stage')];
+  const sceneNames=['海岸黄昏','星野','深海','日出'];
+  const sceneStarts=[0,58,105,160];
+  const sceneEnds=[58,105,160,237];
+  const total=237;
+  const defaultImage='assets/scene-coast.jpg';
+  const defaultName='海岸黄昏 · scene-coast.jpg';
+  const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let playing=true;
+  let motionEnabled=!reduceMotion;
+  let elapsed=121;
+  let lastTs=0;
+  let customMode=true;
+  let currentImage=defaultImage;
+  let currentName=defaultName;
+  let preset='breathe';
+  let intensity=.6;
+  let speed=1;
+  let particlesEnabled=true;
+  let lightEnabled=true;
+  let avatarEnabled=true;
+  let settingsMode='photo';
+  let continueWhenPaused=true;
+  let wifiOnly=true;
+  let batterySaver=true;
+  let followReduced=true;
+  let fallbackProtected=true;
+  let focusX=50;
+  let focusY=50;
+  let toastTimer=0;
+  const MAX_FILE_SIZE=15*1024*1024;
+  const presetNames={breathe:'呼吸推近',drift:'左右漫游',parallax:'视差漂移',orbit:'轻微环绕'};
+  const $=id=>document.getElementById(id);
+
+  function fmt(s){s=Math.max(0,Math.floor(s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+  function sceneAt(t){if(t<58)return 0;if(t<105)return 1;if(t<160)return 2;return 3}
+  function showToast(message,type){
+    const el=$('toast'); if(!el)return;
+    el.textContent=message; el.className='toast show '+(type||'');
+    clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.className='toast',2600);
+  }
+  function applyFocus(){
+    const pos=focusX+'% '+focusY+'%';
+    stages.forEach(stage=>{const layer=stage.querySelector('.user-photo-layer');if(layer)layer.style.backgroundPosition=pos});
+    if($('avatarLive'))$('avatarLive').style.backgroundPosition=pos;
+    if($('settingsPreviewPhoto')){
+      $('settingsPreviewPhoto').style.backgroundPosition=pos;
+      $('settingsPreviewPhoto').style.setProperty('--focus-x',focusX+'%');
+      $('settingsPreviewPhoto').style.setProperty('--focus-y',focusY+'%');
+    }
+  }
+
+  function motionValues(){
+    const a=intensity;
+    if(preset==='drift')return{zf:1.08+a*.04,zt:1.08+a*.04,pfx:(-1.8*a)+'%',pfy:(.35*a)+'%',ptx:(1.8*a)+'%',pty:(-.35*a)+'%',rf:'0deg',rt:'0deg'};
+    if(preset==='parallax')return{zf:1.06+a*.03,zt:1.12+a*.05,pfx:(-1.1*a)+'%',pfy:(.45*a)+'%',ptx:(1.1*a)+'%',pty:(-.45*a)+'%',rf:'-.15deg',rt:'.15deg'};
+    if(preset==='orbit')return{zf:1.05+a*.03,zt:1.11+a*.05,pfx:(-.45*a)+'%',pfy:'0%',ptx:(.45*a)+'%',pty:'0%',rf:(-.55*a)+'deg',rt:(.55*a)+'deg'};
+    return{zf:1.02+a*.03,zt:1.08+a*.10,pfx:'0%',pfy:'0%',ptx:'0%',pty:(-.45*a)+'%',rf:'0deg',rt:'0deg'};
+  }
+  function effectiveMotion(){return motionEnabled&&(playing||continueWhenPaused)&&!document.hidden}
+  function applyMotion(){
+    const v=motionValues();
+    const moving=effectiveMotion();
+    stages.forEach(stage=>{
+      stage.style.setProperty('--zoom-from',v.zf);
+      stage.style.setProperty('--zoom-to',v.zt);
+      stage.style.setProperty('--pan-from-x',v.pfx);
+      stage.style.setProperty('--pan-from-y',v.pfy);
+      stage.style.setProperty('--pan-to-x',v.ptx);
+      stage.style.setProperty('--pan-to-y',v.pty);
+      stage.style.setProperty('--rot-from',v.rf);
+      stage.style.setProperty('--rot-to',v.rt);
+      stage.style.setProperty('--motion-duration',(20/speed)+'s');
+      stage.classList.toggle('motion-off',!moving);
+      stage.classList.toggle('no-particles',!particlesEnabled);
+      stage.classList.toggle('no-light',!lightEnabled);
+    });
+    if($('avatarLive')){
+      $('avatarLive').style.animationDuration=(9/speed)+'s';
+      $('avatarLive').style.animationPlayState=(moving&&avatarEnabled)?'running':'paused';
+      $('avatarLive').style.opacity=avatarEnabled?'1':'.22';
+      $('avatarLive').style.filter=avatarEnabled?'none':'grayscale(1)';
+    }
+  }
+
+  function renderStage(stage,idx){
+    const user=stage.querySelector('.user-photo-layer');
+    if(customMode){
+      if(user)user.classList.add('active');
+      stage.querySelectorAll('.scene-layer').forEach(el=>el.classList.remove('active'));
+      stage.querySelectorAll('[data-scene]').forEach(el=>el.classList.remove('on'));
+      const moving=effectiveMotion();
+      const eyebrow=stage.querySelector('.lyric-eyebrow');
+      if(eyebrow)eyebrow.innerHTML='<span class="line"></span>'+(moving?'LIVE PHOTO · 动态照片':'STILL PHOTO · 静态照片');
+      const aside=stage.querySelector('.scene-count');
+      if(aside)aside.innerHTML='<b>'+(moving?'LIVE':'STILL')+'</b> / 01';
+      const name=stage.querySelector('.scene-name');
+      if(name)name.innerHTML='<b>自定义背景</b>'+(moving?'持续运动':'动态已关闭');
+      const mInfo=stage.querySelector('.m-scene-info span');
+      if(mInfo)mInfo.textContent=moving?'动态照片 · 持续运动':'静态照片 · 动态已关闭';
+      const ctx=stage.querySelector('.lyric-context');
+      if(ctx)ctx.innerHTML='<span>'+(moving?'照片持续缓慢运动':'当前为静态照片')+'</span><span class="dot"></span><span>'+(moving?'暂停歌曲不冻结背景':'可在设置中重新开启动态')+'</span>';
+      return;
+    }
+    if(user)user.classList.remove('active');
+    stage.querySelectorAll('.scene-layer').forEach((el,i)=>el.classList.toggle('active',i===idx));
+    stage.querySelectorAll('[data-scene]').forEach(el=>el.classList.toggle('on',Number(el.dataset.scene)===idx));
+    const eyebrow=stage.querySelector('.lyric-eyebrow');
+    if(eyebrow)eyebrow.innerHTML='<span class="line"></span>SCENE 0'+(idx+1)+' · '+sceneNames[idx];
+    const aside=stage.querySelector('.scene-count');
+    if(aside)aside.innerHTML='<b>0'+(idx+1)+'</b> / 04';
+    const name=stage.querySelector('.scene-name');
+    if(name)name.innerHTML='<b>'+sceneNames[idx]+'</b>'+fmt(sceneStarts[idx])+' — '+fmt(sceneEnds[idx]);
+    const mInfo=stage.querySelector('.m-scene-info span');
+    if(mInfo)mInfo.textContent='场景 0'+(idx+1)+' / 04 · '+sceneNames[idx];
+    const ctx=stage.querySelector('.lyric-context');
+    if(ctx)ctx.innerHTML='<span>背景随歌词进度推进</span><span class="dot"></span><span>'+(idx<3?'下一幕 '+fmt(sceneStarts[idx+1])+' · '+sceneNames[idx+1]:'最后一幕 · 日出')+'</span>';
+  }
+
+  function updateProgress(){
+    const idx=sceneAt(elapsed);
+    const pct=(elapsed/total*100)+'%';
+    stages.forEach(stage=>{
+      renderStage(stage,idx);
+      stage.querySelectorAll('.seekbar i').forEach(el=>el.style.width=pct);
+      const times=stage.querySelectorAll('.seek-row > span, .m-seek > span');
+      if(times.length>=2){times[0].textContent=fmt(elapsed);times[1].textContent=fmt(total)}
+      const seek=stage.querySelector('.seekbar');
+      if(seek){seek.setAttribute('aria-valuenow',Math.round(elapsed));seek.setAttribute('aria-valuetext',fmt(elapsed)+' / '+fmt(total))}
+    });
+  }
+
+  function applyImage(src,name,keepMode=false){
+    currentImage=src;
+    currentName=name||'自定义图片';
+    customMode=true;
+    if(!keepMode){
+      focusX=50;focusY=50;
+      settingsMode='photo';
+      if(!reduceMotion)motionEnabled=true;
+    }
+    stages.forEach(stage=>{
+      const layer=stage.querySelector('.user-photo-layer');
+      if(layer)layer.style.backgroundImage='url("'+src+'")';
+    });
+    if($('avatarLive'))$('avatarLive').style.backgroundImage='url("'+src+'")';
+    if($('settingsPreviewPhoto'))$('settingsPreviewPhoto').style.backgroundImage='url("'+src+'")';
+    if($('currentFile'))$('currentFile').textContent='当前：'+currentName;
+    if($('settingsPhotoName'))$('settingsPhotoName').textContent=currentName.split(' · ')[0];
+    document.querySelectorAll('.sample').forEach(btn=>btn.classList.toggle('on',btn.dataset.sample===src));
+    updateProgress();
+    applyFocus();
+    syncControls();
+    saveState();
+  }
+
+  function saveState(){
+    try{
+      localStorage.setItem('musicHoloLivingBg',JSON.stringify({
+        image:currentImage.startsWith('data:')?currentImage:null,
+        name:currentName,preset,intensity,speed,particlesEnabled,lightEnabled,motionEnabled,avatarEnabled,
+        settingsMode,continueWhenPaused,wifiOnly,batterySaver,followReduced,fallbackProtected,focusX,focusY
+      }));
+    }catch(e){}
+  }
+  function loadState(){
+    try{
+      const raw=localStorage.getItem('musicHoloLivingBg');
+      if(!raw)return;
+      const s=JSON.parse(raw);
+      if(s.preset)preset=s.preset;
+      if(typeof s.intensity==='number')intensity=s.intensity;
+      if(typeof s.speed==='number')speed=s.speed;
+      if(typeof s.particlesEnabled==='boolean')particlesEnabled=s.particlesEnabled;
+      if(typeof s.lightEnabled==='boolean')lightEnabled=s.lightEnabled;
+      if(typeof s.motionEnabled==='boolean'&&!reduceMotion)motionEnabled=s.motionEnabled;
+      if(typeof s.avatarEnabled==='boolean')avatarEnabled=s.avatarEnabled;
+      if(s.settingsMode)settingsMode=s.settingsMode;
+      if(typeof s.continueWhenPaused==='boolean')continueWhenPaused=s.continueWhenPaused;
+      if(typeof s.wifiOnly==='boolean')wifiOnly=s.wifiOnly;
+      if(typeof s.batterySaver==='boolean')batterySaver=s.batterySaver;
+      if(typeof s.followReduced==='boolean')followReduced=s.followReduced;
+      if(typeof s.fallbackProtected==='boolean')fallbackProtected=s.fallbackProtected;
+      if(typeof s.focusX==='number')focusX=Math.max(0,Math.min(100,s.focusX));
+      if(typeof s.focusY==='number')focusY=Math.max(0,Math.min(100,s.focusY));
+      if(settingsMode==='timemachine')customMode=false;
+      if(settingsMode==='static')motionEnabled=false;
+      if(s.image)applyImage(s.image,s.name||'上次上传的图片',true);
+      if(settingsMode==='timemachine')customMode=false;
+      if(settingsMode==='static'){customMode=true;motionEnabled=false}
+    }catch(e){}
+  }
+
+  function syncControls(){
+    document.querySelectorAll('.preset').forEach(btn=>{const on=btn.dataset.preset===preset;btn.classList.toggle('on',on);btn.setAttribute('aria-pressed',on)});
+    document.querySelectorAll('.sample').forEach(btn=>btn.setAttribute('aria-pressed',btn.classList.contains('on')));
+    $('intensityRange').value=Math.round(intensity*100);
+    $('intensityRange').setAttribute('aria-valuetext',Math.round(intensity*100)+'%');
+    $('intensityValue').textContent=Math.round(intensity*100)+'%';
+    $('speedRange').value=Math.round(speed*100);
+    $('speedRange').setAttribute('aria-valuetext',speed.toFixed(1)+' 倍');
+    $('speedValue').textContent=speed.toFixed(1)+'×';
+    $('particleToggle').checked=particlesEnabled;
+    $('lightToggle').checked=lightEnabled;
+    $('motionToggle').checked=motionEnabled;
+    $('avatarToggle').checked=avatarEnabled;
+    document.querySelectorAll('[data-settings-mode]').forEach(btn=>{const on=btn.dataset.settingsMode===settingsMode;btn.classList.toggle('on',on);btn.setAttribute('aria-pressed',on)});
+    document.querySelectorAll('[data-settings-preset]').forEach(btn=>{const on=btn.dataset.settingsPreset===preset;btn.classList.toggle('on',on);btn.setAttribute('aria-pressed',on)});
+    if($('settingsMotionName'))$('settingsMotionName').textContent=presetNames[preset];
+    if($('settingsIntensityRange'))$('settingsIntensityRange').value=Math.round(intensity*100);
+    if($('settingsIntensityRange'))$('settingsIntensityRange').setAttribute('aria-valuetext',Math.round(intensity*100)+'%');
+    if($('settingsIntensityValue'))$('settingsIntensityValue').textContent=Math.round(intensity*100)+'%';
+    document.querySelectorAll('[data-settings-speed]').forEach(btn=>{const on=Math.abs(Number(btn.dataset.settingsSpeed)-speed)<.01;btn.classList.toggle('on',on);btn.setAttribute('aria-pressed',on)});
+    if($('settingsLightToggle'))$('settingsLightToggle').checked=lightEnabled;
+    if($('settingsParticleToggle'))$('settingsParticleToggle').checked=particlesEnabled;
+    if($('settingsAvatarToggle'))$('settingsAvatarToggle').checked=avatarEnabled;
+    if($('settingsContinueToggle'))$('settingsContinueToggle').checked=continueWhenPaused;
+    if($('settingsWifiToggle'))$('settingsWifiToggle').checked=wifiOnly;
+    if($('settingsBatteryToggle'))$('settingsBatteryToggle').checked=batterySaver;
+    if($('settingsReducedToggle'))$('settingsReducedToggle').checked=followReduced;
+    if($('settingsFallbackToggle'))$('settingsFallbackToggle').checked=fallbackProtected;
+    if($('settingsPreviewPhoto'))$('settingsPreviewPhoto').style.backgroundImage='url("'+currentImage+'")';
+    if($('settingsPhotoName'))$('settingsPhotoName').textContent=currentName.split(' · ')[0];
+    if($('settingsPhotoState'))$('settingsPhotoState').textContent=settingsMode==='static'?'静态照片 · 动态已关闭':settingsMode==='timemachine'?'时光机 · 随歌曲切换':effectiveMotion()?'动态照片 · 持续运动':'动态照片 · 已暂停';
+    applyFocus();
+    applyMotion();
+  }
+
+  async function processFile(file){
+    if(!file)return;
+    if(file.size>MAX_FILE_SIZE){
+      $('currentFile').textContent='图片超过 15MB，请压缩后重试';
+      showToast('图片超过 15MB，请压缩后重试','error');
+      return;
+    }
+    const lower=file.name.toLowerCase();
+    if(lower.endsWith('.heic')||lower.endsWith('.heif')||/hei[cf]/.test(file.type)){
+      $('currentFile').textContent='暂不支持 HEIC / HEIF，请转换为 JPG 或 PNG';
+      showToast('暂不支持 HEIC / HEIF，请转换为 JPG 或 PNG','error');
+      return;
+    }
+    if(!file.type.startsWith('image/')){
+      $('currentFile').textContent='请选择 JPG、PNG 或 WebP 图片';
+      showToast('请选择 JPG、PNG 或 WebP 图片','error');
+      return;
+    }
+    let source;
+    try{
+      if(window.createImageBitmap){
+        source=await createImageBitmap(file,{imageOrientation:'from-image'});
+      }else{
+        const url=URL.createObjectURL(file);
+        try{
+          source=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=url});
+        }finally{URL.revokeObjectURL(url)}
+      }
+    }catch(e){
+      $('currentFile').textContent='图片读取失败，请换一张试试';
+      showToast('图片读取失败，请换一张试试','error');
+      return;
+    }
+    const sw=source.width||source.naturalWidth;
+    const sh=source.height||source.naturalHeight;
+    const max=1920;
+    const scale=Math.min(1,max/Math.max(sw,sh));
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.max(1,Math.round(sw*scale));
+    canvas.height=Math.max(1,Math.round(sh*scale));
+    const ctx=canvas.getContext('2d');
+    ctx.drawImage(source,0,0,canvas.width,canvas.height);
+    if(source.close)source.close();
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.9));
+    let data;
+    if(blob){
+      data=await new Promise(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.readAsDataURL(blob)});
+    }else{
+      data=canvas.toDataURL('image/jpeg',.9);
+    }
+    const sizeLabel=blob?Math.max(1,Math.round(blob.size/1024))+'KB':Math.max(1,Math.round(data.length/1024))+'KB';
+    applyImage(data,file.name+' · '+sw+'×'+sh+' · '+sizeLabel);
+    showToast('图片已应用，可点击预览调整焦点','success');
+  }
+
+  function tick(ts){
+    if(!lastTs)lastTs=ts;
+    const dt=Math.min((ts-lastTs)/1000,.1);
+    lastTs=ts;
+    if(playing){
+      elapsed+=dt;
+      if(elapsed>total)elapsed=0;
+      updateProgress();
+    }
+    requestAnimationFrame(tick);
+  }
+
+  document.querySelectorAll('.seekbar').forEach(bar=>{
+    bar.setAttribute('role','slider');bar.tabIndex=0;
+    bar.setAttribute('aria-label','播放进度');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax',total);
+    const seekFromEvent=e=>{const r=bar.getBoundingClientRect();elapsed=Math.max(0,Math.min(total,(e.clientX-r.left)/r.width*total));updateProgress()};
+    bar.addEventListener('click',seekFromEvent);
+    bar.addEventListener('keydown',e=>{
+      if(e.key==='ArrowLeft'||e.key==='ArrowDown')elapsed=Math.max(0,elapsed-5);
+      else if(e.key==='ArrowRight'||e.key==='ArrowUp')elapsed=Math.min(total,elapsed+5);
+      else if(e.key==='Home')elapsed=0;
+      else if(e.key==='End')elapsed=total;
+      else return;
+      e.preventDefault();updateProgress();
+    });
+  });
+  document.querySelectorAll('[data-scene]').forEach(btn=>btn.addEventListener('click',()=>{
+    customMode=false;
+    settingsMode='timemachine';
+    if(!reduceMotion)motionEnabled=true;
+    elapsed=sceneStarts[Number(btn.dataset.scene)]+2;
+    document.querySelectorAll('.sample').forEach(el=>el.classList.remove('on'));
+    updateProgress();
+    syncControls();
+    saveState();
+  }));
+  document.querySelectorAll('.ctrl.play').forEach(btn=>btn.addEventListener('click',()=>{
+    playing=!playing;
+    btn.innerHTML=playing?'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>':'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 3v18l15-9z"/></svg>';
+    btn.setAttribute('aria-label',playing?'暂停':'播放');
+    applyMotion();
+    syncControls();
+  }));
+  document.querySelectorAll('.preset').forEach(btn=>btn.addEventListener('click',()=>{
+    preset=btn.dataset.preset;
+    syncControls();saveState();
+  }));
+  $('intensityRange').addEventListener('input',e=>{
+    intensity=Number(e.target.value)/100;
+    syncControls();saveState();
+  });
+  $('speedRange').addEventListener('input',e=>{
+    speed=Number(e.target.value)/100;
+    syncControls();saveState();
+  });
+  $('particleToggle').addEventListener('change',e=>{particlesEnabled=e.target.checked;syncControls();saveState()});
+  $('lightToggle').addEventListener('change',e=>{lightEnabled=e.target.checked;syncControls();saveState()});
+  $('motionToggle').addEventListener('change',e=>{motionEnabled=e.target.checked;if(motionEnabled&&settingsMode==='static')settingsMode=customMode?'photo':'timemachine';syncControls();saveState()});
+  $('avatarToggle').addEventListener('change',e=>{avatarEnabled=e.target.checked;syncControls();saveState()});
+  document.querySelectorAll('[data-settings-mode]').forEach(btn=>btn.addEventListener('click',()=>{
+    settingsMode=btn.dataset.settingsMode;
+    if(settingsMode==='photo'){customMode=true;if(!reduceMotion)motionEnabled=true}
+    if(settingsMode==='timemachine'){customMode=false;if(!reduceMotion)motionEnabled=true}
+    if(settingsMode==='static'){customMode=true;motionEnabled=false}
+    updateProgress();syncControls();saveState();
+  }));
+  document.querySelectorAll('[data-settings-preset]').forEach(btn=>btn.addEventListener('click',()=>{
+    preset=btn.dataset.settingsPreset;
+    if(settingsMode==='static'){settingsMode='photo';customMode=true;if(!reduceMotion)motionEnabled=true}
+    syncControls();saveState();
+  }));
+  $('settingsIntensityRange').addEventListener('input',e=>{
+    intensity=Number(e.target.value)/100;
+    syncControls();saveState();
+  });
+  document.querySelectorAll('[data-settings-speed]').forEach(btn=>btn.addEventListener('click',()=>{
+    speed=Number(btn.dataset.settingsSpeed);
+    syncControls();saveState();
+  }));
+  $('settingsLightToggle').addEventListener('change',e=>{lightEnabled=e.target.checked;syncControls();saveState()});
+  $('settingsParticleToggle').addEventListener('change',e=>{particlesEnabled=e.target.checked;syncControls();saveState()});
+  $('settingsAvatarToggle').addEventListener('change',e=>{avatarEnabled=e.target.checked;syncControls();saveState()});
+  $('settingsContinueToggle').addEventListener('change',e=>{continueWhenPaused=e.target.checked;syncControls();saveState()});
+  $('settingsWifiToggle').addEventListener('change',e=>{wifiOnly=e.target.checked;saveState()});
+  $('settingsBatteryToggle').addEventListener('change',e=>{batterySaver=e.target.checked;saveState()});
+  $('settingsReducedToggle').addEventListener('change',e=>{followReduced=e.target.checked;saveState()});
+  $('settingsFallbackToggle').addEventListener('change',e=>{fallbackProtected=e.target.checked;saveState()});
+  document.querySelectorAll('.settings-done').forEach(btn=>btn.addEventListener('click',()=>{
+    document.querySelectorAll('.settings-phone').forEach(el=>el.animate([{transform:'translateY(0)'},{transform:'translateY(12px)'},{transform:'translateY(0)'}],{duration:260,easing:'ease-out'}));
+  }));
+  $('photoInput').addEventListener('change',e=>{processFile(e.target.files[0]);e.target.value=''});
+  document.querySelectorAll('[data-open-upload]').forEach(btn=>btn.addEventListener('click',()=>$('photoInput').click()));
+  const focusPreview=$('settingsPreviewPhoto');
+  function setFocusFromEvent(e){
+    const r=focusPreview.getBoundingClientRect();
+    focusX=Math.round(Math.max(0,Math.min(100,(e.clientX-r.left)/r.width*100)));
+    focusY=Math.round(Math.max(0,Math.min(100,(e.clientY-r.top)/r.height*100)));
+    applyFocus();saveState();
+  }
+  if(focusPreview){
+    focusPreview.addEventListener('click',setFocusFromEvent);
+    focusPreview.addEventListener('dblclick',()=>{focusX=50;focusY=50;applyFocus();saveState();showToast('焦点已重置')});
+    focusPreview.addEventListener('keydown',e=>{
+      const step=e.shiftKey?10:5;
+      if(e.key==='ArrowLeft')focusX=Math.max(0,focusX-step);
+      else if(e.key==='ArrowRight')focusX=Math.min(100,focusX+step);
+      else if(e.key==='ArrowUp')focusY=Math.max(0,focusY-step);
+      else if(e.key==='ArrowDown')focusY=Math.min(100,focusY+step);
+      else if(e.key==='Home'){focusX=50;focusY=50}
+      else return;
+      e.preventDefault();applyFocus();saveState();
+    });
+  }
+  document.addEventListener('visibilitychange',()=>{
+    document.body.classList.toggle('page-hidden',document.hidden);
+    if(!document.hidden){lastTs=0;syncControls()}
+  });
+  document.querySelectorAll('.sample').forEach(btn=>btn.addEventListener('click',()=>applyImage(btn.dataset.sample,btn.title||'示例图片')));
+  $('resetPhoto').addEventListener('click',()=>applyImage(defaultImage,defaultName));
+  const drop=$('uploadDrop');
+  ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('drag')}));
+  ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('drag')}));
+  drop.addEventListener('drop',e=>processFile(e.dataTransfer.files[0]));
+
+  // lightweight particle field
+  stages.forEach(stage=>{
+    const canvas=stage.querySelector('.particles');
+    if(!canvas)return;
+    const ctx=canvas.getContext('2d');
+    function resize(){const r=stage.getBoundingClientRect();canvas.width=Math.max(1,r.width);canvas.height=Math.max(1,r.height)}
+    resize();window.addEventListener('resize',resize);
+    const dots=Array.from({length:46},()=>({x:Math.random(),y:Math.random(),r:Math.random()*1.6+.4,v:Math.random()*.00035+.00012,a:Math.random()*.5+.15}));
+    function draw(){
+      const w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);
+      const idx=sceneAt(elapsed);const color=idx===2?'160,225,255':idx===1?'220,205,255':idx===3?'255,214,160':'210,235,255';
+      dots.forEach(d=>{if(effectiveMotion())d.y-=d.v*speed;if(d.y<-.02)d.y=1.02;ctx.beginPath();ctx.fillStyle='rgba('+color+','+d.a+')';ctx.arc(d.x*w,d.y*h,d.r,0,Math.PI*2);ctx.fill()});
+      requestAnimationFrame(draw);
+    }
+    draw();
+  });
+
+  loadState();
+  syncControls();
+  updateProgress();
+  requestAnimationFrame(tick);
+})();
+
+</script>
+</body>
+</html>

@@ -240,7 +240,7 @@ check(
   true
 );
 check(
-  "索引把 20 号稿标为实现基准",
+  "索引把 22 号稿标为实现基准",
   indexHtml.includes("实现基准"),
   true
 );

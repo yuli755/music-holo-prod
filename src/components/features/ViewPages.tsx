@@ -880,6 +880,9 @@ export function SettingsPage({
                   <span className="rounded bg-[var(--holo-surface-hover)] px-1.5 py-0.5 text-[9px] font-medium text-[var(--holo-text-muted)]">
                     {{ on: "动", lite: "微", off: "静" }[appSettings.motionTier]}档动效
                   </span>
+                  <span className="rounded bg-[var(--holo-surface-hover)] px-1.5 py-0.5 text-[9px] font-medium text-[var(--holo-text-muted)]">
+                    {{ photo: "动态照片", timemachine: "时光机", static: "静态封面" }[appSettings.stageBgMode]}背景
+                  </span>
                   {Math.abs(appSettings.stageAnimSpeed - 1) > 0.01 && (
                     <span className="rounded bg-[var(--holo-surface-hover)] px-1.5 py-0.5 text-[9px] font-medium text-[var(--holo-text-muted)]">
                       {appSettings.stageAnimSpeed < 1 ? "慢速" : "快速"}动效
@@ -906,6 +909,15 @@ export function SettingsPage({
                 lyricFontKey={appSettings.stageLyricFont ?? ""}
                 bgImage={appSettings.stageBgDataUrl}
                 bgMotion={appSettings.stageBgMotion}
+                bgMode={appSettings.stageBgMode}
+                bgPreset={appSettings.stageBgPreset}
+                bgIntensity={appSettings.stageBgIntensity}
+                bgSpeed={appSettings.stageBgSpeed}
+                bgLight={appSettings.stageBgLight}
+                bgParticles={appSettings.stageBgParticles}
+                bgFocusX={appSettings.stageBgFocusX}
+                bgFocusY={appSettings.stageBgFocusY}
+                bgContinueWhenPaused={appSettings.stageBgContinueWhenPaused}
                 bgFileRef={stageBgFileRef}
                 onScene={(v) => patchSettings({ stageScene: v })}
                 onMotionTier={(v) => patchSettings({ motionTier: v })}
@@ -918,8 +930,16 @@ export function SettingsPage({
                 onSceneForm={(v) => patchSettings({ lyricSceneForm: v })}
                 onLyricColorKey={(k) => patchSettings({ stageLyricColorKey: k })}
                 onLyricFontKey={(k) => patchSettings({ stageLyricFont: k })}
-                onBgImage={(d) => patchSettings({ stageBgDataUrl: d })}
+                onBgImage={(d) => patchSettings({ stageBgDataUrl: d, stageBgMode: d ? "photo" : "timemachine" })}
                 onBgMotion={(v) => patchSettings({ stageBgMotion: v })}
+                onBgMode={(v) => patchSettings({ stageBgMode: v })}
+                onBgPreset={(v) => patchSettings({ stageBgPreset: v })}
+                onBgIntensity={(v) => patchSettings({ stageBgIntensity: v })}
+                onBgSpeed={(v) => patchSettings({ stageBgSpeed: v })}
+                onBgLight={(v) => patchSettings({ stageBgLight: v })}
+                onBgParticles={(v) => patchSettings({ stageBgParticles: v })}
+                onBgFocus={(x, y) => patchSettings({ stageBgFocusX: x, stageBgFocusY: y })}
+                onBgContinueWhenPaused={(v) => patchSettings({ stageBgContinueWhenPaused: v })}
               />
             </CollapsibleCard>
           </div>

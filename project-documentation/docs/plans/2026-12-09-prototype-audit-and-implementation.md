@@ -2,7 +2,7 @@
 
 日期：2026-12-09
 范围：`design-reference/design/prototype/`（20 个文件 / 96 屏）+ 对应实现代码
-前置：[2026-12-06-prototype-coverage-matrix.md](2026-12-06-prototype-coverage-matrix.md)（已修订）、[20-lyrics-web-app.html](file:///C:/Users/Ocelo/Desktop/Demo/music-aggregator-system-architecture/design-reference/design/prototype/20-lyrics-web-app.html)（歌词实现基准）
+前置：[2026-12-06-prototype-coverage-matrix.md](2026-12-06-prototype-coverage-matrix.md)（已修订）、[22-lyrics-dynamic.html](file:///C:/Users/Ocelo/Desktop/Demo/music-aggregator-system-architecture/design-reference/design/prototype/22-lyrics-dynamic.html)（歌词实现基准）
 
 ---
 

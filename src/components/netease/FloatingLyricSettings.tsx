@@ -875,8 +875,25 @@ export function LyricStageConfig({
   onLyricFontKey,
   bgImage,
   bgMotion,
+  bgMode,
+  bgPreset,
+  bgIntensity,
+  bgSpeed,
+  bgLight,
+  bgParticles,
+  bgFocusX,
+  bgFocusY,
+  bgContinueWhenPaused,
   onBgImage,
   onBgMotion,
+  onBgMode,
+  onBgPreset,
+  onBgIntensity,
+  onBgSpeed,
+  onBgLight,
+  onBgParticles,
+  onBgFocus,
+  onBgContinueWhenPaused,
 }: {
   /** 舞台场景总纲（auto = 按曲名歌手线索启发式匹配） */
   scene: LyricSceneId;
@@ -904,6 +921,23 @@ export function LyricStageConfig({
   bgImage: string;
   /** 自定义背景是否播放 Ken Burns 缓推动画 */
   bgMotion: boolean;
+  /** 动态背景模式：photo 动态照片 / timemachine 时光机 / static 静态封面 */
+  bgMode: "photo" | "timemachine" | "static";
+  /** 动态照片运动方式：breathe / drift / parallax / orbit */
+  bgPreset: "breathe" | "drift" | "parallax" | "orbit";
+  /** 运动强度 0.1~1 */
+  bgIntensity: number;
+  /** 背景运动速度倍率 0.5~2 */
+  bgSpeed: number;
+  /** 光晕流动开关 */
+  bgLight: boolean;
+  /** 粒子漂浮开关 */
+  bgParticles: boolean;
+  /** 焦点坐标 0~100 */
+  bgFocusX: number;
+  bgFocusY: number;
+  /** 暂停歌曲时背景是否继续运动 */
+  bgContinueWhenPaused: boolean;
   onScene: (s: LyricSceneId) => void;
   onMotionTier: (t: "on" | "lite" | "off") => void;
   onAnimSpeed: (v: number) => void;
@@ -920,6 +954,14 @@ export function LyricStageConfig({
   /** 选择本地图片（已压缩转 dataURL；传空串 = 清除） */
   onBgImage: (dataUrl: string) => void;
   onBgMotion: (v: boolean) => void;
+  onBgMode: (m: "photo" | "timemachine" | "static") => void;
+  onBgPreset: (p: "breathe" | "drift" | "parallax" | "orbit") => void;
+  onBgIntensity: (v: number) => void;
+  onBgSpeed: (v: number) => void;
+  onBgLight: (v: boolean) => void;
+  onBgParticles: (v: boolean) => void;
+  onBgFocus: (x: number, y: number) => void;
+  onBgContinueWhenPaused: (v: boolean) => void;
 }) {
   // 当前场景绑定的文字形态名（auto 不预览，避免误导）
   const formName = scene !== "auto" ? sceneForm(LYRIC_SCENES[scene as Exclude<LyricSceneId, "auto">]).name : null;
@@ -1015,6 +1057,143 @@ export function LyricStageConfig({
               </button>
             ))}
             <span className="text-[10px] text-[var(--holo-text-subtle)]">动效速度：循环动画 / 3D 转速统一倍率（微档再自动放慢）</span>
+          </div>
+          <div className="mt-3">
+            <GroupLabel
+              icon={MonitorPlay}
+              title="动态背景模型"
+              desc="背景来源与运动方式独立于舞台场景：动态照片持续运动、时光机随播放切换场景、静态封面手动降级"
+            />
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { id: "photo" as const, icon: ImagePlus, label: "动态照片" },
+                { id: "timemachine" as const, icon: Telescope, label: "时光机" },
+                { id: "static" as const, icon: SquareStack, label: "静态封面" },
+              ].map((m) => (
+                <IconChip
+                  key={m.id}
+                  active={bgMode === m.id}
+                  onClick={() => onBgMode(m.id)}
+                  icon={m.icon}
+                  label={m.label}
+                  hint={m.id === "photo" ? "上传图片持续运动" : m.id === "timemachine" ? "随播放时间切换场景" : "背景不运动"}
+                />
+              ))}
+              <IconToggle
+                on={bgContinueWhenPaused}
+                onChange={onBgContinueWhenPaused}
+                icon={Waves}
+                label="暂停仍运动"
+                hint="暂停歌曲时背景默认继续缓慢运动，符合 22 号稿；关闭则冻结"
+              />
+            </div>
+            <div className="mt-2.5">
+              <GroupLabel icon={MonitorPlay} title="运动方式" desc="同一张照片，四种生命感" />
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { id: "breathe" as const, icon: MonitorPlay, label: "呼吸" },
+                  { id: "drift" as const, icon: Waves, label: "漫游" },
+                  { id: "parallax" as const, icon: Layers, label: "视差" },
+                  { id: "orbit" as const, icon: Orbit, label: "环绕" },
+                ].map((m) => (
+                  <IconChip
+                    key={m.id}
+                    active={bgPreset === m.id}
+                    onClick={() => onBgPreset(m.id)}
+                    icon={m.icon}
+                    label={m.label}
+                    hint={m.id === "breathe" ? "自然舒缓" : m.id === "drift" ? "镜头漂移" : m.id === "parallax" ? "前后分层" : "轻微环绕"}
+                  />
+                ))}
+              </div>
+            </div>
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <span className="text-[10px] text-[var(--holo-text-subtle)]">运动强度</span>
+              {[
+                { v: 0.35, label: "弱" },
+                { v: 0.6, label: "标准" },
+                { v: 0.95, label: "强" },
+              ].map((o) => (
+                <button
+                  key={o.v}
+                  type="button"
+                  onClick={() => onBgIntensity(o.v)}
+                  title={`运动强度：${o.label}（${Math.round(o.v * 100)}%）`}
+                  aria-pressed={Math.abs(bgIntensity - o.v) < 0.01}
+                  className={`flex h-7 items-center rounded-lg border px-2.5 text-[11px] font-semibold transition ${
+                    Math.abs(bgIntensity - o.v) < 0.01
+                      ? "border-[var(--holo-red)] bg-[var(--holo-tint-9)] text-[var(--holo-red)]"
+                      : "border-[var(--holo-border)] text-[var(--holo-text-muted)] hover:border-[var(--holo-border)]"
+                  }`}
+                >
+                  {o.label}
+                </button>
+              ))}
+              <span className="ml-2 text-[10px] text-[var(--holo-text-subtle)]">背景速度</span>
+              {[
+                { v: 0.7, label: "慢" },
+                { v: 1, label: "标准" },
+                { v: 1.4, label: "快" },
+              ].map((o) => (
+                <button
+                  key={o.v}
+                  type="button"
+                  onClick={() => onBgSpeed(o.v)}
+                  title={`背景速度：${o.label}（×${o.v}）`}
+                  aria-pressed={Math.abs(bgSpeed - o.v) < 0.01}
+                  className={`flex h-7 items-center rounded-lg border px-2.5 text-[11px] font-semibold transition ${
+                    Math.abs(bgSpeed - o.v) < 0.01
+                      ? "border-[var(--holo-red)] bg-[var(--holo-tint-9)] text-[var(--holo-red)]"
+                      : "border-[var(--holo-border)] text-[var(--holo-text-muted)] hover:border-[var(--holo-border)]"
+                  }`}
+                >
+                  {o.label}
+                </button>
+              ))}
+              <IconToggle
+                on={bgLight}
+                onChange={onBgLight}
+                icon={Sparkles}
+                label="光晕流动"
+                hint="动态照片上的暖光与青光缓慢流动"
+              />
+              <IconToggle
+                on={bgParticles}
+                onChange={onBgParticles}
+                icon={Focus}
+                label="粒子漂浮"
+                hint="动态照片上的细微颗粒与漂浮点"
+              />
+            </div>
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <span className="text-[10px] text-[var(--holo-text-subtle)]">焦点</span>
+              <label className="flex items-center gap-1.5 text-[10px] text-[var(--holo-text-subtle)]">
+                X
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={bgFocusX}
+                  onChange={(e) => onBgFocus(Number(e.target.value), bgFocusY)}
+                  aria-label="背景焦点 X"
+                  className="h-1 w-24 accent-[var(--holo-red)]"
+                />
+                {bgFocusX}
+              </label>
+              <label className="flex items-center gap-1.5 text-[10px] text-[var(--holo-text-subtle)]">
+                Y
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={bgFocusY}
+                  onChange={(e) => onBgFocus(bgFocusX, Number(e.target.value))}
+                  aria-label="背景焦点 Y"
+                  className="h-1 w-24 accent-[var(--holo-red)]"
+                />
+                {bgFocusY}
+              </label>
+            </div>
           </div>
         </div>
         <p className="mt-1.5 text-[10px] leading-relaxed text-[var(--holo-text-subtle)]">

@@ -130,6 +130,28 @@ export interface PersistedSettings {
   /** 自定义背景图是否启用 Ken Burns 缓推动画（关 = 静态展示） */
   stageBgMotion: boolean;
   /**
+   * 动态背景模型（对齐 22 号稿）——背景来源与运动方式独立于舞台场景总纲：
+   *   photo       动态照片：用户上传图片持续运动（暂停歌曲默认不冻结）
+   *   timemachine 时光机：随播放时间在场景库中切换背景
+   *   static      静态封面：背景不运动（用户手动静态降级）
+   */
+  stageBgMode: "photo" | "timemachine" | "static";
+  /** 动态照片运动方式：呼吸推近 / 左右漫游 / 视差漂移 / 轻微环绕 */
+  stageBgPreset: "breathe" | "drift" | "parallax" | "orbit";
+  /** 运动强度 0.1 ~ 1，控制推拉幅度与位移量 */
+  stageBgIntensity: number;
+  /** 背景运动速度倍率 0.5 ~ 2（与全局动效速度独立） */
+  stageBgSpeed: number;
+  /** 光晕流动开关 */
+  stageBgLight: boolean;
+  /** 粒子漂浮开关 */
+  stageBgParticles: boolean;
+  /** 焦点坐标 0~100（0,0 左上；100,100 右下），决定背景取景中心 */
+  stageBgFocusX: number;
+  stageBgFocusY: number;
+  /** 暂停歌曲时背景是否继续运动（默认开，符合 22 号稿「背景默认持续运动」） */
+  stageBgContinueWhenPaused: boolean;
+  /**
    * 歌词配色跟随场景：开 → 卡拉OK 逐字渐变与歌词光晕用所选场景的高光双色
    * （最抢眼的当前句也参与氛围）；关 → 回退全局主题色 / 用户自选歌词色。
    */
@@ -401,6 +423,39 @@ function normalize(raw: Partial<PersistedSettings>): PersistedSettings {
     stageBgDataUrl:
       typeof raw.stageBgDataUrl === "string" && raw.stageBgDataUrl.length <= 2_800_000 ? raw.stageBgDataUrl : "",
     stageBgMotion: raw.stageBgMotion !== false,
+    // 动态背景模型迁移：旧 stageBgMotion=false 且已上传图片 → 静态封面；
+    // 否则沿用旧数据；未显式设置时按默认时光机，避免旧用户背景突然变成动态照片。
+    stageBgMode: (() => {
+      if (typeof raw.stageBgMode === "string" && ["photo", "timemachine", "static"].includes(raw.stageBgMode)) {
+        return raw.stageBgMode as PersistedSettings["stageBgMode"];
+      }
+      if (typeof raw.stageBgDataUrl === "string" && raw.stageBgDataUrl.length > 0) {
+        return raw.stageBgMotion === false ? "static" : "photo";
+      }
+      return "timemachine";
+    })(),
+    stageBgPreset: (() => {
+      if (typeof raw.stageBgPreset === "string" && ["breathe", "drift", "parallax", "orbit"].includes(raw.stageBgPreset)) {
+        return raw.stageBgPreset as PersistedSettings["stageBgPreset"];
+      }
+      return "breathe";
+    })(),
+    stageBgIntensity:
+      typeof raw.stageBgIntensity === "number" && raw.stageBgIntensity >= 0.1 && raw.stageBgIntensity <= 1
+        ? raw.stageBgIntensity
+        : 0.6,
+    // 独立背景速度：旧用户未设置时沿用全局动效速度（夹取到合法区间），避免两处速度不一致
+    stageBgSpeed:
+      typeof raw.stageBgSpeed === "number"
+        ? Math.min(2, Math.max(0.5, raw.stageBgSpeed))
+        : Math.min(2, Math.max(0.5, typeof raw.stageAnimSpeed === "number" ? raw.stageAnimSpeed : 1)),
+    stageBgLight: raw.stageBgLight !== false,
+    stageBgParticles: raw.stageBgParticles !== false,
+    stageBgFocusX:
+      typeof raw.stageBgFocusX === "number" ? Math.min(100, Math.max(0, raw.stageBgFocusX)) : 50,
+    stageBgFocusY:
+      typeof raw.stageBgFocusY === "number" ? Math.min(100, Math.max(0, raw.stageBgFocusY)) : 50,
+    stageBgContinueWhenPaused: raw.stageBgContinueWhenPaused !== false,
     // 舞台歌词字体/配色自选：白名单外的手改值一律回落「跟随场景」，且合并时剥离 undefined 差异
     stageLyricFont:
       typeof raw.stageLyricFont === "string" && STAGE_FONTS.has(raw.stageLyricFont)

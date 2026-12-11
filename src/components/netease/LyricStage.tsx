@@ -254,6 +254,32 @@ export default function LyricStage(props: LyricStageProps) {
   // 自定义歌词背景图（用户上传）：有图 → 场景背景让位，图上叠加压暗 veil 保可读
   const bgImage = appSettings.stageBgDataUrl;
   const bgMotionOn = appSettings.stageBgMotion && motionTier !== "off";
+  // 动态背景模型（22 号稿）：模式 / 运动方式 / 强度 / 独立速度 / 效果 / 焦点 / 暂停仍运动
+  const bgMode = appSettings.stageBgMode;
+  const bgPreset = appSettings.stageBgPreset;
+  const bgIntensity = appSettings.stageBgIntensity;
+  const bgSpeed = appSettings.stageBgSpeed;
+  const bgLight = appSettings.stageBgLight;
+  const bgParticles = appSettings.stageBgParticles;
+  const bgFocusX = appSettings.stageBgFocusX;
+  const bgFocusY = appSettings.stageBgFocusY;
+  const bgContinue = appSettings.stageBgContinueWhenPaused;
+  // 页面可见性：后台时不继续跑背景动画（系统冻结页面时定时器本就不触发，这里只是显式口径）
+  const pageVisible = typeof document === "undefined" ? true : !document.hidden;
+  // 背景运动活性：暂停歌曲默认不冻结（用户关闭「暂停仍运动」或全局静档才冻结）
+  const bgMotionActive =
+    bgMotionOn && (isPlaying || bgContinue) && pageVisible;
+  // 时光机：按播放进度在场景库中循环切换背景；动态照片/静态封面沿用当前场景背景
+  const bgSceneId: LyricSceneId = (() => {
+    if (bgMode !== "timemachine" || devSceneId || !duration || duration <= 0) {
+      return devSceneId ?? appSettings.stageScene;
+    }
+    const pool = LYRIC_SCENE_LIST.map((x) => x.id);
+    if (pool.length === 0) return appSettings.stageScene;
+    const ratio = Math.min(1, Math.max(0, currentTime / duration));
+    const idx = Math.min(pool.length - 1, Math.floor(ratio * pool.length));
+    return pool[idx];
+  })();
 
   const [panel, setPanel] = useState<"lyric" | "comments">("lyric");
   /** 沉浸页内的播放列表浮窗（不再借用播放条旁的全局浮窗） */
@@ -638,7 +664,18 @@ export default function LyricStage(props: LyricStageProps) {
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       /* 场景色板也注入根节点：近景光点等根级装饰要消费 --scene-accent */
-      style={sceneStyleVars(activeScene)}
+      style={{
+        ...sceneStyleVars(activeScene),
+        ["--bg-preset" as string]: bgPreset,
+        ["--bg-intensity" as string]: String(bgIntensity),
+        ["--bg-speed" as string]: String(bgSpeed),
+        ["--bg-focus-x" as string]: `${bgFocusX}%`,
+        ["--bg-focus-y" as string]: `${bgFocusY}%`,
+      } as React.CSSProperties}
+      data-bg-mode={bgMode}
+      data-bg-preset={bgPreset}
+      data-bg-light={bgLight ? "on" : "off"}
+      data-bg-particles={bgParticles ? "on" : "off"}
       className="holo-stage-root animate-fade-in fixed inset-0 z-[60] flex touch-manipulation flex-col overflow-hidden bg-[#0b0c16] text-white"
     >
       {/* 移动端手势切歌瞬态提示浮层 */}
@@ -671,7 +708,7 @@ export default function LyricStage(props: LyricStageProps) {
           播放器样式（黑胶/封面）是左栏实体，两轴分离、互不挤占。
           bare：只渲染场景元素（星轨/颗粒/星云/粒子），基调与压暗层透明，
           页面暗底与专辑色晕直接透上来，场景不盖不透明底色。 */}
-      <LyricSceneLayer sceneId={devSceneId ?? appSettings.stageScene} track={track ?? stageTrack} playing={isPlaying && motionTier !== "off"} getAudio={getAudio} bare />
+      <LyricSceneLayer sceneId={bgSceneId} track={track ?? stageTrack} playing={bgMotionActive} getAudio={getAudio} bare />
       {/* 近景光点层：视差最前，指针移动时比场景跑得更快，制造镜头纵深 */}
       {motionTier !== "off" && (
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1]">
@@ -695,10 +732,12 @@ export default function LyricStage(props: LyricStageProps) {
         <>
           <div
             className="holo-bg-photo"
-            data-motion={bgMotionOn ? (isPlaying ? "on" : "paused") : "off"}
+            data-motion={bgMotionOn ? (bgMotionActive ? "on" : "paused") : "off"}
+            data-preset={bgPreset}
             style={{
               backgroundImage: `url(${bgImage})`,
-              ["--bg-pace" as string]: bgMotionOn ? (motionLite ? 2 : 1) / animSpeed : 1,
+              backgroundPosition: `${bgFocusX}% ${bgFocusY}%`,
+              ["--bg-pace" as string]: bgMotionOn ? 1 / bgSpeed : 1,
             }}
             aria-hidden="true"
           />

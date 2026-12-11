@@ -159,6 +159,24 @@ CREATE TABLE IF NOT EXISTS favorite_playlists (
   update_freq text,
   created_at  timestamp DEFAULT now() NOT NULL
 );
+
+/* 云同步（P0 第 3 步）：用户偏好云副本 + 背景图片云副本 */
+CREATE TABLE IF NOT EXISTS user_preferences (
+  user_id    integer PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+  settings   jsonb NOT NULL DEFAULT '{}'::jsonb,
+  synced_at  timestamp,
+  updated_at timestamp DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS user_bg_images (
+  id         serial PRIMARY KEY,
+  user_id    integer NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  name       text NOT NULL DEFAULT '背景图',
+  data_url   text NOT NULL,
+  sort_order integer NOT NULL DEFAULT 0,
+  created_at timestamp DEFAULT now() NOT NULL,
+  updated_at timestamp DEFAULT now() NOT NULL
+);
 `;
 
 /** 索引 */

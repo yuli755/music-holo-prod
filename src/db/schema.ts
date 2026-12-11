@@ -229,3 +229,48 @@ export const favoritePlaylists = pgTable(
   },
   (t) => [uniqueIndex("favorite_playlists_user_platform_source_idx").on(t.userId, t.platform, t.sourceId)]
 );
+
+/* ============================ 云同步（P0 第 3 步） ============================ */
+
+/**
+ * 用户偏好云副本
+ * ------------------------------------------------------------------
+ * 本地持久化（localStorage）是离线缓存，云端这份是权威副本：
+ * 登录后拉取覆盖本地、本地改动推送合并，多端之间按「字段级 last-write-wins」合并。
+ * 仅存偏好，绝不存歌词正文 / 图片内容之外的用户文件。
+ */
+export const userPreferences = pgTable(
+  "user_preferences",
+  {
+    userId: integer("user_id")
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** 偏好快照（与 PersistedSettings 同构的 JSON） */
+    settings: jsonb("settings").notNull().default({}),
+    /** 最近一次同步（push/pull）时间，供客户端四态展示 */
+    syncedAt: timestamp("synced_at"),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  }
+);
+
+/**
+ * 用户背景图片云副本
+ * ------------------------------------------------------------------
+ * 背景图此前仅存 localStorage（换设备即丢）；登录后上云，
+ * 客户端保留本地压缩版作为离线缓存，云端存原始 dataURL。
+ */
+export const userBgImages = pgTable(
+  "user_bg_images",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull().default("背景图"),
+    dataUrl: text("data_url").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => [index("user_bg_images_user_idx").on(t.userId, t.sortOrder)]
+);

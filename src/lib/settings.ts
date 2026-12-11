@@ -8,6 +8,7 @@ import {
 import { DEFAULT_CLIENT_CONFIG } from "./defaultConfig.ts";
 import { LYRIC_SCENE_LIST, type LyricSceneId } from "./lyricScene.ts";
 import { EQ_PRESET_IDS, DEFAULT_EQ_PRESET, type EqPresetId } from "./audioEq.ts";
+import { getSyncManager } from "./sync.ts";
 
 /**
  * 舞台歌词配色 key（与浮窗歌词色板共用一套体系，见 floatingLyric.FLOATING_COLOR_STYLES）。
@@ -535,6 +536,8 @@ export function loadSettings(): PersistedSettings {
 export function saveSettings(patch: Partial<PersistedSettings>): PersistedSettings {
   const next = normalize({ ...loadSettings(), ...patch });
   writeRaw(next);
+  // 云同步（P0 第 3 步）：字段级 patch 入队，联网后推送服务端合并
+  getSyncManager().markSettingsDirty(patch as Record<string, unknown>);
   // 通知本页所有订阅者（悬浮窗 / 设置中心 / 歌词舞台）立即同步
   settingsCache = null;
   emitSettingsChange();

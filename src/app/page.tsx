@@ -47,6 +47,7 @@ import { resolveMediaCommandAction } from "@/lib/mediaCommand";
 
 import { Alert, Button, EmptyState, SectionHeader, SegmentedControl, Surface, Toast } from "@/components/ui";
 import NeteaseHeader, { type SubNavItem } from "@/components/netease/NeteaseHeader";
+import SyncStatusBadge from "@/components/SyncStatusBadge";
 import PlatformTabs from "@/components/features/PlatformTabs";
 import { MeView, SettingsPage } from "@/components/features/ViewPages";
 import TrackList from "@/components/netease/TrackList";
@@ -1359,6 +1360,9 @@ export default function MusicHoloApp() {
           />
         )}
       </NeteaseHeader>
+
+      {/* 云同步状态徽标（P0 第 3 步）：四态展示 + 失败/离线重试 */}
+      <SyncStatusBadge />
 
       <main className="relative z-10 mx-auto mt-3 w-full max-w-[1240px] px-2.5 pb-10 sm:mt-6 sm:px-5">
         {/* 主内容区（左右侧栏已删除：导航在顶栏，工具在播放器/设置中心）

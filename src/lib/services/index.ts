@@ -26,6 +26,7 @@ import { resolveNeteasePlaylistId, fetchNeteasePlaylistMeta, fetchNeteasePlaylis
 import { toMusicInfo } from "@/lib/platforms";
 import { ERROR_CODE, toAppError, type AppError } from "@/lib/errors";
 import { adminHeaders } from "@/lib/adminToken";
+import { getSyncManager } from "@/lib/sync";
 import type {
   CustomSourceScript,
   MusicInfo,
@@ -142,6 +143,8 @@ export const recordPlayRequest = async (
     );
     return json.success ? { merged: json.merged, playCount: json.data?.playCount } : null;
   } catch {
+    // 上报失败（离线/超时）：入云同步离线队列，联网后由 SyncManager 补录，不丢播放记录
+    getSyncManager().enqueuePlayRecord(platform, track, 1);
     return null;
   }
 };

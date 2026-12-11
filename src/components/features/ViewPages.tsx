@@ -8,6 +8,7 @@
  */
 
 import React, { useRef, useState } from "react";
+import { getSyncManager } from "@/lib/sync";
 import {
   Activity,
   Code2,
@@ -930,7 +931,13 @@ export function SettingsPage({
                 onSceneForm={(v) => patchSettings({ lyricSceneForm: v })}
                 onLyricColorKey={(k) => patchSettings({ stageLyricColorKey: k })}
                 onLyricFontKey={(k) => patchSettings({ stageLyricFont: k })}
-                onBgImage={(d) => patchSettings({ stageBgDataUrl: d, stageBgMode: d ? "photo" : "timemachine" })}
+                onBgImage={(d) => {
+                  patchSettings({ stageBgDataUrl: d, stageBgMode: d ? "photo" : "timemachine" });
+                  // 云同步（P0 第 3 步）：背景图上云，清除时同步删除云端副本
+                  getSyncManager().pushBgImages(
+                    d ? [{ name: "歌词舞台背景", dataUrl: d, sortOrder: 0 }] : []
+                  );
+                }}
                 onBgMotion={(v) => patchSettings({ stageBgMotion: v })}
                 onBgMode={(v) => patchSettings({ stageBgMode: v })}
                 onBgPreset={(v) => patchSettings({ stageBgPreset: v })}

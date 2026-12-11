@@ -54,6 +54,7 @@
 
 5. **新增生产对齐原型**
    - 建议新增 `final-prototype/23-production-alignment.html`，覆盖隐私登录、云同步四态、混合音源与本地导入、旧设置迁移、系统能力权限、iOS 安全区、降级状态。
+   - **实现状态**：已完成并推送（2026-12-11）。`23-production-alignment.html` 9 屏落地于仓库原型目录并同步交付副本；原型集口径 17→18 文件 / 80→89 屏，索引与覆盖矩阵同步，`prototypeMatrix.test.mjs` 31/31，全量 npm test 60 套件 0 失败，tsc / eslint 全绿。
 
 6. **补齐已实现但原型未交付的 9 屏**
    - 搜索结果 · 正常态。

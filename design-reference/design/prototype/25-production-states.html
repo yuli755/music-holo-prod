@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Holo · 生产状态补齐稿 25（确认交付缺失但生产需要的 5 屏）</title>
+<link rel="stylesheet" href="proto.css">
+<style>
+/* ==========================================================
+   P1 第 7 项：补齐「确认交付缺失但生产需要」的状态
+   下载管理三态（进行中/完成/失败）、评论发布失败、
+   音源中枢未配置、断网态完整恢复流程、联网恢复待重试队列。
+   生产必须承载，确认交付未覆盖，本稿补可视化并注记实现锚点。
+   ========================================================== */
+
+/* ---------- 下载管理三态 ---------- */
+.dl-tabs{display:flex;gap:6px;padding:8px 14px 4px}
+.dl-tabs .chip{font-size:10px;padding:4px 10px}
+.dl-tabs .chip.on{background:#ff1e42;color:#fff;border-color:#ff1e42}
+.dl-row{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid #f1f2f7}
+.dl-row .art{width:40px;height:40px;border-radius:9px;flex-shrink:0;background:linear-gradient(135deg,#ff1e42,#6710db);display:grid;place-items:center;color:#fff;font-size:12px;font-weight:800}
+.dl-row .tx{flex:1;min-width:0}
+.dl-row .tx b{display:block;font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dl-row .tx span{display:block;font-size:9.5px;color:var(--ink-4);margin-top:2px}
+.dl-bar{height:4px;border-radius:3px;background:#eef0f7;margin-top:5px;overflow:hidden}
+.dl-bar i{display:block;height:100%;border-radius:3px}
+.dl-badge{font-size:9px;padding:2px 7px;border-radius:6px;flex-shrink:0;font-weight:700}
+.dl-badge.run{background:#e8f1ff;color:#3b6fd6}
+.dl-badge.ok{background:#e9f7ef;color:#1e9d5c}
+.dl-badge.err{background:#fde8ed;color:#ac304b}
+.dl-acts{display:flex;gap:6px;flex-shrink:0}
+.dl-acts button{font-family:inherit;font-size:9px;padding:3px 8px}
+
+/* ---------- 评论发布失败 ---------- */
+.cm-sheet{margin:10px 12px 0;border-radius:14px;background:#fff;box-shadow:var(--shadow);padding:12px 14px}
+.cm-sheet textarea{width:100%;min-height:64px;resize:none;border:1px solid #e4e6ef;border-radius:10px;padding:9px 11px;font-family:inherit;font-size:10.5px;color:var(--ink-1)}
+.cm-err{margin-top:9px;padding:9px 11px;border-radius:10px;background:#fff5f6;border:1px solid #f5c6cf;color:#ac304b;font-size:9.5px;line-height:1.55}
+.cm-acts{display:flex;gap:8px;margin-top:10px}
+.cm-acts button{flex:1;font-family:inherit}
+
+/* ---------- 音源未配置 ---------- */
+.src-empty{margin:14px 12px 0;border-radius:16px;border:1px dashed #d8d6e4;background:#faf9fe;padding:22px 16px;text-align:center}
+.src-empty .se{width:52px;height:52px;margin:0 auto 12px;border-radius:16px;background:#f3f2fa;display:grid;place-items:center;color:#9a96b8}
+.src-empty .se svg{width:26px;height:26px}
+.src-empty h3{font-size:13px;margin:0 0 5px}
+.src-empty p{font-size:9.5px;line-height:1.65;color:var(--ink-4);margin:0 4px 14px}
+.src-cards{padding:0 12px}
+.src-card{display:flex;align-items:center;gap:10px;background:#fff;box-shadow:var(--shadow);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.src-card .sc{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:800;flex-shrink:0}
+.src-card .tx{flex:1}
+.src-card .tx b{display:block;font-size:11.5px;font-weight:700}
+.src-card .tx span{display:block;font-size:9.5px;color:var(--ink-4);margin-top:1px}
+
+/* ---------- 断网态 / 恢复 ---------- */
+.net-banner{margin:10px 12px 0;border-radius:12px;background:#fff8ec;border:1px solid #fbe3bb;padding:9px 12px;font-size:9.5px;color:#8a5a00;display:flex;align-items:center;gap:7px}
+.net-banner svg{width:14px;height:14px;flex-shrink:0}
+.cache-list{padding:8px 12px 0}
+.cache-row{display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px solid #f1f2f7}
+.cache-row .ci{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#ff1e42,#6710db);display:grid;place-items:center;color:#fff;font-size:10px;font-weight:800;flex-shrink:0}
+.cache-row .tx{flex:1;min-width:0}
+.cache-row .tx b{display:block;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cache-row .tx span{display:block;font-size:9px;color:var(--ink-4);margin-top:1px}
+.cache-row .ck{font-size:9px;color:var(--ink-4)}
+.retry-item{display:flex;align-items:center;gap:9px;padding:9px 12px;border-bottom:1px solid #f1f2f7}
+.retry-item .ri{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex-shrink:0}
+.retry-item .ri.wait{background:#fff4e6;color:#c97f00}
+.retry-item .ri svg{width:15px;height:15px}
+.retry-item .tx{flex:1;min-width:0}
+.retry-item .tx b{display:block;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.retry-item .tx span{display:block;font-size:9px;color:var(--ink-4);margin-top:1px}
+.retry-item button{font-family:inherit;font-size:9px;padding:3px 8px;flex-shrink:0}
+.retry-note{margin:8px 12px 0;padding:9px 11px;border-radius:11px;background:#eef4ff;border:1px solid #d4e2fb;font-size:9.5px;line-height:1.6;color:#3b6fd6}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>25 · 生产状态补齐稿（确认交付缺失但生产需要的 5 屏）</h1>
+  <p class="lead">
+    P1 第 7 项：补齐审计判定「确认交付缺失但生产必须承载」的 5 组状态——下载管理三态、评论发布失败、音源中枢未配置、断网态完整恢复流程、联网恢复待重试队列。<br>
+    各屏注记<b>实现锚点</b>。手机屏 <b>5 屏</b>。
+  </p>
+
+  <div class="section-title">① 下载管理 · 三态（进行中 / 完成 / 失败）</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div class="topbar"><div class="logo">H</div><div class="searchbox" style="flex:1"><input placeholder="下载" readonly></div></div>
+          <div class="dl-tabs">
+            <span class="chip on">进行中 · 2</span>
+            <span class="chip">已完成 · 8</span>
+            <span class="chip">失败 · 1</span>
+          </div>
+          <div class="dl-row">
+            <div class="art">晴</div>
+            <div class="tx">
+              <b>晴天 — 周杰伦</b>
+              <span>无损 · 10.4MB</span>
+              <div class="dl-bar"><i style="width:64%;background:#3b6fd6"></i></div>
+            </div>
+            <span class="dl-badge run">64%</span>
+            <div class="dl-acts"><button class="btn-ghost">暂停</button></div>
+          </div>
+          <div class="dl-row">
+            <div class="art">夜</div>
+            <div class="tx">
+              <b>夜曲 — 周杰伦</b>
+              <span>无损 · 9.8MB</span>
+              <div class="dl-bar"><i style="width:32%;background:#3b6fd6"></i></div>
+            </div>
+            <span class="dl-badge run">32%</span>
+            <div class="dl-acts"><button class="btn-ghost">暂停</button></div>
+          </div>
+          <div class="dl-row" style="opacity:.55">
+            <div class="art" style="background:linear-gradient(135deg,#c9c7d6,#9a96b8)">❌</div>
+            <div class="tx">
+              <b>晴天（Live 版）</b>
+              <span>下载失败 · 网络中断</span>
+              <div class="dl-bar"><i style="width:20%;background:#ac304b"></i></div>
+            </div>
+            <span class="dl-badge err">失败</span>
+            <div class="dl-acts"><button class="btn-outline">重试</button></div>
+          </div>
+          <div style="padding:10px 14px 4px;font-size:9px;color:var(--ink-4)">已完成项可在「已完成」标签页查看，支持离线播放与自动清理</div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>下载管理三态</b><span>进行中（进度+暂停）、已完成（可离线播放）、失败（原因+重试）。锚点：<span class="src">downloadManager、/api/download、DownloadQueue</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">② 评论发布失败</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div class="topbar">
+            <div class="logo">H</div>
+            <div class="searchbox" style="flex:1"><input placeholder="评论" readonly></div>
+          </div>
+          <div style="padding:10px 14px 2px;font-size:10.5px;font-weight:700">歌曲 · 晴天</div>
+          <div class="cm-sheet">
+            <textarea placeholder="写点什么…">这首歌承包了整个夏天。</textarea>
+            <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+              <span style="font-size:9px;color:var(--ink-4)">发布到公开评论</span>
+              <button class="btn-primary" style="margin-left:auto;padding:5px 14px;font-size:10px">发布</button>
+            </div>
+            <div class="cm-err">⚠ 发布失败：网络连接已断开，评论内容已保留在本地草稿，联网后可重新发布或手动保存草稿。</div>
+            <div class="cm-acts">
+              <button class="btn-outline">存为草稿</button>
+              <button class="btn-primary">重试发布</button>
+            </div>
+          </div>
+          <div style="padding:10px 14px 4px;font-size:9px;color:var(--ink-4)">已发布评论：暂无（联网后自动重试）</div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>评论发布失败</b><span>失败提示不丢内容，支持存草稿 / 重试。锚点：<span class="src">/api/comments、评论发布队列、commentDraft</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">③ 音源中枢 · 未配置</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div class="topbar"><div class="logo">H</div><div class="searchbox" style="flex:1"><input placeholder="音源中枢" readonly></div></div>
+          <div class="src-empty">
+            <div class="se"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M3 12h18"/></svg></div>
+            <h3>尚未配置任何音源</h3>
+            <p>未配置音源时，搜索、在线播放与歌单将不可用；本地导入的音乐仍可正常离线播放。选择至少一个音源以开启完整在线能力。</p>
+            <button class="btn-primary" style="padding:8px 22px;font-size:11px">立即配置</button>
+          </div>
+          <div class="src-cards">
+            <div class="src-card">
+              <div class="sc" style="background:linear-gradient(135deg,#6710db,#3b6fd6)">☁</div>
+              <div class="tx"><b>云音乐</b><span>曲库全量 · 需授权</span></div>
+              <button class="btn-outline" style="font-size:9.5px;padding:4px 10px">接入</button>
+            </div>
+            <div class="src-card">
+              <div class="sc" style="background:linear-gradient(135deg,#ff1e42,#e6005c)">▶</div>
+              <div class="tx"><b>本地音乐</b><span>免配置 · 扫描本地文件</span></div>
+              <button class="btn-outline" style="font-size:9.5px;padding:4px 10px">导入</button>
+            </div>
+            <div class="src-card">
+              <div class="sc" style="background:linear-gradient(135deg,#1e9d5c,#0f7a47)">⊕</div>
+              <div class="tx"><b>自定义音源</b><span>自建接口 / 内网曲库</span></div>
+              <button class="btn-outline" style="font-size:9.5px;padding:4px 10px">添加</button>
+            </div>
+          </div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>音源中枢未配置</b><span>空态明确降级口径：在线能力不可用、本地仍可播，附一键配置入口。锚点：<span class="src">音源中枢 sourceRegistry、未配置空态、本地优先回退</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">④ 断网态 · 完整恢复流程</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div class="topbar"><div class="logo">H</div><div class="searchbox" style="flex:1"><input placeholder="发现" readonly></div></div>
+          <div class="net-banner">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9a16 16 0 0 1 20 0"/><path d="M5 13a11 11 0 0 1 14 0"/><path d="M8.5 16.5a6 6 0 0 1 7 0"/><circle cx="12" cy="20" r="1"/></svg>
+            当前无网络连接 · 已切换离线模式
+          </div>
+          <div style="padding:10px 14px 4px;font-size:10.5px;font-weight:700">可离线播放</div>
+          <div class="cache-list">
+            <div class="cache-row">
+              <div class="ci">晴</div>
+              <div class="tx"><b>晴天 — 周杰伦</b><span>已缓存 · 歌词已下载</span></div>
+              <span class="ck">✓</span>
+            </div>
+            <div class="cache-row">
+              <div class="ci">夜</div>
+              <div class="tx"><b>夜曲 — 周杰伦</b><span>已缓存 · 歌词已下载</span></div>
+              <span class="ck">✓</span>
+            </div>
+            <div class="cache-row">
+              <div class="ci">稻</div>
+              <div class="tx"><b>稻香 — 周杰伦</b><span>已缓存 · 仅音频</span></div>
+              <span class="ck">✓</span>
+            </div>
+          </div>
+          <div style="padding:10px 14px 4px;font-size:10.5px;font-weight:700">不可用能力</div>
+          <div class="cache-list">
+            <div class="cache-row">
+              <div class="ci" style="background:linear-gradient(135deg,#c9c7d6,#9a96b8)">搜</div>
+              <div class="tx"><b>在线搜索</b><span>恢复网络后可用</span></div>
+              <span class="ck">—</span>
+            </div>
+            <div class="cache-row">
+              <div class="ci" style="background:linear-gradient(135deg,#c9c7d6,#9a96b8)">云</div>
+              <div class="tx"><b>云同步</b><span>改动已暂存，联网自动提交</span></div>
+              <span class="ck">—</span>
+            </div>
+          </div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>断网态完整恢复流程</b><span>离线模式提示 + 可播/不可用分列 + 改动暂存。锚点：<span class="src">网络状态监听、offlineMode、src/lib/sync.ts 离线队列</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">⑤ 联网恢复 · 待重试队列</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div class="net-banner" style="background:#e9f7ef;border-color:#bfe8d2;color:#1e9d5c">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 4.5 4.5L19 7"/></svg>
+            网络已恢复 · 3 项待重试
+          </div>
+          <div style="padding:10px 14px 4px;font-size:10.5px;font-weight:700">待重试队列</div>
+          <div class="retry-item">
+            <div class="ri wait"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M3 12h18"/></svg></div>
+            <div class="tx"><b>音源「云音乐」重新接入</b><span>上次断网时授权过期</span></div>
+            <button class="btn-primary" style="padding:3px 10px">重试</button>
+          </div>
+          <div class="retry-item">
+            <div class="ri wait"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></div>
+            <div class="tx"><b>下载 · 晴天（Live 版）</b><span>已中断 · 支持断点续传</span></div>
+            <button class="btn-primary" style="padding:3px 10px">重试</button>
+          </div>
+          <div class="retry-item">
+            <div class="ri wait"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div>
+            <div class="tx"><b>云同步 · 偏好与背景图</b><span>离线改动 2 项已暂存</span></div>
+            <button class="btn-primary" style="padding:3px 10px">重试</button>
+          </div>
+          <div class="retry-note">恢复联网后，系统按「音源 → 下载 → 同步 → 评论」顺序自动重试；全部成功将自动清除队列，无需手动干预。</div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>联网恢复待重试队列</b><span>恢复后按优先级自动重试，支持单项手动重试。锚点：<span class="src">网络恢复监听、src/lib/sync.ts 重试退避、下载断点续传</span></span></div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

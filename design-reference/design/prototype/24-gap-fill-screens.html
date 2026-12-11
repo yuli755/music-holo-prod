@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Holo · 缺口补齐稿 24（已实现未交付的 9 屏）</title>
+<link rel="stylesheet" href="proto.css">
+<style>
+/* ==========================================================
+   P1 第 6 项：补齐「已实现但原型未交付」的 9 屏
+   搜索结果正常态 / 找回密码三方式 / 注册成功恢复码 /
+   设置·歌词 / 设置·播放详细项 / 首次引导 1-3 / 雷达漫游与轮播。
+   实现均已落地，本稿只补可视化，各屏注记给出实现锚点。
+   ========================================================== */
+
+/* ---------- 搜索结果正常态 ---------- */
+.sr-row{display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid #f1f2f7}
+.sr-row .art{width:42px;height:42px;border-radius:9px;flex-shrink:0;background:linear-gradient(135deg,#ff1e42,#6710db);display:grid;place-items:center;color:#fff;font-size:13px;font-weight:800}
+.sr-row .tx{flex:1;min-width:0}
+.sr-row .tx b{display:block;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sr-row .tx span{display:block;font-size:9.5px;color:var(--ink-4);margin-top:2px}
+.sr-row .dur{font-size:9.5px;color:var(--ink-4);flex-shrink:0}
+.sr-scope{display:flex;gap:6px;padding:8px 14px 2px;flex-wrap:wrap}
+.sr-count{padding:0 14px 6px;font-size:9.5px;color:var(--ink-4)}
+
+/* ---------- 方式选择器 ---------- */
+.way-list{padding:6px 12px 0}
+.way-item{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:12px;background:#fff;box-shadow:var(--shadow);margin-bottom:8px}
+.way-item .wi{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex-shrink:0;background:#f6f3ff;color:#7b5bd6}
+.way-item .wi svg{width:16px;height:16px}
+.way-item .tx{flex:1}
+.way-item .tx b{display:block;font-size:11.5px;font-weight:700}
+.way-item .tx span{display:block;font-size:9.5px;color:var(--ink-4);margin-top:1px}
+
+/* ---------- 恢复码 ---------- */
+.rc-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:10px 12px 0}
+.rc-item{border:1px dashed #e4c9d0;border-radius:9px;padding:7px 9px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10.5px;color:#ac304b;text-align:center;background:#fff7f8}
+.rc-note{margin:10px 12px 0;padding:9px 11px;border-radius:11px;background:#fff8ec;border:1px solid #fbe3bb;font-size:9.5px;line-height:1.6;color:#8a5a00}
+.rc-acts{display:flex;gap:8px;padding:9px 12px 0}
+.rc-acts button{flex:1;font-family:inherit}
+
+/* ---------- 设置分组 ---------- */
+.set-sec{margin:10px 12px 0}
+.set-sec .sh{font-size:10.5px;font-weight:800;color:var(--ink-2);margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.set-sec .sh svg{width:13px;height:13px;color:#7b5bd6}
+.val-chip{margin-left:auto;font-size:9.5px;color:var(--ink-4);background:#f2f4f9;border-radius:6px;padding:1px 7px}
+
+/* ---------- 首次引导 ---------- */
+.guide-top{padding:26px 18px 0;text-align:center}
+.guide-top .gnum{font-size:10px;font-weight:800;color:#ac304b;letter-spacing:.1em}
+.guide-top .gico{width:56px;height:56px;margin:12px auto 14px;border-radius:18px;display:grid;place-items:center;background:linear-gradient(135deg,#ff1e42,#e6005c 55%,#6710db);color:#fff}
+.guide-top .gico svg{width:28px;height:28px}
+.guide-top h3{font-size:15px;margin:0 0 7px}
+.guide-top p{font-size:10.5px;line-height:1.65;color:var(--ink-3);margin:0;padding:0 6px}
+.guide-dots{display:flex;gap:6px;justify-content:center;padding:16px 0 0}
+.guide-dots i{width:16px;height:4px;border-radius:3px;background:#e4e6ef;display:block}
+.guide-dots i.on{background:#ac304b}
+.guide-acts{display:flex;gap:8px;padding:14px 14px 0}
+.guide-acts button{flex:1;font-family:inherit}
+
+/* ---------- 雷达漫游 ---------- */
+.radar-wrap{position:relative;height:172px;margin:10px 12px 0;border-radius:16px;overflow:hidden;background:radial-gradient(circle at 50% 50%,#2a2240,#14121f)}
+.radar-wrap .sweep{position:absolute;top:50%;left:50%;width:160px;height:160px;margin:-80px 0 0 -80px;border-radius:50%;background:conic-gradient(from 0deg,rgba(110,231,255,.38),rgba(110,231,255,0) 26%);animation:sweep 2.6s linear infinite}
+@keyframes sweep{to{transform:rotate(360deg)}}
+.radar-wrap .ring{position:absolute;top:50%;left:50%;border:1px solid rgba(110,231,255,.28);border-radius:50%;transform:translate(-50%,-50%)}
+.radar-wrap .pt{position:absolute;width:9px;height:9px;border-radius:50%;background:#6ee7ff;box-shadow:0 0 8px rgba(110,231,255,.8)}
+.radar-wrap .ctr{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;background:rgba(255,30,66,.9);box-shadow:0 0 14px rgba(255,30,66,.6);display:grid;place-items:center;color:#fff;font-size:11px;font-weight:800}
+.radar-cap{position:absolute;left:10px;bottom:8px;font-size:9.5px;color:#9fb0c9}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>24 · 缺口补齐稿（已实现未交付的 9 屏）</h1>
+  <p class="lead">
+    P1 第 6 项：审计判定「已实现但原型未交付」的 9 屏在此补齐——搜索结果正常态、找回密码三方式、注册成功一次性恢复码、设置·歌词、设置·播放详细项、首次引导 1/2/3、发现页雷达漫游与轮播。<br>
+    实现均已落地，本稿只补可视化；各屏注记给出<b>实现锚点</b>。手机屏 <b>9 屏</b>。
+  </p>
+
+  <div class="section-title">① 搜索结果 · 正常态</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div class="topbar">
+            <div class="searchrow">
+              <div class="searchbox" style="flex:1"><input value="晴天" readonly></div>
+              <button class="iconbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+            </div>
+          </div>
+          <div class="sr-scope">
+            <span class="chip" style="background:#fde8ed;color:#ac304b;border-color:#f3c6cf">全部</span>
+            <span class="chip">单曲</span>
+            <span class="chip">歌手</span>
+            <span class="chip">歌单</span>
+            <span class="chip">视频</span>
+          </div>
+          <div class="sr-count">共 128 个结果 · 按相关度排序</div>
+          <div class="sr-row"><div class="art">晴</div><div class="tx"><b>晴天</b><span>周杰伦 · 叶惠美</span></div><span class="dur">4:29</span></div>
+          <div class="sr-row"><div class="art">天</div><div class="tx"><b>晴天（Live）</b><span>周杰伦 · 演唱会现场</span></div><span class="dur">5:12</span></div>
+          <div class="sr-row"><div class="art">词</div><div class="tx"><b>晴天歌词版</b><span>周杰伦 · 滚动歌词</span></div><span class="dur">4:29</span></div>
+          <div class="sr-row"><div class="art">专</div><div class="tx"><b>叶惠美（专辑）</b><span>周杰伦 · 含《晴天》</span></div><span class="dur">52:03</span></div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>搜索结果正常态</b><span>结果列表、平台 scope 切换与计数。锚点：<span class="src">/api/music/search、catalog 搜索三态（骨架/正常/空/错误）</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">② 找回密码 · 三种方式</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div class="topbar"><div class="logo">H</div><div class="searchbox" style="flex:1"><input placeholder="找回密码" readonly></div></div>
+          <div style="padding:10px 14px 4px">
+            <h3 style="font-size:13.5px;margin:0 0 3px">选择找回方式</h3>
+            <p style="font-size:9.5px;color:var(--ink-4);margin:0">任选其一完成身份验证后即可重置密码</p>
+          </div>
+          <div class="way-list">
+            <div class="way-item">
+              <div class="wi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
+              <div class="tx"><b>一次性恢复码</b><span>注册时保存的 8 组恢复码，输入任一组</span></div>
+            </div>
+            <div class="way-item">
+              <div class="wi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 4v5c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V7z"/><path d="m9 12 2 2 4-4"/></svg></div>
+              <div class="tx"><b>密保答案</b><span>回答注册时设置的密保问题</span></div>
+            </div>
+            <div class="way-item">
+              <div class="wi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.5 8.5 0 0 1-12.5 7.5L3 21l2-5.5A8.5 8.5 0 1 1 21 11.5z"/></svg></div>
+              <div class="tx"><b>管理员临时链接</b><span>管理员下发 15 分钟有效的临时链接</span></div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>找回三方式</b><span>方式选择器 → 凭据 → 新密码（≥8 位）；临时链接模式不显示凭据输入框。锚点：<span class="src">/api/auth/recovery、AuthModal、accountRecovery</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">③ 注册成功 · 一次性恢复码</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div style="padding:14px 16px 4px">
+            <h3 style="font-size:13.5px;margin:0 0 3px">注册成功</h3>
+            <p style="font-size:9.5px;color:var(--ink-4);margin:0">请立即保存以下恢复码，关闭后不可再次查看</p>
+          </div>
+          <div class="rc-grid">
+            <div class="rc-item">K7F2-Q9M4</div>
+            <div class="rc-item">T3X8-W5N1</div>
+            <div class="rc-item">R6B2-H8L3</div>
+            <div class="rc-item">Z4C9-V7D2</div>
+            <div class="rc-item">M1J5-E2Q6</div>
+            <div class="rc-item">S8T3-A6Y9</div>
+            <div class="rc-item">N5K7-F4R1</div>
+            <div class="rc-item">X2W6-B8M3</div>
+          </div>
+          <div class="rc-note">恢复码共 8 组，仅显示这一次；每组仅可使用一次。建议复制或下载保存，丢失将无法通过恢复码找回账号。</div>
+          <div class="rc-acts">
+            <button class="btn-primary">复制全部</button>
+            <button class="btn-outline">下载文本</button>
+          </div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>一次性恢复码</b><span>注册成功展示 8 组恢复码，复制 + 下载双通道，关闭后服务端不提供二次查询。锚点：<span class="src">AuthModal registeredCodes、/api/auth register</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">④ 设置 · 歌词</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div class="topbar"><div class="logo">H</div><div class="searchbox" style="flex:1"><input placeholder="歌词" readonly></div></div>
+          <div class="set-sec">
+            <div class="sh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h10M4 18h7"/></svg>舞台歌词</div>
+            <div class="set-row"><span>字号</span><span class="val-chip">标准 · 3 档</span></div>
+            <div class="set-row"><span>双语译文</span><span class="val-chip">开启</span></div>
+            <div class="set-row"><span>逐字颜色流转</span><span class="val-chip">开启</span></div>
+            <div class="set-row"><span>随歌曲波动</span><span class="val-chip">开启</span></div>
+            <div class="set-row"><span>配色</span><span class="val-chip">跟随场景</span></div>
+            <div class="set-row"><span>字体</span><span class="val-chip">跟随场景</span></div>
+          </div>
+          <div class="set-sec">
+            <div class="sh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>系统歌词</div>
+            <div class="set-row"><span>桌面浮窗</span><span class="val-chip">已授权</span></div>
+            <div class="set-row"><span>画中画</span><span class="val-chip">可用</span></div>
+            <div class="set-row"><span>Android 跨应用</span><span class="val-chip">已授权</span></div>
+          </div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>设置 · 歌词</b><span>舞台歌词六项 + 系统歌词四路径。锚点：<span class="src">settings.ts stageLyric*、floatingLyric 四条路径</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">⑤ 设置 · 播放详细项</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div class="topbar"><div class="logo">H</div><div class="searchbox" style="flex:1"><input placeholder="播放" readonly></div></div>
+          <div class="set-sec">
+            <div class="sh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg>播放</div>
+            <div class="set-row"><span>倍速</span><span class="val-chip">1.0x · 0.5–2.0</span></div>
+            <div class="set-row"><span>均衡器</span><span class="val-chip">原声 · 4 预设</span></div>
+            <div class="set-row"><span>睡眠定时</span><span class="val-chip">未设置</span></div>
+            <div class="set-row"><span>输出声卡</span><span class="val-chip">系统默认</span></div>
+            <div class="set-row"><span>自动续播相似歌</span><span class="val-chip">开启</span></div>
+            <div class="set-row"><span>音量</span><span class="val-chip">60%</span></div>
+          </div>
+          <div class="set-sec">
+            <div class="sh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 17V7l8-4 8 4v10"/><path d="M9 17v-6h6v6"/></svg>音质</div>
+            <div class="set-row"><span>音质</span><span class="val-chip">无损 · 可自动</span></div>
+            <div class="set-row"><span>按网络自动选档</span><span class="val-chip">开启</span></div>
+          </div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>设置 · 播放详细项</b><span>倍速 / 均衡器 / 睡眠 / 输出 / 自动续播 / 音量 + 音质自动策略。锚点：<span class="src">settings.ts playback*、eqPreset、audioEq</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">⑥ 首次引导 1/3 · 2/3 · 3/3</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div class="guide-top">
+            <div class="gnum">1 / 3</div>
+            <div class="gico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+            <h3>欢迎来到 Music Holo</h3>
+            <p>多平台音源聚合、全屏沉浸式歌词舞台、本地音乐离线可播——把听歌的每个环节做到位。</p>
+          </div>
+          <div class="guide-dots"><i class="on"></i><i></i><i></i></div>
+          <div class="guide-acts">
+            <button class="btn-ghost">跳过</button>
+            <button class="btn-primary">下一步</button>
+          </div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>首次引导 1/3</b><span>只展示一次、可跳过，与 PWA 安装引导事件互斥。锚点：<span class="src">FirstRunGuide.tsx、holo-guide-open</span></span></div>
+      </div>
+    </div>
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div class="guide-top">
+            <div class="gnum">2 / 3</div>
+            <div class="gico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M8 12h8"/></svg></div>
+            <h3>歌词舞台</h3>
+            <p>全屏歌词随歌曲波动，动态背景可换照片 / 时光机；暂停时背景继续运动，唱到哪亮到哪。</p>
+          </div>
+          <div class="guide-dots"><i class="on"></i><i class="on"></i><i></i></div>
+          <div class="guide-acts">
+            <button class="btn-ghost">跳过</button>
+            <button class="btn-primary">下一步</button>
+          </div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>首次引导 2/3</b><span>歌词舞台能力预览。锚点：<span class="src">LyricStage 动态背景模型（P0 第 2 步）</span></span></div>
+      </div>
+    </div>
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div class="guide-top">
+            <div class="gnum">3 / 3</div>
+            <div class="gico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 4.5 4.5L19 7"/></svg></div>
+            <h3>一切就绪</h3>
+            <p>登录后偏好、背景图与播放记录可云同步；离线改动会自动排队，联网即补。现在就开始听。</p>
+          </div>
+          <div class="guide-dots"><i class="on"></i><i class="on"></i><i class="on"></i></div>
+          <div class="guide-acts">
+            <button class="btn-primary" style="flex:1">开始使用</button>
+          </div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>首次引导 3/3</b><span>完成态 + 云同步提示。锚点：<span class="src">FirstRunGuide、src/lib/sync.ts</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">⑦ 发现页 · 雷达漫游与轮播</div>
+  <div class="grid">
+    <div>
+      <div class="phone"><div class="notch"></div><div class="screen">
+        <div class="status"><span>9:41</span><span>▮▮▮▮ 62%</span></div>
+        <div class="body">
+          <div class="topbar">
+            <div class="searchrow">
+              <div class="logo">H</div>
+              <div class="searchbox" style="flex:1"><input placeholder="发现" readonly></div>
+            </div>
+          </div>
+          <div style="padding:6px 0 0">
+            <div class="banner" style="margin:0 12px;height:86px;border-radius:14px;background:linear-gradient(120deg,#ff1e42,#6710db);color:#fff;padding:14px 16px;display:flex;flex-direction:column;justify-content:center">
+              <b style="font-size:13px">每日推荐 · 根据你的口味</b>
+              <span style="font-size:9.5px;opacity:.85;margin-top:3px">30 首 · 每日更新</span>
+              <div style="display:flex;gap:4px;margin-top:8px"><i style="width:14px;height:4px;border-radius:3px;background:#fff;display:block"></i><i style="width:14px;height:4px;border-radius:3px;background:rgba(255,255,255,.4);display:block"></i><i style="width:14px;height:4px;border-radius:3px;background:rgba(255,255,255,.4);display:block"></i></div>
+            </div>
+          </div>
+          <div class="radar-wrap">
+            <div class="sweep"></div>
+            <div class="ring" style="width:60px;height:60px"></div>
+            <div class="ring" style="width:110px;height:110px"></div>
+            <div class="ring" style="width:160px;height:160px"></div>
+            <div class="pt" style="top:38%;left:62%"></div>
+            <div class="pt" style="top:66%;left:44%"></div>
+            <div class="pt" style="top:52%;left:74%"></div>
+            <div class="ctr">我</div>
+            <div class="radar-cap">雷达漫游 · 探索附近同好与新歌</div>
+          </div>
+        </div>
+      </div></div>
+      <div class="why">
+        <div class="it"><b>雷达漫游与轮播</b><span>轮播横幅（多张 + 指示点）+ 雷达漫游入口。锚点：<span class="src">HoloCarouselBanner、发现页雷达漫游（10 号稿已标实现）</span></span></div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

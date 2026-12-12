@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getAdminSessionUser } from "@/lib/adminGuard";
-import { ensureSchemaReady } from "@/lib/ensureSchema";
+// 管理控制台仅属于 Web 服务端，不参与 Android APK 的静态导出：
+// 这两条静态引用会在导出期拖入 src/db（import 时抛出缺少 DATABASE_URL），
+// 因此这里改为运行时动态导入，静态导出模式下直接 notFound() 跳出。
+type AdminGuard = typeof import("@/lib/adminGuard");
+type EnsureSchema = typeof import("@/lib/ensureSchema");
 
 /**
  * 管理控制台布局（服务端路由级守卫）
@@ -10,6 +13,12 @@ import { ensureSchemaReady } from "@/lib/ensureSchema";
  * 非管理员会话在这里直接跳回主站——不依赖前端隐藏按钮，URL 直达同样受控。
  */
 export default async function AdminLayout({ children }: { children: ReactNode }) {
+  // Android APK 静态导出（NEXT_OUTPUT_EXPORT=1）不包含后台控制台：
+  // cookies()/服务端鉴权无法静态化，也不应该打进 App。导出阶段直接 404。
+  if (process.env.NEXT_OUTPUT_EXPORT === "1") notFound();
+  const [{ ensureSchemaReady }, { getAdminSessionUser }] = await Promise.all(
+    [import("@/lib/ensureSchema"), import("@/lib/adminGuard")] as [Promise<EnsureSchema>, Promise<AdminGuard>],
+  );
   await ensureSchemaReady();
   const admin = await getAdminSessionUser();
   // 不把未授权访问重定向到主站：返回 404，避免暴露后台路由存在性并阻止任何后台壳渲染。
